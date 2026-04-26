@@ -1,12 +1,22 @@
-FROM python:3.14-slim
+FROM python:3.12-slim
 
 WORKDIR /app
 
+# Install shared package first
 COPY shared /shared
+RUN pip install --no-cache-dir -e /shared
+
+# Install agent dependencies
+COPY health-nav/requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r /tmp/requirements.txt
+
+# Copy agent source
 COPY health-nav /app
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r /app/requirements.txt
+# Non-root user
+RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
+USER appuser
 
 EXPOSE 8000
 
