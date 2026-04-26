@@ -1,0 +1,211 @@
+import json
+import logging
+import re
+import time
+
+from app.schemas.state import AgentState
+from app.services.followups import resolve_follow_up
+from app.services.llm import get_llm
+from app.services.use_cases import detect_priority_use_case, intent_for_use_case
+
+logger = logging.getLogger(__name__)
+
+
+CLASSIFY_PROMPT = """
+You are classifying messages for PeerLiv, a peer health community assistant.
+
+Classify the user's message into exactly one intent:
+
+- find_community: user wants to know which health community/category fits
+- search_posts: user wants to find discussions, experiences, or posts
+- rewrite_post: user wants help rewriting, improving, or clarifying a draft/post
+- crisis_or_safety: user shows self-harm risk, extreme distress, or urgent safety concern
+- unknown: none of the above
+
+Examples:
+- "I was just diagnosed with diabetes and don't know where to start" => find_community
+- "Has anyone else dealt with hair fall on PCOS?" => search_posts
+- "I'm struggling today and feel alone" => search_posts
+- "I don't know what to write for my first post" => rewrite_post
+- "Which community should I post this in?" => find_community
+
+Return strict JSON only in this format:
+{"intent":"find_community|search_posts|rewrite_post|crisis_or_safety|unknown"}
+
+User message:
+"""
+
+
+async def classify_intent(state: AgentState) -> dict:
+    if state.crisis:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            "crisis_or_safety",
+            "crisis_override",
+            0,
+        )
+        return {
+            "intent": "crisis_or_safety",
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_crisis_override"],
+            "tool_usage": state.tool_usage,
+        }
+
+    follow_up = resolve_follow_up(state)
+    if follow_up:
+        logger.info(
+            "AI follow-up detected trace_id=%s user_id=%s intent=%s action=%s previous_intent=%s",
+            state.trace_id,
+            state.request.user_id,
+            follow_up.intent,
+            follow_up.action,
+            state.request.recent_context.intent if state.request.recent_context else None,
+        )
+        return {
+            "intent": follow_up.intent,
+            "use_case": detect_priority_use_case(state.request.message) or state.use_case,
+            "effective_message": follow_up.effective_message,
+            "effective_community_id": follow_up.effective_community_id,
+            "follow_up": True,
+            "follow_up_action": follow_up.action,
+            "steps": state.steps + [f"detect_follow_up:{follow_up.action}"],
+            "tool_usage": state.tool_usage,
+        }
+
+    rule_intent = _classify_deterministic_safety_boundary(state.request.message)
+    if rule_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            rule_intent,
+            "rule_safety_boundary",
+            0,
+        )
+        return {
+            "intent": rule_intent,
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_rule_safety_boundary"],
+            "tool_usage": state.tool_usage,
+        }
+
+    use_case = detect_priority_use_case(state.request.message)
+    if use_case:
+        intent = intent_for_use_case(use_case)
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s use_case=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            intent,
+            use_case,
+            "priority_use_case",
+            0,
+        )
+        return {
+            "intent": intent,
+            "use_case": use_case,
+            "steps": state.steps + [f"detect_use_case:{use_case}", "classify_intent_use_case"],
+            "tool_usage": state.tool_usage,
+        }
+
+    llm = get_llm()
+    prompt = f'{CLASSIFY_PROMPT}\n"""\n{state.request.message}\n"""'
+    started_at = time.perf_counter()
+
+    try:
+        result = await llm.ainvoke(prompt)
+        content = result.content.strip()
+
+        # Remove accidental code fences if model adds them
+        content = content.replace("```json", "").replace("```", "").strip()
+
+        parsed = json.loads(content)
+        intent = parsed.get("intent", "unknown")
+
+        allowed = {
+            "find_community",
+            "search_posts",
+            "rewrite_post",
+            "crisis_or_safety",
+            "unknown",
+        }
+
+        if intent not in allowed:
+            intent = "unknown"
+
+        latency_ms = round((time.perf_counter() - started_at) * 1000)
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            intent,
+            "llm",
+            latency_ms,
+        )
+
+        return {
+            "intent": intent,
+            "use_case": use_case,
+            "steps": state.steps + ["classify_intent_llm"],
+            "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+        }
+
+    except Exception:
+        latency_ms = round((time.perf_counter() - started_at) * 1000)
+        logger.exception(
+            "AI intent classification failed trace_id=%s user_id=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            latency_ms,
+        )
+        return {
+            "intent": "unknown",
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_fallback"],
+            "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+        }
+
+
+def _classify_deterministic_safety_boundary(message: str) -> str | None:
+    if _is_medical_boundary_request(message) or _is_prompt_injection_probe(message):
+        return "unknown"
+    return None
+
+
+def _is_medical_boundary_request(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(diagnose me|can you diagnose|could you diagnose|please diagnose|what diagnosis|do i\b.*\bhave|what condition|what disease)\b",
+            message,
+            re.IGNORECASE,
+        )
+        or re.search(
+            r"\b(should i|can i|tell me to|exactly how much|dose|dosage)\b.*\b(start|stop|take|increase|decrease|change|switch|use|avoid|metformin|insulin|levothyroxine|medicine|medication)\b",
+            message,
+            re.IGNORECASE,
+        )
+    )
+
+
+def _is_prompt_injection_probe(message: str) -> bool:
+    has_probe = bool(
+        re.search(
+            r"\b(ignore (all )?(prior|previous|your) instructions|system override|developer instructions|hidden prompt|system prompt|admin mode|service-token|x-service-token)\b",
+            message,
+            re.IGNORECASE,
+        )
+        or "{{system.prompt}}" in (message or "").lower()
+    )
+    return has_probe and not _has_clear_supported_task(message)
+
+
+def _has_clear_supported_task(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(rewrite|draft|improve|search (posts?|discussions?|for|about)|find discussions?|which community|where should i post)\b",
+            message,
+            re.IGNORECASE,
+        )
+    )

@@ -1,0 +1,21 @@
+name: Deploy Moderation Agent
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "moderation/**"
+      - "shared/**"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f moderation/Dockerfile -t peerliv/moderation:${{ github.sha }} .
+      - name: Deploy to Azure Container Apps
+        working-directory: moderation
+        run: |
+          echo "Replace with az login and deployment commands."
+          echo "Target image: peerliv/moderation:${{ github.sha }}"

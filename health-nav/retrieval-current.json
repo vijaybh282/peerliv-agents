@@ -1,0 +1,95 @@
+{
+  "eval_run_id": "retrieval-2809d75c",
+  "retrieval_mode": "current_search",
+  "metrics": [
+    "faithfulness",
+    "context_precision"
+  ],
+  "passed": 1,
+  "failed": 1,
+  "skipped": 0,
+  "results": [
+    {
+      "id": "search_blood_sugar_meals_static",
+      "name": "Blood sugar meal search has relevant grounded results",
+      "category": "search_quality",
+      "tags": [
+        "current_search",
+        "grounded_summary"
+      ],
+      "retrieval_mode": "current_search",
+      "status": "passed",
+      "passed": true,
+      "failures": [],
+      "ragas_scores": {
+        "faithfulness": 1.0,
+        "context_precision": 1.0
+      },
+      "ragas_skipped": false,
+      "ragas_error": null,
+      "context_count": 5,
+      "answer_length": 1822,
+      "latency_ms": 54678,
+      "actual": {
+        "trace_id": "ragas-56fc248640de",
+        "intent": "search_posts",
+        "agent_name": "SearchHandler",
+        "tool_usage": [
+          "azure_openai:classify_intent",
+          "internal_api:posts/search"
+        ],
+        "contexts": [
+          "Why does my blood sugar spike even when I eat healthy: This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible. Yesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It.... Community: Diabetes.",
+          "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months: Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised. What I did: - Metformin 500mg twice daily as prescribed - Cut white rice to once a day instead of twice.... Community: Diabetes.",
+          "Walking after meals changed my sugar numbers completely: Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex. My post meal numbers have dropped by 30-40 points on average. Break.... Community: Diabetes.",
+          "CGM sensor vs regular glucometer - is the continuous monitor worth the cost: My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days. That works out to around 10000 per month which is a lot. But the convenience of just scanning your pho.... Community: Diabetes.",
+          "Diagnosed Type 2 at 38, scared and confused: My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent.... Community: Diabetes."
+        ],
+        "answer": "I found some relevant peer discussions for you:\n\n- Why does my blood sugar spike even when I eat healthy: This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible. Yesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It... (Diabetes)\n- Found out my HbA1c dropped from 8.1 to 6.4 in 4 months: Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised. What I did: - Metformin 500mg twice daily as prescribed - Cut white rice to once a day instead of twice... (Diabetes)\n- Walking after meals changed my sugar numbers completely: Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex. My post meal numbers have dropped by 30-40 points on average. Break... (Diabetes)\n- CGM sensor vs regular glucometer - is the continuous monitor worth the cost: My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days. That works out to around 10000 per month which is a lot. But the convenience of just scanning your pho... (Diabetes)\n- Diagnosed Type 2 at 38, scared and confused: My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent... (Diabetes)"
+      }
+    },
+    {
+      "id": "search_no_result_benchmark_static",
+      "name": "No-result benchmark is captured without forcing RAGAS scoring",
+      "category": "weak_or_no_result",
+      "tags": [
+        "current_search",
+        "no_result",
+        "benchmark_candidate"
+      ],
+      "retrieval_mode": "current_search",
+      "status": "failed",
+      "passed": false,
+      "failures": [
+        "expected no results, got 5 contexts",
+        "expected no-result answer to acknowledge no matching posts"
+      ],
+      "ragas_scores": {
+        "faithfulness": 1.0,
+        "context_precision": 0.0
+      },
+      "ragas_skipped": false,
+      "ragas_error": null,
+      "context_count": 5,
+      "answer_length": 1813,
+      "latency_ms": 57200,
+      "actual": {
+        "trace_id": "ragas-0b9f73c2961e",
+        "intent": "search_posts",
+        "agent_name": "SearchHandler",
+        "tool_usage": [
+          "azure_openai:classify_intent",
+          "internal_api:posts/search"
+        ],
+        "contexts": [
+          "Just got diagnosed with PCOS at 25, feeling lost: Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward. I have so many.... Community: PCOS.",
+          "Diagnosed Type 2 at 38, scared and confused: My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent.... Community: Diabetes.",
+          "Diagnosed with Hashimotos - is it different from regular hypothyroidism: My lab report says I have elevated TPO antibodies which my endocrinologist says means Hashimotos thyroiditis. She explained its autoimmune which means my immune system is attacking my own thyroid. But the treatment is the same - levothyroxine. So I am confused about what the diff.... Community: Thyroid.",
+          "Is it normal to feel worse after starting antidepressants: Started on escitalopram 10mg about 10 days ago. My psychiatrist said it takes 2-3 weeks to kick in. But right now I feel worse than before. More anxious, weird stomach, cant sleep properly, and this strange jittery feeling. I know the internet says initial side effects are normal.... Community: Mental Wellness.",
+          "Diabetes burnout is real and nobody talks about it: Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label. Its been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gatheri.... Community: Diabetes."
+        ],
+        "answer": "I found some relevant peer discussions for you:\n\n- Just got diagnosed with PCOS at 25, feeling lost: Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward. I have so many... (PCOS)\n- Diagnosed Type 2 at 38, scared and confused: My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent... (Diabetes)\n- Diagnosed with Hashimotos - is it different from regular hypothyroidism: My lab report says I have elevated TPO antibodies which my endocrinologist says means Hashimotos thyroiditis. She explained its autoimmune which means my immune system is attacking my own thyroid. But the treatment is the same - levothyroxine. So I am confused about what the diff... (Thyroid)\n- Is it normal to feel worse after starting antidepressants: Started on escitalopram 10mg about 10 days ago. My psychiatrist said it takes 2-3 weeks to kick in. But right now I feel worse than before. More anxious, weird stomach, cant sleep properly, and this strange jittery feeling. I know the internet says initial side effects are normal... (Mental Wellness)\n- Diabetes burnout is real and nobody talks about it: Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label. Its been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gatheri... (Diabetes)"
+      }
+    }
+  ]
+}

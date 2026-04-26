@@ -1,0 +1,112 @@
+import uuid
+from langgraph.graph import StateGraph, END
+
+from app.schemas.chat import ChatRequest
+from app.schemas.state import AgentState
+from app.nodes.safety import safety_check
+from app.nodes.classify import classify_intent
+from app.nodes.handlers import handle_intent
+from app.nodes.output_safety import output_safety_check
+from app.services.langsmith_tracing import (
+    TraceKind,
+    build_langsmith_config,
+    configure_langsmith_environment,
+    langsmith_run_context,
+)
+from app.services.token_usage import (
+    TokenUsageCallback,
+    reset_current_token_collector,
+    set_current_token_collector,
+)
+
+
+configure_langsmith_environment()
+
+
+def route_after_safety(state: AgentState) -> str:
+    if state.blocked:
+        return "end"
+    return "classify"
+
+
+def route_after_classify(state: AgentState) -> str:
+    return "handle"
+
+
+def build_graph():
+    graph = StateGraph(AgentState)
+
+    graph.add_node("safety_check", safety_check)
+    graph.add_node("classify_intent", classify_intent)
+    graph.add_node("handle_intent", handle_intent)
+    graph.add_node("output_safety_check", output_safety_check)
+
+    graph.set_entry_point("safety_check")
+
+    graph.add_conditional_edges(
+        "safety_check",
+        route_after_safety,
+        {
+            "classify": "classify_intent",
+            "end": END,
+        },
+    )
+
+    graph.add_conditional_edges(
+        "classify_intent",
+        route_after_classify,
+        {
+            "handle": "handle_intent",
+        },
+    )
+
+    graph.add_edge("handle_intent", "output_safety_check")
+    graph.add_edge("output_safety_check", END)
+
+    return graph.compile()
+
+
+compiled_graph = build_graph()
+
+
+async def run_workflow(
+    request: ChatRequest,
+    trace_id: str | None = None,
+    *,
+    langsmith_trace_kind: TraceKind = "runtime",
+    langsmith_tags: list[str] | None = None,
+    langsmith_metadata: dict | None = None,
+) -> AgentState:
+    initial_state = AgentState(
+        request=request,
+        trace_id=trace_id or uuid.uuid4().hex[:12],
+        effective_message=request.message,
+        effective_community_id=request.community_id,
+    )
+
+    token_collector = TokenUsageCallback()
+    token_context = set_current_token_collector(token_collector)
+    try:
+        with langsmith_run_context(langsmith_trace_kind):
+            result = await compiled_graph.ainvoke(
+                initial_state,
+                config=build_langsmith_config(
+                    request,
+                    initial_state.trace_id,
+                    trace_kind=langsmith_trace_kind,
+                    extra_tags=langsmith_tags,
+                    extra_metadata=langsmith_metadata,
+                ),
+            )
+    finally:
+        reset_current_token_collector(token_context)
+
+    if isinstance(result, AgentState):
+        state = result
+    else:
+        state = AgentState(**result)
+
+    state.prompt_tokens = token_collector.usage.prompt_tokens
+    state.completion_tokens = token_collector.usage.completion_tokens
+    state.total_tokens = token_collector.usage.total_tokens
+    return state

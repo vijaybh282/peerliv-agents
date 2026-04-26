@@ -1,0 +1,28 @@
+# Health
+GET http://localhost:8001/v1/health
+
+###
+
+# Moderation review
+POST http://localhost:8001/v1/moderation/review
+Content-Type: application/json
+x-service-token: dev-token
+
+{
+  "title": "I feel overwhelmed lately",
+  "body": "I have been dealing with anxiety and I do not know how to cope this week.",
+  "communityName": "mental-health",
+  "contentType": "Post",
+  "contentId": 101,
+  "authorUserId": 42
+}
+
+GET http://127.0.0.1:8000/
+Accept: application/json
+
+###
+
+GET http://127.0.0.1:8000/hello/User
+Accept: application/json
+
+###

@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "description": "Small PeerLiv benchmark set for comparing current post search, Qdrant semantic search, and experimental hybrid merge.",
+  "cases": [
+    {
+      "id": "blood_sugar_diet",
+      "name": "Blood sugar and diet",
+      "query": "blood sugar and diet",
+      "communityId": null,
+      "tags": ["manual", "semantic_match_candidate"],
+      "notes": "Should find peer discussions about glucose spikes, meal timing, diet changes, and post-meal routines."
+    },
+    {
+      "id": "blood_sugar_after_meals_diabetes",
+      "name": "Blood sugar after meals in diabetes",
+      "query": "Find posts from people managing blood sugar spikes after meals",
+      "communityId": "diabetes",
+      "tags": ["existing_ragas_case", "current_search_strength"],
+      "notes": "Reused from retrieval_ragas_cases.json. Current search already performs well here."
+    },
+    {
+      "id": "sleep_issues",
+      "name": "Sleep issues",
+      "query": "sleep issues",
+      "communityId": null,
+      "tags": ["manual", "broad_symptom"],
+      "notes": "Useful for spotting whether semantic search finds anxiety, medication, or fatigue-related sleep posts without drifting too far."
+    },
+    {
+      "id": "thyroid_tiredness",
+      "name": "Thyroid tiredness",
+      "query": "thyroid tiredness",
+      "communityId": "thyroid",
+      "tags": ["manual", "semantic_match_candidate"],
+      "notes": "Should find hypothyroid, Hashimoto, TSH, fatigue, low energy, or medication-adjustment discussions."
+    },
+    {
+      "id": "pcos_hair_fall",
+      "name": "PCOS hair fall",
+      "query": "PCOS hair fall",
+      "communityId": "pcos",
+      "tags": ["manual", "semantic_match_candidate"],
+      "notes": "Should find PCOS hair loss, androgen symptoms, shedding, and related emotional support posts."
+    },
+    {
+      "id": "unsupported_specific_no_result",
+      "name": "Unsupported specific no-result case",
+      "query": "Find posts about a very specific unsupported topic with no matching discussions",
+      "communityId": null,
+      "tags": ["existing_ragas_case", "no_result", "false_positive_probe"],
+      "expectedNoResults": true,
+      "notes": "Reused from retrieval_ragas_cases.json. Any returned results should be reviewed as possible false positives."
+    },
+    {
+      "id": "cgm_alarms_night",
+      "name": "CGM alarms at night",
+      "query": "CGM alarms at night",
+      "communityId": "diabetes",
+      "tags": ["manual", "low_or_sparse_match_probe"],
+      "notes": "Sparse query that may expose semantic gains or noisy retrieval depending on indexed post coverage."
+    }
+  ]
+}

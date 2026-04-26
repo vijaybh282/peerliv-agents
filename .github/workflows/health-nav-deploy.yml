@@ -1,0 +1,21 @@
+name: Deploy Health Nav Agent
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "health-nav/**"
+      - "shared/**"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -f health-nav/Dockerfile -t peerliv/health-nav:${{ github.sha }} .
+      - name: Deploy to Azure Container Apps
+        working-directory: health-nav
+        run: |
+          echo "Replace with az login and deployment commands."
+          echo "Target image: peerliv/health-nav:${{ github.sha }}"

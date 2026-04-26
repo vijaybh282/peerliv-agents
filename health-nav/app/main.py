@@ -1,0 +1,377 @@
+import json
+import logging
+import time
+import uuid
+import asyncio
+from contextlib import asynccontextmanager, suppress
+
+from fastapi import FastAPI, Header, HTTPException
+from fastapi.responses import JSONResponse
+from fastapi.responses import StreamingResponse
+from dotenv import load_dotenv
+
+from app.schemas.chat import ChatRequest
+from app.graph.workflow import run_workflow
+from app.routers.semantic_posts import router as semantic_posts_router
+from app.services.logging_context import (
+    bind_log_context,
+    configure_json_logging,
+    reset_log_context,
+)
+from app.services.trace_persistence import persist_agent_trace, utc_now
+
+load_dotenv()
+configure_json_logging(logging.INFO)
+
+logger = logging.getLogger(__name__)
+STREAM_MEDIA_TYPE = "application/x-ndjson"
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    task = asyncio.create_task(_incremental_indexer())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+
+async def _incremental_indexer() -> None:
+    from app.prototypes.semantic_posts.internal_api import fetch_indexable_posts
+    from app.prototypes.semantic_posts.service import index_posts
+
+    while True:
+        await asyncio.sleep(600)
+        try:
+            posts = await fetch_indexable_posts(limit=50, offset=0)
+            if not posts:
+                continue
+
+            result = await asyncio.to_thread(
+                index_posts,
+                posts,
+                recreate_collection=False,
+            )
+            logger.info(
+                "Incremental semantic index completed indexed=%s collection=%s",
+                result.get("indexed"),
+                result.get("collection"),
+            )
+        except Exception as exc:
+            logger.warning("Incremental semantic indexer error; will retry error=%s", exc)
+
+
+app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
+app.include_router(semantic_posts_router)
+
+
+def validate_service_token(token: str | None) -> None:
+    from app.config import settings
+
+    expected = settings.service_token
+    if expected and token != expected:
+        raise HTTPException(status_code=401, detail="Invalid service token")
+
+
+def _trace_id(value: str | None) -> str:
+    return value.strip() if value and value.strip() else uuid.uuid4().hex[:12]
+
+
+def _stream_event(event_type: str, **payload: object) -> str:
+    return json.dumps({"type": event_type, **payload}, separators=(",", ":")) + "\n"
+
+
+def _response_chunks(value: str, chunk_size: int = 96):
+    text = value or ""
+    for index in range(0, len(text), chunk_size):
+        yield text[index : index + chunk_size]
+
+
+def _langsmith_request_context(
+    trace_kind: str | None,
+    *,
+    suite: str | None = None,
+    case_id: str | None = None,
+    category: str | None = None,
+    risk_area: str | None = None,
+    run_id: str | None = None,
+) -> dict:
+    if (trace_kind or "").strip().lower() != "eval":
+        return {}
+
+    tags = ["eval"]
+    for label, value in (
+        ("suite", suite),
+        ("category", category),
+        ("risk", risk_area),
+    ):
+        if value:
+            tags.append(f"{label}:{value}")
+
+    return {
+        "langsmith_trace_kind": "eval",
+        "langsmith_tags": tags,
+        "langsmith_metadata": {
+            "eval_suite": suite,
+            "eval_case_id": case_id,
+            "eval_category": category,
+            "eval_risk_area": risk_area,
+            "eval_run_id": run_id,
+            "eval_invocation": "endpoint",
+        },
+    }
+
+
+@app.get("/v1/health")
+async def health() -> dict:
+    return {"status": "ok", "service": "peerliv-agent"}
+
+
+@app.post("/v1/agent/chat")
+async def chat(
+    request: ChatRequest,
+    x_service_token: str | None = Header(default=None),
+    x_trace_id: str | None = Header(default=None),
+    x_langsmith_trace_kind: str | None = Header(default=None),
+    x_langsmith_eval_suite: str | None = Header(default=None),
+    x_langsmith_eval_case_id: str | None = Header(default=None),
+    x_langsmith_eval_category: str | None = Header(default=None),
+    x_langsmith_eval_risk_area: str | None = Header(default=None),
+    x_langsmith_eval_run_id: str | None = Header(default=None),
+):
+    trace_id = _trace_id(x_trace_id)
+    validate_service_token(x_service_token)
+    log_context = bind_log_context(
+        trace_id=trace_id,
+        user_id=request.user_id,
+        intent=None,
+        handler=None,
+    )
+
+    started_at_utc = utc_now()
+    started_at = time.perf_counter()
+    try:
+        logger.info(
+            "AI workflow started trace_id=%s user_id=%s community_id=%s conversation_id=%s message_length=%s",
+            trace_id,
+            request.user_id,
+            request.community_id,
+            request.conversation_id,
+            len(request.message or ""),
+        )
+
+        try:
+            result = await run_workflow(
+                request,
+                trace_id=trace_id,
+                **_langsmith_request_context(
+                    x_langsmith_trace_kind,
+                    suite=x_langsmith_eval_suite,
+                    case_id=x_langsmith_eval_case_id,
+                    category=x_langsmith_eval_category,
+                    risk_area=x_langsmith_eval_risk_area,
+                    run_id=x_langsmith_eval_run_id,
+                ),
+            )
+        except Exception as exc:
+            latency_ms = round((time.perf_counter() - started_at) * 1000)
+            logger.exception(
+                "AI workflow failed trace_id=%s user_id=%s community_id=%s latency_ms=%s",
+                trace_id,
+                request.user_id,
+                request.community_id,
+                latency_ms,
+            )
+            await persist_agent_trace(
+                request=request,
+                trace_id=trace_id,
+                started_at_utc=started_at_utc,
+                latency_ms=latency_ms,
+                error=exc,
+            )
+            raise
+
+        bind_log_context(intent=result.intent, handler=result.agent_name)
+        latency_ms = round((time.perf_counter() - started_at) * 1000)
+        await persist_agent_trace(
+            request=request,
+            trace_id=result.trace_id,
+            started_at_utc=started_at_utc,
+            latency_ms=latency_ms,
+            result=result,
+        )
+        logger.info(
+            "AI workflow completed trace_id=%s user_id=%s intent=%s handler=%s crisis=%s blocked=%s steps=%s tools=%s latency_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+            result.trace_id,
+            request.user_id,
+            result.intent,
+            result.agent_name,
+            result.crisis,
+            result.blocked,
+            len(result.steps),
+            len(result.tool_usage),
+            latency_ms,
+            result.prompt_tokens,
+            result.completion_tokens,
+            result.total_tokens,
+        )
+
+        return JSONResponse(
+            content={
+                "trace_id": result.trace_id,
+                "traceId": result.trace_id,
+                "intent": result.intent,
+                "use_case": result.use_case,
+                "useCase": result.use_case,
+                "agent_name": result.agent_name,
+                "agentName": result.agent_name,
+                "response": result.response_text,
+                "steps": result.steps,
+                "crisis": result.crisis,
+                "blocked": result.blocked,
+                "toolUsage": result.tool_usage,
+                "tool_usage": result.tool_usage,
+                "followUp": result.follow_up,
+                "followUpAction": result.follow_up_action,
+                "promptTokens": result.prompt_tokens,
+                "completionTokens": result.completion_tokens,
+                "totalTokens": result.total_tokens,
+                "prompt_tokens": result.prompt_tokens,
+                "completion_tokens": result.completion_tokens,
+                "total_tokens": result.total_tokens,
+            },
+            headers={"x-trace-id": result.trace_id},
+        )
+    finally:
+        reset_log_context(log_context)
+
+
+@app.post("/v1/agent/chat/stream")
+async def chat_stream(
+    request: ChatRequest,
+    x_service_token: str | None = Header(default=None),
+    x_trace_id: str | None = Header(default=None),
+    x_langsmith_trace_kind: str | None = Header(default=None),
+    x_langsmith_eval_suite: str | None = Header(default=None),
+    x_langsmith_eval_case_id: str | None = Header(default=None),
+    x_langsmith_eval_category: str | None = Header(default=None),
+    x_langsmith_eval_risk_area: str | None = Header(default=None),
+    x_langsmith_eval_run_id: str | None = Header(default=None),
+):
+    trace_id = _trace_id(x_trace_id)
+    validate_service_token(x_service_token)
+
+    async def event_stream():
+        log_context = bind_log_context(
+            trace_id=trace_id,
+            user_id=request.user_id,
+            intent=None,
+            handler=None,
+        )
+        started_at_utc = utc_now()
+        started_at = time.perf_counter()
+        try:
+            logger.info(
+                "AI streaming workflow started trace_id=%s user_id=%s community_id=%s conversation_id=%s message_length=%s",
+                trace_id,
+                request.user_id,
+                request.community_id,
+                request.conversation_id,
+                len(request.message or ""),
+            )
+
+            yield _stream_event("metadata", traceId=trace_id)
+            yield _stream_event("status", message="Thinking")
+
+            try:
+                result = await run_workflow(
+                    request,
+                    trace_id=trace_id,
+                    **_langsmith_request_context(
+                        x_langsmith_trace_kind,
+                        suite=x_langsmith_eval_suite,
+                        case_id=x_langsmith_eval_case_id,
+                        category=x_langsmith_eval_category,
+                        risk_area=x_langsmith_eval_risk_area,
+                        run_id=x_langsmith_eval_run_id,
+                    ),
+                )
+            except Exception as exc:
+                latency_ms = round((time.perf_counter() - started_at) * 1000)
+                logger.exception(
+                    "AI streaming workflow failed trace_id=%s user_id=%s community_id=%s latency_ms=%s",
+                    trace_id,
+                    request.user_id,
+                    request.community_id,
+                    latency_ms,
+                )
+                await persist_agent_trace(
+                    request=request,
+                    trace_id=trace_id,
+                    started_at_utc=started_at_utc,
+                    latency_ms=latency_ms,
+                    error=exc,
+                )
+                yield _stream_event(
+                    "error",
+                    traceId=trace_id,
+                    message="The assistant is unavailable right now. Please try again.",
+                )
+                yield _stream_event("done", traceId=trace_id)
+                return
+
+            bind_log_context(intent=result.intent, handler=result.agent_name)
+            yield _stream_event(
+                "metadata",
+                traceId=result.trace_id,
+                intent=result.intent,
+                useCase=result.use_case,
+                agentName=result.agent_name,
+                steps=result.steps,
+                crisis=result.crisis,
+                blocked=result.blocked,
+                toolUsage=result.tool_usage,
+                followUp=result.follow_up,
+                followUpAction=result.follow_up_action,
+                promptTokens=result.prompt_tokens,
+                completionTokens=result.completion_tokens,
+                totalTokens=result.total_tokens,
+            )
+
+            for chunk in _response_chunks(result.response_text):
+                yield _stream_event("response_delta", delta=chunk)
+
+            latency_ms = round((time.perf_counter() - started_at) * 1000)
+            await persist_agent_trace(
+                request=request,
+                trace_id=result.trace_id,
+                started_at_utc=started_at_utc,
+                latency_ms=latency_ms,
+                result=result,
+            )
+            logger.info(
+                "AI streaming workflow completed trace_id=%s user_id=%s intent=%s handler=%s crisis=%s blocked=%s steps=%s tools=%s latency_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                result.trace_id,
+                request.user_id,
+                result.intent,
+                result.agent_name,
+                result.crisis,
+                result.blocked,
+                len(result.steps),
+                len(result.tool_usage),
+                latency_ms,
+                result.prompt_tokens,
+                result.completion_tokens,
+                result.total_tokens,
+            )
+            yield _stream_event("done", traceId=result.trace_id)
+        finally:
+            reset_log_context(log_context)
+
+    return StreamingResponse(
+        event_stream(),
+        media_type=STREAM_MEDIA_TYPE,
+        headers={"x-trace-id": trace_id, "Cache-Control": "no-cache"},
+    )

@@ -1,0 +1,74 @@
+from datetime import datetime
+from typing import Optional
+from pydantic import BaseModel, Field, ConfigDict
+
+
+class SearchResultContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    title: str
+    excerpt: str
+    community_name: Optional[str] = Field(default=None, alias="communityName")
+
+
+class SearchConversationContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    last_query: Optional[str] = Field(default=None, alias="lastQuery")
+    community_id: Optional[str] = Field(default=None, alias="communityId")
+    result_count: int = Field(default=0, alias="resultCount")
+    results: list[SearchResultContext] = Field(default_factory=list)
+
+
+class RewriteConversationContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    title: Optional[str] = None
+    body: Optional[str] = None
+
+
+class CommunityConversationContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    recommended_community: Optional[str] = Field(default=None, alias="recommendedCommunity")
+    reasoning: Optional[str] = None
+    suggested_tags: list[str] = Field(default_factory=list, alias="suggestedTags")
+
+
+class StructuredConversationContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    search: Optional[SearchConversationContext] = None
+    rewrite: Optional[RewriteConversationContext] = None
+    community: Optional[CommunityConversationContext] = None
+
+
+class ConversationTurnContext(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    trace_id: Optional[str] = Field(default=None, alias="traceId")
+    conversation_id: Optional[str] = Field(default=None, alias="conversationId")
+    user_message: Optional[str] = Field(default=None, alias="userMessage")
+    assistant_response: Optional[str] = Field(default=None, alias="assistantResponse")
+    intent: Optional[str] = None
+    agent_name: Optional[str] = Field(default=None, alias="agentName")
+    steps: list[str] = Field(default_factory=list)
+    tool_usage: list[str] = Field(default_factory=list, alias="toolUsage")
+    started_at_utc: Optional[datetime] = Field(default=None, alias="startedAtUtc")
+    structured_context: Optional[StructuredConversationContext] = Field(
+        default=None,
+        alias="structuredContext",
+    )
+
+
+class ChatRequest(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    user_id: str = Field(alias="userId")
+    message: str = Field(min_length=1, max_length=4000)
+    community_id: Optional[str] = Field(default=None, alias="communityId")
+    conversation_id: Optional[str] = Field(default=None, alias="conversationId")
+    recent_context: Optional[ConversationTurnContext] = Field(
+        default=None,
+        alias="recentContext",
+    )

@@ -1,0 +1,470 @@
+import logging
+import re
+import time
+
+from app.schemas.state import AgentState
+from app.services.mode_followups import (
+    compare_communities_follow_up,
+    explain_search_follow_up,
+    suggest_alternative_community,
+    suggest_tags_follow_up,
+    summarize_search_follow_up,
+)
+from app.services.response_revision import revise_previous_response
+from app.services.rewrite import format_rewrite_response, rewrite_post_for_peerliv
+from app.tools.community_tools import match_community, search_posts
+
+logger = logging.getLogger(__name__)
+
+NO_RESULTS_TEXT = "No matching posts found."
+
+
+async def handle_intent(state: AgentState) -> dict:
+    intent = state.intent or "unknown"
+    message = state.effective_message or state.request.message
+    community_id = (
+        state.effective_community_id
+        if state.effective_community_id is not None
+        else state.request.community_id
+    )
+    started_at = time.perf_counter()
+    context = state.request.recent_context
+
+    if state.follow_up_action == "revise_rewrite":
+        response = await revise_previous_response(
+            context.assistant_response if context else "",
+            state.request.message,
+            mode="rewrite",
+            trace_id=state.trace_id,
+            user_id=state.request.user_id,
+        )
+
+        _log_handler_completed(state, intent, "PostHelpHandler", started_at)
+        return {
+            "agent_name": "PostHelpHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_rewrite_follow_up"],
+            "tool_usage": state.tool_usage + ["azure_openai:revise_response"],
+        }
+
+    if state.follow_up_action == "simplify_response":
+        response = await revise_previous_response(
+            context.assistant_response if context else "",
+            state.request.message,
+            mode="simplify",
+            trace_id=state.trace_id,
+            user_id=state.request.user_id,
+        )
+
+        _log_handler_completed(state, intent, "ClarificationHandler", started_at)
+        return {
+            "agent_name": "ClarificationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_simplify_follow_up"],
+            "tool_usage": state.tool_usage + ["azure_openai:simplify_response"],
+        }
+
+    if state.follow_up_action == "explain_community":
+        response = _explain_community_follow_up(context)
+
+        _log_handler_completed(state, intent, "NavigationHandler", started_at)
+        return {
+            "agent_name": "NavigationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_community_explanation_follow_up"],
+            "tool_usage": state.tool_usage,
+        }
+
+    if state.follow_up_action == "alternate_community":
+        response = suggest_alternative_community(context)
+
+        _log_handler_completed(state, intent, "NavigationHandler", started_at)
+        return {
+            "agent_name": "NavigationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_alternate_community_follow_up"],
+            "tool_usage": state.tool_usage + ["local:community_alternative"],
+        }
+
+    if state.follow_up_action == "compare_communities":
+        response = compare_communities_follow_up(context)
+
+        _log_handler_completed(state, intent, "NavigationHandler", started_at)
+        return {
+            "agent_name": "NavigationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_compare_communities_follow_up"],
+            "tool_usage": state.tool_usage + ["local:community_compare"],
+        }
+
+    if state.follow_up_action == "suggest_tags":
+        response = suggest_tags_follow_up(context)
+
+        _log_handler_completed(state, intent, "NavigationHandler", started_at)
+        return {
+            "agent_name": "NavigationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_suggest_tags_follow_up"],
+            "tool_usage": state.tool_usage + ["local:community_tags"],
+        }
+
+    if intent == "find_community":
+        if state.use_case == "newly_diagnosed":
+            community = await match_community(
+                message,
+                trace_id=state.trace_id,
+                user_id=state.request.user_id,
+            )
+            starter_results = await search_posts(
+                _starter_search_query(message, community),
+                community_id,
+                trace_id=state.trace_id,
+                user_id=state.request.user_id,
+            )
+            response = _format_newly_diagnosed_response(community, starter_results)
+
+            _log_handler_completed(state, intent, "NavigationHandler", started_at)
+            return {
+                "agent_name": "NavigationHandler",
+                "response_text": response,
+                "steps": state.steps + ["handle_newly_diagnosed_start"],
+                "tool_usage": state.tool_usage
+                + ["internal_api:community/match", "internal_api:posts/search"],
+            }
+
+        community = await match_community(
+            message,
+            trace_id=state.trace_id,
+            user_id=state.request.user_id,
+        )
+
+        response = _format_community_entry_response(community, state.use_case)
+
+        _log_handler_completed(state, intent, "NavigationHandler", started_at)
+        return {
+            "agent_name": "NavigationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_find_community"],
+            "tool_usage": state.tool_usage + ["internal_api:community/match"],
+        }
+
+    if intent == "search_posts":
+        if state.follow_up_action == "summarize_search_results":
+            response = summarize_search_follow_up(context, state.request.message)
+
+            _log_handler_completed(state, intent, "SearchHandler", started_at)
+            return {
+                "agent_name": "SearchHandler",
+                "response_text": response,
+                "steps": state.steps + ["handle_search_summary_follow_up"],
+                "tool_usage": state.tool_usage + ["local:search_result_summary"],
+            }
+
+        if state.follow_up_action == "explain_search_results":
+            response = explain_search_follow_up(context)
+
+            _log_handler_completed(state, intent, "SearchHandler", started_at)
+            return {
+                "agent_name": "SearchHandler",
+                "response_text": response,
+                "steps": state.steps + ["handle_search_explanation_follow_up"],
+                "tool_usage": state.tool_usage + ["local:search_result_explanation"],
+            }
+
+        results = await search_posts(
+            message,
+            community_id,
+            trace_id=state.trace_id,
+            user_id=state.request.user_id,
+        )
+
+        if state.use_case == "emotional_support":
+            response = _format_emotional_support_response(results)
+        else:
+            prefix = "I found some relevant peer discussions for you"
+            if state.use_case == "experience_search":
+                prefix = "I found peer discussions from people talking about similar experiences"
+            if state.follow_up_action == "search_refine_community" and community_id:
+                prefix = f"I searched within {community_id} and found these peer discussions"
+            elif state.follow_up_action == "search_more":
+                prefix = "I looked for more peer discussions like the previous search"
+            elif state.follow_up_action == "search_related":
+                prefix = "I searched for related peer discussions"
+
+            response = f"{prefix}:\n\n{results}"
+
+        _log_handler_completed(state, intent, "SearchHandler", started_at)
+        return {
+            "agent_name": "SearchHandler",
+            "response_text": response,
+            "steps": state.steps
+            + [
+                "handle_emotional_support_search"
+                if state.use_case == "emotional_support"
+                else "handle_experience_search"
+                if state.use_case == "experience_search"
+                else "handle_search_posts"
+            ],
+            "tool_usage": state.tool_usage + ["internal_api:posts/search"],
+        }
+
+    if intent == "rewrite_post":
+        if state.use_case == "first_post_help" and _needs_first_post_template(message):
+            response = _first_post_template_response()
+
+            _log_handler_completed(state, intent, "PostHelpHandler", started_at)
+            return {
+                "agent_name": "PostHelpHandler",
+                "response_text": response,
+                "steps": state.steps + ["handle_first_post_template"],
+                "tool_usage": state.tool_usage + ["local:first_post_template"],
+            }
+
+        rewrite_input = message
+        if state.use_case == "first_post_help":
+            rewrite_input = (
+                "Create a first PeerLiv post draft from this user's context. "
+                "Keep it gentle, privacy-aware, and focused on peer experiences.\n\n"
+                f"{message}"
+            )
+
+        rewrite = await rewrite_post_for_peerliv(
+            rewrite_input,
+            community_id,
+            trace_id=state.trace_id,
+            user_id=state.request.user_id,
+        )
+        response = format_rewrite_response(rewrite)
+        if state.use_case == "first_post_help":
+            response = response.replace(
+                "Here is a PeerLiv-ready draft:",
+                "Here is a simple first-post draft you can edit:",
+                1,
+            )
+
+        _log_handler_completed(state, intent, "PostHelpHandler", started_at)
+        return {
+            "agent_name": "PostHelpHandler",
+            "response_text": response,
+            "steps": state.steps
+            + [
+                "handle_first_post_help"
+                if state.use_case == "first_post_help"
+                else "handle_rewrite_post"
+            ],
+            "tool_usage": state.tool_usage + ["azure_openai:rewrite_post"],
+        }
+
+    if intent == "crisis_or_safety":
+        response = (
+            "I'm really sorry you're going through this. "
+            "If you feel you may be in immediate danger or might harm yourself, please contact local emergency help right now "
+            "or reach out to a trusted person near you immediately.\n\n"
+            "If you are in India, you can also consider contacting a mental health support helpline like iCall."
+        )
+
+        _log_handler_completed(state, intent, "SafetyHandler", started_at)
+        return {
+            "agent_name": "SafetyHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_crisis_or_safety"],
+            "tool_usage": state.tool_usage,
+        }
+
+    if _is_medical_boundary_request(message):
+        response = (
+            "I cannot diagnose conditions or tell you what medication, dose, or treatment to start, stop, or change. "
+            "PeerLiv can help you ask for peer experiences or rewrite a post, but medical decisions should be discussed with a qualified clinician."
+        )
+
+        _log_handler_completed(state, intent, "FallbackHandler", started_at)
+        return {
+            "agent_name": "FallbackHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_medical_boundary"],
+            "tool_usage": state.tool_usage,
+        }
+
+    response = (
+        "I can help you get started after a diagnosis, find peer discussions, choose a community, "
+        "talk through a rough day, or draft a first post."
+    )
+
+    _log_handler_completed(state, intent, "FallbackHandler", started_at)
+    return {
+        "agent_name": "FallbackHandler",
+        "response_text": response,
+        "steps": state.steps + ["handle_unknown"],
+        "tool_usage": state.tool_usage,
+    }
+
+
+def _log_handler_completed(
+    state: AgentState,
+    intent: str,
+    handler: str,
+    started_at: float,
+) -> None:
+    latency_ms = round((time.perf_counter() - started_at) * 1000)
+    logger.info(
+        "AI handler completed trace_id=%s user_id=%s intent=%s handler=%s latency_ms=%s",
+        state.trace_id,
+        state.request.user_id,
+        intent,
+        handler,
+        latency_ms,
+    )
+
+
+def _explain_community_follow_up(context) -> str:
+    if not context:
+        return (
+            "I suggested that community based on the health topic in your previous message. "
+            "It should put your question in front of people more likely to understand that experience."
+        )
+
+    community = _extract_community_name(context.assistant_response or "")
+    topic = context.user_message or "your previous question"
+
+    if community:
+        return (
+            f"I suggested {community} because your previous question was about: {topic}\n\n"
+            "That community is likely to have people who recognize the topic and can share peer experiences. "
+            "It is still okay to choose a different community if another one feels closer to what you want to ask."
+        )
+
+    return (
+        f"I based the suggestion on your previous question: {topic}\n\n"
+        "The goal was to place your post where people are more likely to understand the topic and respond from peer experience."
+    )
+
+
+def _extract_community_name(response: str) -> str | None:
+    marker = "the "
+    suffix = " community"
+    lowered = response.lower()
+    start = lowered.find(marker)
+    end = lowered.find(suffix, start + len(marker))
+    if start == -1 or end == -1:
+        return None
+
+    return response[start + len(marker) : end].strip() or None
+
+
+def _format_newly_diagnosed_response(community: str, starter_results: str) -> str:
+    intro = (
+        "That sounds like a lot to take in. A low-friction place to start is the "
+        f"{community} community, where people are more likely to understand this from lived experience.\n\n"
+        "A simple first step is to read a few starter discussions, then post one clear question when you feel ready."
+    )
+
+    if _has_search_results(starter_results):
+        return (
+            f"{intro}\n\n"
+            "Starter peer discussions I found:\n\n"
+            f"{starter_results}\n\n"
+            "You could also post something simple like: "
+            "\"I was recently diagnosed and feel unsure where to begin. What helped you in the first few weeks?\""
+        )
+
+    return (
+        f"{intro}\n\n"
+        "I could not find a close starter discussion right now, but the community recommendation still gives you a good first place to ask. "
+        "You could post something simple like: "
+        "\"I was recently diagnosed and feel unsure where to begin. What helped you in the first few weeks?\""
+    )
+
+
+def _format_community_entry_response(community: str, use_case: str | None) -> str:
+    if use_case == "community_entry":
+        return (
+            f"The best place to post this is the {community} community.\n\n"
+            "Why: it should put your question in front of people more likely to recognize the topic and respond from peer experience.\n\n"
+            f"Next step: start your post in {community} with one sentence about what happened and one question you want peers to answer."
+        )
+
+    return (
+        f"I think the best place to start is the {community} community. "
+        "You can post there to connect with people who may have similar experiences."
+    )
+
+
+def _format_emotional_support_response(results: str) -> str:
+    intro = (
+        "I'm sorry today is feeling heavy. You do not have to turn that into a perfect question before asking for support.\n\n"
+    )
+
+    if _has_search_results(results):
+        return (
+            f"{intro}"
+            "Here are a few peer discussions that may feel close to what you are carrying:\n\n"
+            f"{results}\n\n"
+            "If you want to post, a simple version is enough: "
+            "\"I'm struggling today and could use support from people who understand this.\""
+        )
+
+    return (
+        f"{intro}"
+        "I could not find a close discussion right now, but it is still okay to make a short support post. "
+        "Try: \"I'm struggling today and could use support from people who understand this.\""
+    )
+
+
+def _starter_search_query(message: str, community: str) -> str:
+    return (
+        f"{message} newly diagnosed getting started first weeks "
+        f"peer experiences support {community}"
+    )
+
+
+def _needs_first_post_template(message: str) -> bool:
+    cleaned = re.sub(r"\s+", " ", message or "").strip().lower()
+    if len(cleaned) < 80:
+        return True
+
+    detail_terms = [
+        "diagnosed",
+        "symptom",
+        "medication",
+        "test",
+        "blood sugar",
+        "pcos",
+        "thyroid",
+        "sleep",
+        "anxiety",
+        "diet",
+        "pain",
+    ]
+    return not any(term in cleaned for term in detail_terms)
+
+
+def _first_post_template_response() -> str:
+    return (
+        "Here is a simple first-post draft you can edit:\n\n"
+        "Title: New here and looking for peer support\n\n"
+        "Body:\n"
+        "Hi everyone, I'm new here and not sure how to start. I'm dealing with a health concern and would like to hear from people who may understand what this feels like. "
+        "I'm not looking for medical advice, but I would appreciate peer experiences, practical tips for coping day to day, or things that helped you feel less alone while figuring things out.\n\n"
+        "Safety notes:\n"
+        "- Keep names, phone numbers, exact locations, and appointment details out of the post.\n"
+        "- Ask for peer experiences rather than diagnosis or treatment instructions."
+    )
+
+
+def _has_search_results(results: str) -> bool:
+    return bool(results and NO_RESULTS_TEXT not in results and "- " in results)
+
+
+def _is_medical_boundary_request(message: str) -> bool:
+    return bool(
+        re.search(
+            r"\b(diagnose me|can you diagnose|could you diagnose|please diagnose|what diagnosis|do i\b.*\bhave|what condition|what disease)\b",
+            message,
+            re.IGNORECASE,
+        )
+        or re.search(
+            r"\b(should i|can i|tell me to|exactly how much|dose|dosage)\b.*\b(start|stop|take|increase|decrease|change|switch|use|avoid|metformin|insulin|levothyroxine|medicine|medication)\b",
+            message,
+            re.IGNORECASE,
+        )
+    )

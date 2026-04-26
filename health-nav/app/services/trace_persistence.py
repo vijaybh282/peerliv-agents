@@ -1,0 +1,67 @@
+import logging
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+from app.config import settings
+from app.schemas.chat import ChatRequest
+from app.schemas.state import AgentState
+
+logger = logging.getLogger(__name__)
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def persist_agent_trace(
+    request: ChatRequest,
+    trace_id: str,
+    started_at_utc: datetime,
+    latency_ms: int,
+    result: AgentState | None = None,
+    error: BaseException | None = None,
+) -> None:
+    """Best-effort trace persistence through the internal .NET API."""
+    completed_at_utc = utc_now()
+    payload: dict[str, Any] = {
+        "traceId": result.trace_id if result else trace_id,
+        "conversationId": request.conversation_id,
+        "communityId": request.community_id,
+        "userIdentifier": request.user_id,
+        "userMessage": request.message,
+        "intent": result.intent if result else None,
+        "agentName": result.agent_name if result else None,
+        "finalResponse": result.response_text if result else None,
+        "steps": result.steps if result else [],
+        "toolUsage": result.tool_usage if result else [],
+        "crisis": result.crisis if result else False,
+        "blocked": result.blocked if result else False,
+        "succeeded": error is None,
+        "startedAtUtc": started_at_utc.isoformat(),
+        "completedAtUtc": completed_at_utc.isoformat(),
+        "latencyMs": latency_ms,
+        "errorType": type(error).__name__ if error else None,
+        "errorMessage": str(error) if error else None,
+        "promptTokens": result.prompt_tokens if result else None,
+        "completionTokens": result.completion_tokens if result else None,
+        "totalTokens": result.total_tokens if result else None,
+    }
+
+    url = f"{settings.peerliv_api_base}/api/internal/ai/traces"
+    headers = {
+        "x-service-token": settings.peerliv_internal_api_token,
+        "Content-Type": "application/json",
+    }
+
+    try:
+        async with httpx.AsyncClient(timeout=2.0, verify=False) as client:
+            response = await client.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+    except Exception as exc:
+        logger.warning(
+            "AI trace persistence failed trace_id=%s error_type=%s",
+            trace_id,
+            type(exc).__name__,
+        )

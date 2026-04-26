@@ -1,0 +1,24 @@
+from typing import Optional
+from pydantic import BaseModel, Field
+
+from app.schemas.chat import ChatRequest
+
+
+class AgentState(BaseModel):
+    request: ChatRequest
+    trace_id: str
+    intent: Optional[str] = None
+    use_case: Optional[str] = None
+    response_text: str = ""
+    agent_name: str = ""
+    effective_message: Optional[str] = None
+    effective_community_id: Optional[str] = None
+    follow_up: bool = False
+    follow_up_action: Optional[str] = None
+    blocked: bool = False
+    crisis: bool = False
+    steps: list[str] = Field(default_factory=list)
+    tool_usage: list[str] = Field(default_factory=list)
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0

@@ -1,0 +1,144 @@
+Qdrant Semantic Post Search Prototype
+=====================================
+
+This is a learning prototype for semantic retrieval over PeerLiv posts. It runs
+in parallel with the current production search path and does not replace
+POST /api/internal/ai/posts/search.
+
+What this adds
+--------------
+
+- .NET internal export endpoint: POST /api/internal/ai/posts/index-candidates
+- Python indexing script: scripts/index_qdrant_posts.py
+- Python semantic query script: scripts/search_qdrant_posts.py
+- Python comparison helper: scripts/compare_post_search.py
+- Optional Python experimental endpoint: POST /v1/experimental/posts/search-semantic
+
+Local setup
+-----------
+
+From src/ai-python:
+
+    docker compose -f docker-compose.qdrant.yml up -d
+    .\.venv\Scripts\pip.exe install -r requirements.txt
+
+The requirements pin qdrant-client to the same minor line as the local Qdrant
+Docker image. If you change the Docker image version, update the Python client
+pin at the same time to avoid compatibility warnings.
+
+Copy values from qdrant.env.sample into your local .env. At minimum set:
+
+    PEERLIV_API_BASE=http://localhost:5169
+    PEERLIV_INTERNAL_API_TOKEN=<same token configured in the .NET API>
+    AZURE_OPENAI_ENDPOINT=<your Azure OpenAI endpoint>
+    AZURE_OPENAI_API_KEY=<your Azure OpenAI key>
+    AZURE_OPENAI_API_VERSION=2024-02-01
+    AZURE_OPENAI_EMBEDDING_DEPLOYMENT=<your embedding deployment name>
+    AZURE_OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+    QDRANT_URL=http://localhost:6333
+    QDRANT_POSTS_COLLECTION=peerliv_posts_semantic_dev
+
+The .NET API must be running because the indexer reuses the internal PeerLiv
+data access path.
+
+The default .NET launch profile exposes HTTP on 5169 and HTTPS on 7025. Before
+running the indexer, verify that one of these responds:
+
+    Invoke-WebRequest http://localhost:5169/health -UseBasicParsing
+    Invoke-WebRequest https://localhost:7025/health -UseBasicParsing
+
+If your API is reachable at a different URL, pass it without editing .env:
+
+    .\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --limit 25 --dry-run --api-base http://localhost:5169
+
+Index a small subset
+--------------------
+
+Dry-run the document export first:
+
+    .\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --limit 25 --dry-run
+
+Create or rebuild the prototype collection and index posts:
+
+    .\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --limit 100 --recreate
+
+Limit to one community/category slug:
+
+    .\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --community-id thyroid --limit 50 --recreate
+
+Query semantic search
+---------------------
+
+    .\.venv\Scripts\python.exe scripts\search_qdrant_posts.py --query "blood sugar and diet" --top-k 5
+    .\.venv\Scripts\python.exe scripts\search_qdrant_posts.py --query "sleep issues" --top-k 5
+    .\.venv\Scripts\python.exe scripts\search_qdrant_posts.py --query "thyroid tiredness" --top-k 5
+    .\.venv\Scripts\python.exe scripts\search_qdrant_posts.py --query "PCOS hair fall" --top-k 5
+
+Compare current search, Qdrant, and hybrid
+------------------------------------------
+
+    .\.venv\Scripts\python.exe scripts\compare_post_search.py
+
+Or compare one query:
+
+    .\.venv\Scripts\python.exe scripts\compare_post_search.py --query "blood sugar and diet" --top-k 5
+
+The default benchmark lives at:
+
+    benchmarks\post_search_comparison_queries.json
+
+The runner now produces three result sets for each query:
+
+    currentSearch     Existing internal .NET posts/search path
+    qdrantSemantic    Qdrant semantic vector search
+    hybridMerged      Reciprocal-rank-fusion merge of current + Qdrant
+
+Hybrid merge is experimental. It deduplicates by postId and records source,
+currentRank, qdrantRank, qdrantScore, and hybridScore for inspection.
+
+Write reusable reports for review:
+
+    .\.venv\Scripts\python.exe scripts\compare_post_search.py --output-json reports\post-search-comparison.json --output-markdown reports\post-search-comparison.md
+
+Useful runner options:
+
+    --benchmark-file <path>       Use another JSON benchmark file with a cases array
+    --hybrid-fetch-k 10           Fetch extra candidates from each source before merging
+    --rrf-k 60                    Reciprocal-rank-fusion rank smoothing value
+    --current-weight 1.0          Current search contribution to hybrid score
+    --qdrant-weight 1.0           Qdrant contribution to hybrid score
+    --semantic-review-score 0.72  Score threshold used only for review flags
+    --show-excerpts               Include excerpts in console output
+    --json                        Print full JSON to stdout
+    --markdown                    Print Markdown report to stdout
+
+The runner does not judge relevance automatically. It adds lightweight review
+signals such as semantic_gain_candidate, qdrant_false_positive_candidate,
+hybrid_false_positive_candidate, current_no_result, weak_semantic_score,
+hybrid_contains_consensus_results, and suggested annotations like
+hybrid_better, qdrant_better, both_good, both_weak, current_better, mixed, or
+review_needed.
+
+Consensus is intentionally confidence-gated. A result appearing in both current
+search and Qdrant is not treated as a strong hybrid win when the top Qdrant
+score is below --semantic-review-score. In that case the report adds
+weak_hybrid_consensus so no-result and vague-query failures do not look like
+useful agreement.
+
+Optional experimental endpoint
+------------------------------
+
+Run the Python agent service, then call:
+
+    POST http://localhost:8000/v1/experimental/posts/search-semantic
+    x-service-token: <SERVICE_TOKEN>
+    Content-Type: application/json
+
+    {
+      "query": "thyroid tiredness",
+      "top_k": 5,
+      "community_id": null
+    }
+
+This endpoint is deliberately outside the live /v1/agent/chat workflow. It is for
+manual learning and comparison only.

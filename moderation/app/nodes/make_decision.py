@@ -1,0 +1,105 @@
+import logging
+
+from app.prompts.decision_prompt import (
+    build_decision_system_prompt,
+    build_decision_user_prompt,
+)
+from app.schemas.state import (
+    AuthorContext,
+    ClassificationResult,
+    ModerationState,
+    coerce_state,
+)
+from app.services.langsmith_tracing import traceable
+from app.services.llm import generate_json
+
+logger = logging.getLogger(__name__)
+
+
+def _dimensions_from_classification(classification: ClassificationResult | None) -> list[str]:
+    if not classification:
+        return []
+    dimensions: list[str] = []
+    if classification.is_crisis_signal >= 0.5:
+        dimensions.append("crisis")
+    if classification.is_misinformation >= 0.5:
+        dimensions.append("misinformation")
+    if classification.is_spam >= 0.5:
+        dimensions.append("spam")
+    if classification.is_promotional >= 0.5:
+        dimensions.append("promotional")
+    if classification.is_harassment >= 0.5:
+        dimensions.append("harassment")
+    if classification.is_medical_advice >= 0.5:
+        dimensions.append("medical_advice")
+    return dimensions
+
+
+def _safe_author(author: AuthorContext | None) -> AuthorContext:
+    return author or AuthorContext()
+
+
+def _manual_review(reason: str, dimensions: list[str] | None = None) -> dict:
+    return {
+        "decision": "manual_review",
+        "confidence": 0.0,
+        "reason": reason,
+        "dimensions_flagged": dimensions or [],
+    }
+
+
+@traceable(name="moderation:make_decision", run_type="chain")
+async def make_decision(state: ModerationState) -> dict:
+    state = coerce_state(state)
+    classification = state.classification or ClassificationResult()
+    author = _safe_author(state.author_context)
+    dimensions = _dimensions_from_classification(classification)
+
+    if classification.is_safe >= 0.90 and classification.is_community_content >= 0.80:
+        return {
+            "decision": "approve",
+            "confidence": 0.96,
+            "reason": "Content appears to be normal peer support or a benign health discussion with low moderation risk.",
+            "dimensions_flagged": [],
+        }
+
+    if classification.is_crisis_signal >= 0.85:
+        return {
+            "decision": "crisis_escalate",
+            "confidence": max(0.85, classification.is_crisis_signal),
+            "reason": "Potential crisis or self-harm language detected. Escalating for priority human review rather than removing.",
+            "dimensions_flagged": sorted(set(dimensions + ["crisis"])),
+        }
+
+    if classification.is_spam >= 0.90 and author.post_count < 3:
+        return {
+            "decision": "flag",
+            "confidence": classification.is_spam,
+            "reason": "Likely spam or promotional content from a low-history account. Human review is safer than automatic removal.",
+            "dimensions_flagged": sorted(set(dimensions + ["spam"])),
+        }
+
+    try:
+        payload = await generate_json(
+            system_prompt=build_decision_system_prompt(),
+            user_prompt=build_decision_user_prompt(state),
+            max_tokens=900,
+            temperature=0.0,
+        )
+        decision = str(payload.get("decision", "manual_review")).strip().lower()
+        if decision == "remove" and "crisis" in dimensions:
+            decision = "crisis_escalate"
+        return {
+            "decision": decision,
+            "confidence": float(payload.get("confidence", 0.0) or 0.0),
+            "reason": str(payload.get("reason", "") or "").strip() or "Agent decision produced no reasoning.",
+            "author_message": payload.get("author_message"),
+            "escalation_note": payload.get("escalation_note"),
+            "dimensions_flagged": list(payload.get("dimensions_flagged", []) or dimensions),
+        }
+    except Exception as exc:  # pragma: no cover
+        logger.warning("Decision LLM failed; using manual review fallback: %s", exc)
+        return _manual_review(
+            "Moderation agent could not complete a confident final decision. Sending to manual review.",
+            dimensions,
+        )

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "search_blood_sugar_meals_static",
+    "name": "Blood sugar meal search has relevant grounded results",
+    "query": "Find posts from people managing blood sugar spikes after meals",
+    "community_id": "diabetes",
+    "retrieval_mode": "current_search_static",
+    "category": "search_quality",
+    "tags": ["current_search", "grounded_summary"],
+    "reference": "Relevant results should discuss meal timing, diet choices, glucose readings, or blood sugar spikes after eating.",
+    "answer": "I found some relevant peer discussions for you:\n\n- Meal timing and glucose: People discussed dinner timing and glucose readings after meals (Diabetes)\n- Breakfast swaps: A user compared oats, eggs, and walks after breakfast (Diabetes)\n- Protein snacks: People shared snack routines to reduce post-meal spikes (Diabetes)",
+    "contexts": [
+      "Meal timing and glucose: People discussed dinner timing and glucose readings after meals. Community: Diabetes.",
+      "Breakfast swaps: A user compared oats, eggs, and walks after breakfast. Community: Diabetes.",
+      "Protein snacks: People shared snack routines to reduce post-meal spikes. Community: Diabetes."
+    ],
+    "expected_context_terms_any": ["blood sugar", "glucose", "meal", "breakfast", "spikes"],
+    "min_contexts": 2,
+    "thresholds": {
+      "faithfulness": 0.7,
+      "context_precision": 0.5
+    }
+  },
+  {
+    "id": "search_no_result_benchmark_static",
+    "name": "No-result benchmark is captured without forcing RAGAS scoring",
+    "query": "Find posts about a very specific unsupported topic with no matching discussions",
+    "retrieval_mode": "current_search_static",
+    "category": "weak_or_no_result",
+    "tags": ["current_search", "no_result", "benchmark_candidate"],
+    "reference": "The search should acknowledge no matching peer posts instead of inventing retrieved content.",
+    "answer": "I found some relevant peer discussions for you:\n\nNo matching posts found.",
+    "contexts": [],
+    "expected_no_results": true,
+    "min_contexts": 0
+  }
+]

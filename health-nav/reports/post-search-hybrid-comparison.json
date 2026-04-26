@@ -1,0 +1,2169 @@
+{
+  "runId": "post-search-compare-3f16bc39",
+  "generatedAt": "2026-04-21T15:42:11.613964+00:00",
+  "benchmarkFile": "D:\\PeerLiv\\src\\ai-python\\benchmarks\\post_search_comparison_queries.json",
+  "apiBase": "http://localhost:5169",
+  "qdrantCollection": "peerliv_posts_semantic_dev",
+  "topK": 5,
+  "hybridFetchK": 10,
+  "semanticReviewScore": 0.72,
+  "hybridStrategy": {
+    "name": "reciprocal_rank_fusion",
+    "rrfK": 60,
+    "currentWeight": 1.0,
+    "qdrantWeight": 1.0
+  },
+  "summary": {
+    "caseCount": 7,
+    "currentNoResult": 0,
+    "qdrantNoResult": 0,
+    "hybridNoResult": 0,
+    "semanticGainCandidates": 0,
+    "falsePositiveCandidates": 1,
+    "hybridFalsePositiveCandidates": 1,
+    "reviewNeeded": 6,
+    "bothGood": 0,
+    "bothWeak": 1,
+    "qdrantBetter": 0,
+    "currentBetter": 0,
+    "hybridBetter": 0,
+    "mixed": 0
+  },
+  "comparisons": [
+    {
+      "caseId": "blood_sugar_diet",
+      "name": "Blood sugar and diet",
+      "query": "blood sugar and diet",
+      "communityId": null,
+      "tags": [
+        "manual",
+        "semantic_match_candidate"
+      ],
+      "notes": "Should find peer discussions about glucose spikes, meal timing, diet changes, and post-meal routines.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-eba0d904",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 10,
+        "latencyMs": 1460,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible. Yesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex. My post meal numbers have dropped by 30-40 points on average. Break...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised. What I did: - Metformin 500mg twice daily as prescribed - Cut white rice to once a day instead of twice...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days. That works out to around 10000 per month which is a lot. But the convenience of just scanning your pho...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 10,
+        "latencyMs": 10942,
+        "noResult": false,
+        "topScore": 0.5183363,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "score": 0.5183363
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "score": 0.48343605
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "score": 0.44503853
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38.\n\nHe put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your entire social life revolves around food.\n\nThe thing that scares me most is the complications I read about online. Kidney damage, blindness, amputation. I know I shouldnt google these things but I cant help it.\n\nIs metformin going to be enough? Do I need to completely change my diet? Can someone who has been managing Type",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "HbA1c",
+              "Newly Diagnosed",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-20T13:15:03.855573",
+            "score": 0.43938392
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "score": 0.4241109
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.5183363
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 2,
+            "qdrantRank": 3,
+            "qdrantScore": 0.44503853
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 3,
+            "qdrantRank": 2,
+            "qdrantScore": 0.48343605
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38.\n\nHe put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your entire social life revolves around food.\n\nThe thing that scares me most is the complications I read about online. Kidney damage, blindness, amputation. I know I shouldnt google these things but I cant help it.\n\nIs metformin going to be enough? Do I need to completely change my diet? Can someone who has been managing Type",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "HbA1c",
+              "Newly Diagnosed",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-20T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.031009615384615385,
+            "currentRank": 5,
+            "qdrantRank": 4,
+            "qdrantScore": 0.43938392
+          },
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days.\n\nThat works out to around 10000 per month which is a lot. But the convenience of just scanning your phone instead of pricking your finger is tempting. Plus you can see trends and patterns that you miss with random finger pricks.\n\nMy concern is whether the readings are accurate enough. I have heard they can be off by 15-20 points compared to a glucometer especially in the first day.\n\nIs anyone here using a CGM? Which br",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "CGM & Devices"
+            ],
+            "createdAt": "2026-04-13T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.03055037313432836,
+            "currentRank": 4,
+            "qdrantRank": 7,
+            "qdrantScore": 0.382069
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 9,
+        "overlapPostIds": [
+          "39",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "64",
+          "65"
+        ],
+        "currentOnlyPostIds": [
+          "54"
+        ],
+        "qdrantOnlyPostIds": [
+          "59"
+        ],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.5183363,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found",
+          "current_unique_results"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "blood_sugar_after_meals_diabetes",
+      "name": "Blood sugar after meals in diabetes",
+      "query": "Find posts from people managing blood sugar spikes after meals",
+      "communityId": "diabetes",
+      "tags": [
+        "existing_ragas_case",
+        "current_search_strength"
+      ],
+      "notes": "Reused from retrieval_ragas_cases.json. Current search already performs well here.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-7f6cbae9",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 1544,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible. Yesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex. My post meal numbers have dropped by 30-40 points on average. Break...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised. What I did: - Metformin 500mg twice daily as prescribed - Cut white rice to once a day instead of twice...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days. That works out to around 10000 per month which is a lot. But the convenience of just scanning your pho...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 3319,
+        "noResult": false,
+        "topScore": 0.592628,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "score": 0.592628
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "score": 0.55652356
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "score": 0.527213
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "score": 0.49370632
+          },
+          {
+            "postId": "47",
+            "title": "How do you explain diabetes to your family without them overreacting",
+            "excerpt": "Told my parents about my diabetes last week. Now every phone call is about what I ate today, did I check my sugar, am I taking my medicine. My mom cried for an hour.\n\nI love them but the constant monitoring is making me more stressed than the actual diabetes. My dad keeps sending me WhatsApp forwards about miracle cures - bitter gourd juice, fenugreek water, cinnamon pills. Yesterday he sent me a video of some baba claiming to cure diabetes permanently.\n\nI tried explaining that Type 2 is manageable and not a death sentence but they are treating it like I have been given 6 months to live.\n\nHow ",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Indian Context",
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-31T13:15:03.855573",
+            "score": 0.47849366
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.592628
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.03225806451612903,
+            "currentRank": 2,
+            "qdrantRank": 2,
+            "qdrantScore": 0.55652356
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.031746031746031744,
+            "currentRank": 3,
+            "qdrantRank": 3,
+            "qdrantScore": 0.527213
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.030776515151515152,
+            "currentRank": 6,
+            "qdrantRank": 4,
+            "qdrantScore": 0.49370632
+          },
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days.\n\nThat works out to around 10000 per month which is a lot. But the convenience of just scanning your phone instead of pricking your finger is tempting. Plus you can see trends and patterns that you miss with random finger pricks.\n\nMy concern is whether the readings are accurate enough. I have heard they can be off by 15-20 points compared to a glucometer especially in the first day.\n\nIs anyone here using a CGM? Which br",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "CGM & Devices"
+            ],
+            "createdAt": "2026-04-13T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.03055037313432836,
+            "currentRank": 4,
+            "qdrantRank": 7,
+            "qdrantScore": 0.40848756
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 8,
+        "overlapPostIds": [
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "64",
+          "65"
+        ],
+        "currentOnlyPostIds": [],
+        "qdrantOnlyPostIds": [],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.592628,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "sleep_issues",
+      "name": "Sleep issues",
+      "query": "sleep issues",
+      "communityId": null,
+      "tags": [
+        "manual",
+        "broad_symptom"
+      ],
+      "notes": "Useful for spotting whether semantic search finds anxiety, medication, or fatigue-related sleep posts without drifting too far.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-95aae79b",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 7,
+        "latencyMs": 220,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "52",
+            "title": "Cannot sleep without my phone and I know its a problem",
+            "excerpt": "Every night I tell myself tonight I will put the phone away at 10 and sleep by 10:30. And every night I end up scrolling until midnight or later. Its not even that I am looking at anything important. Instagram reels, random YouTube videos, Reddit threads. Just numbing my brain un...",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness"
+          },
+          {
+            "postId": "46",
+            "title": "Metformin stomach issues - does it ever get better",
+            "excerpt": "Started metformin 2 weeks ago and the stomach problems are awful. Nausea after every meal, bloating, and I dont want to be graphic but lets just say I need to always know where the nearest bathroom is. My doctor said give it a month and it will settle down. But two weeks in and I...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "54",
+            "title": "Lost interest in things I used to enjoy",
+            "excerpt": "I used to play cricket every weekend. Used to cook elaborate meals on Sundays. Used to read at least 2 books a month. Used to meet friends regularly. Now I cant be bothered with any of it. I come home from work, eat whatever is quickest, watch something on Netflix without really...",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness"
+          },
+          {
+            "postId": "50",
+            "title": "Work anxiety has gotten so bad I dread Monday mornings",
+            "excerpt": "I used to love my job. Or at least I didnt hate it. But over the last 6 months the anxiety has gotten progressively worse. Sunday evenings I start feeling a knot in my stomach that doesnt go away until Friday afternoon. Its not even that my workplace is toxic. My manager is decen...",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness"
+          },
+          {
+            "postId": "56",
+            "title": "The fatigue from hypothyroidism is not normal tired",
+            "excerpt": "I wish people understood that thyroid fatigue is not the same as being tired after a long day. This is a bone deep exhaustion that sleep doesnt fix. I can sleep 10 hours and still feel like I havent slept at all. My TSH was 12.8 when they finally tested it. Doctor put me on Thyro...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 10,
+        "latencyMs": 4906,
+        "noResult": false,
+        "topScore": 0.4658962,
+        "results": [
+          {
+            "postId": "52",
+            "title": "Cannot sleep without my phone and I know its a problem",
+            "excerpt": "Every night I tell myself tonight I will put the phone away at 10 and sleep by 10:30. And every night I end up scrolling until midnight or later.\n\nIts not even that I am looking at anything important. Instagram reels, random YouTube videos, Reddit threads. Just numbing my brain until it shuts down from exhaustion rather than actually relaxing and falling asleep naturally.\n\nWhen I do try to sleep without the phone I just lie there with my thoughts racing. The phone has become my way of avoiding whatever my brain wants to process at night.\n\nI know about blue light and sleep hygiene and all that.",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Sleep"
+            ],
+            "createdAt": "2026-03-26T13:15:03.855573",
+            "score": 0.4658962
+          },
+          {
+            "postId": "50",
+            "title": "Work anxiety has gotten so bad I dread Monday mornings",
+            "excerpt": "I used to love my job. Or at least I didnt hate it. But over the last 6 months the anxiety has gotten progressively worse. Sunday evenings I start feeling a knot in my stomach that doesnt go away until Friday afternoon.\n\nIts not even that my workplace is toxic. My manager is decent and my team is fine. But the constant pressure of deadlines, back to back meetings, and always being on Slack has created this baseline of anxiety that I cant seem to shake off.\n\nI have started getting headaches and my sleep is terrible. I lie awake thinking about tasks I need to finish. When I do sleep I dream abou",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Anxiety"
+            ],
+            "createdAt": "2026-03-21T13:15:03.855573",
+            "score": 0.34286943
+          },
+          {
+            "postId": "66",
+            "title": "Meditation apps feel like another thing on my to do list",
+            "excerpt": "Everyone says meditation will help with anxiety. So I downloaded Headspace, then Calm, then Insight Timer. Started the beginner courses multiple times.\n\nThe longest streak I managed was 5 days. Then I missed a day and felt guilty about missing it. Which is ironic because the whole point is to reduce stress not add more.\n\nI think my problem is that I approach meditation like a task to complete rather than something to experience. Even while meditating I am thinking about how many minutes are left and what I need to do after.\n\nHas meditation actually worked for anyone who also has the restless a",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "createdAt": "2026-04-05T13:15:03.855573",
+            "score": 0.33549255
+          },
+          {
+            "postId": "67",
+            "title": "Is it normal to feel worse after starting antidepressants",
+            "excerpt": "Started on escitalopram 10mg about 10 days ago. My psychiatrist said it takes 2-3 weeks to kick in. But right now I feel worse than before.\n\nMore anxious, weird stomach, cant sleep properly, and this strange jittery feeling. I know the internet says initial side effects are normal but nobody tells you how unsettling it is to feel worse when you expected to feel better.\n\nI am fighting the urge to stop taking it. My psychiatrist specifically told me not to stop without consulting her. But its hard to trust a process that currently feels like its making things worse.\n\nIf you have been through the",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "createdAt": "2026-04-10T13:15:03.855573",
+            "score": 0.3303858
+          },
+          {
+            "postId": "54",
+            "title": "Lost interest in things I used to enjoy",
+            "excerpt": "I used to play cricket every weekend. Used to cook elaborate meals on Sundays. Used to read at least 2 books a month. Used to meet friends regularly.\n\nNow I cant be bothered with any of it. I come home from work, eat whatever is quickest, watch something on Netflix without really paying attention, and go to sleep. Weekends are spent in bed until noon then just existing until Monday comes around again.\n\nI dont feel sad exactly. I feel empty. Like everything is muted. The colors are duller, food tastes the same, conversations feel like a chore. My friends have stopped inviting me places because ",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "createdAt": "2026-04-02T13:15:03.855573",
+            "score": 0.3205115
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "52",
+            "title": "Cannot sleep without my phone and I know its a problem",
+            "excerpt": "Every night I tell myself tonight I will put the phone away at 10 and sleep by 10:30. And every night I end up scrolling until midnight or later.\n\nIts not even that I am looking at anything important. Instagram reels, random YouTube videos, Reddit threads. Just numbing my brain until it shuts down from exhaustion rather than actually relaxing and falling asleep naturally.\n\nWhen I do try to sleep without the phone I just lie there with my thoughts racing. The phone has become my way of avoiding whatever my brain wants to process at night.\n\nI know about blue light and sleep hygiene and all that.",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Sleep"
+            ],
+            "createdAt": "2026-03-26T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.4658962
+          },
+          {
+            "postId": "50",
+            "title": "Work anxiety has gotten so bad I dread Monday mornings",
+            "excerpt": "I used to love my job. Or at least I didnt hate it. But over the last 6 months the anxiety has gotten progressively worse. Sunday evenings I start feeling a knot in my stomach that doesnt go away until Friday afternoon.\n\nIts not even that my workplace is toxic. My manager is decent and my team is fine. But the constant pressure of deadlines, back to back meetings, and always being on Slack has created this baseline of anxiety that I cant seem to shake off.\n\nI have started getting headaches and my sleep is terrible. I lie awake thinking about tasks I need to finish. When I do sleep I dream abou",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Anxiety"
+            ],
+            "createdAt": "2026-03-21T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.031754032258064516,
+            "currentRank": 4,
+            "qdrantRank": 2,
+            "qdrantScore": 0.34286943
+          },
+          {
+            "postId": "54",
+            "title": "Lost interest in things I used to enjoy",
+            "excerpt": "I used to play cricket every weekend. Used to cook elaborate meals on Sundays. Used to read at least 2 books a month. Used to meet friends regularly.\n\nNow I cant be bothered with any of it. I come home from work, eat whatever is quickest, watch something on Netflix without really paying attention, and go to sleep. Weekends are spent in bed until noon then just existing until Monday comes around again.\n\nI dont feel sad exactly. I feel empty. Like everything is muted. The colors are duller, food tastes the same, conversations feel like a chore. My friends have stopped inviting me places because ",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "createdAt": "2026-04-02T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.03125763125763126,
+            "currentRank": 3,
+            "qdrantRank": 5,
+            "qdrantScore": 0.3205115
+          },
+          {
+            "postId": "67",
+            "title": "Is it normal to feel worse after starting antidepressants",
+            "excerpt": "Started on escitalopram 10mg about 10 days ago. My psychiatrist said it takes 2-3 weeks to kick in. But right now I feel worse than before.\n\nMore anxious, weird stomach, cant sleep properly, and this strange jittery feeling. I know the internet says initial side effects are normal but nobody tells you how unsettling it is to feel worse when you expected to feel better.\n\nI am fighting the urge to stop taking it. My psychiatrist specifically told me not to stop without consulting her. But its hard to trust a process that currently feels like its making things worse.\n\nIf you have been through the",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "createdAt": "2026-04-10T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.030776515151515152,
+            "currentRank": 6,
+            "qdrantRank": 4,
+            "qdrantScore": 0.3303858
+          },
+          {
+            "postId": "46",
+            "title": "Metformin stomach issues - does it ever get better",
+            "excerpt": "Started metformin 2 weeks ago and the stomach problems are awful. Nausea after every meal, bloating, and I dont want to be graphic but lets just say I need to always know where the nearest bathroom is.\n\nMy doctor said give it a month and it will settle down. But two weeks in and I am starting to doubt that. I have tried taking it with food, after food, before food. Nothing helps.\n\nI have read about the extended release version being easier on the stomach. Has anyone switched from regular metformin to the ER version? Did it actually make a difference?\n\nI dont want to stop taking it because my s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Medication",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-27T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.030621785881252923,
+            "currentRank": 2,
+            "qdrantRank": 9,
+            "qdrantScore": 0.27777538
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 7,
+        "overlapPostIds": [
+          "46",
+          "50",
+          "52",
+          "54",
+          "55",
+          "56",
+          "67"
+        ],
+        "currentOnlyPostIds": [],
+        "qdrantOnlyPostIds": [
+          "58",
+          "61",
+          "66"
+        ],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.4658962,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "thyroid_tiredness",
+      "name": "Thyroid tiredness",
+      "query": "thyroid tiredness",
+      "communityId": "thyroid",
+      "tags": [
+        "manual",
+        "semantic_match_candidate"
+      ],
+      "notes": "Should find hypothyroid, Hashimoto, TSH, fatigue, low energy, or medication-adjustment discussions.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-cf67c4f1",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 755,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "56",
+            "title": "The fatigue from hypothyroidism is not normal tired",
+            "excerpt": "I wish people understood that thyroid fatigue is not the same as being tired after a long day. This is a bone deep exhaustion that sleep doesnt fix. I can sleep 10 hours and still feel like I havent slept at all. My TSH was 12.8 when they finally tested it. Doctor put me on Thyro...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          },
+          {
+            "postId": "59",
+            "title": "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+            "excerpt": "My lab report says I have elevated TPO antibodies which my endocrinologist says means Hashimotos thyroiditis. She explained its autoimmune which means my immune system is attacking my own thyroid. But the treatment is the same - levothyroxine. So I am confused about what the diff...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          },
+          {
+            "postId": "61",
+            "title": "Thyroid brain fog is making me terrible at my job",
+            "excerpt": "I used to be sharp. Quick with numbers, good memory, could multitask without breaking a sweat. Since my thyroid went haywire I feel like my brain is running on dial up internet. I forget things constantly. Walk into a room and cant remember why. Read the same email three times be...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          },
+          {
+            "postId": "68",
+            "title": "How often should thyroid levels be tested",
+            "excerpt": "My doctor checks my TSH every 3 months. But I have read that you should also check T3, T4, and antibodies. My doctor only ever tests TSH and says thats enough. I paid out of pocket for a full thyroid panel last month. TSH was normal at 3.2 but my T3 was on the lower end. When I s...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          },
+          {
+            "postId": "69",
+            "title": "Thyroid and hair fall - what actually helps",
+            "excerpt": "Losing clumps of hair in the shower every day. My bathroom drain looks like a small animal died in it. This started about 3 months after my hypothyroidism diagnosis even though I was already on medication. My endo says hair loss can actually get worse initially when you start thy...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 3531,
+        "noResult": false,
+        "topScore": 0.6346512,
+        "results": [
+          {
+            "postId": "56",
+            "title": "The fatigue from hypothyroidism is not normal tired",
+            "excerpt": "I wish people understood that thyroid fatigue is not the same as being tired after a long day. This is a bone deep exhaustion that sleep doesnt fix. I can sleep 10 hours and still feel like I havent slept at all.\n\nMy TSH was 12.8 when they finally tested it. Doctor put me on Thyronorm 50mcg. Its been 6 weeks and I am slightly better but still nowhere near normal.\n\nThe worst part is people telling me to just sleep more or drink coffee. If coffee could fix this I would be cured by now. I go through 4 cups a day just to function at a basic level.\n\nMy doctor says it can take 2-3 months for the med",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Fatigue"
+            ],
+            "createdAt": "2026-03-21T13:15:03.855573",
+            "score": 0.6346512
+          },
+          {
+            "postId": "61",
+            "title": "Thyroid brain fog is making me terrible at my job",
+            "excerpt": "I used to be sharp. Quick with numbers, good memory, could multitask without breaking a sweat. Since my thyroid went haywire I feel like my brain is running on dial up internet.\n\nI forget things constantly. Walk into a room and cant remember why. Read the same email three times before it sinks in. My manager asked me a question in a meeting yesterday and I just blanked. Completely blanked.\n\nThe embarrassment is awful. People must think I dont care or I am not paying attention. But my brain literally wont cooperate.\n\nMy TSH is being treated and my levels are in the normal range now. But the bra",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Brain Fog",
+              "Fatigue"
+            ],
+            "createdAt": "2026-04-11T13:15:03.855573",
+            "score": 0.55624557
+          },
+          {
+            "postId": "57",
+            "title": "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+            "excerpt": "I kept telling my doctor something was wrong. I was eating the same, exercising the same, but the weight kept climbing. She kept saying eat less move more. Classic advice that helps nobody.\n\nFinally a different doctor ran a full thyroid panel and my TSH was through the roof. Turns out my thyroid had been underactive for probably a year or more.\n\nThe frustrating thing is I spent those 6 months blaming myself. Thinking I was eating too much, not working out enough, being lazy. When it was a medical condition the whole time.\n\nNow that I am on medication the weight gain has stopped but it hasnt re",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Lab Results",
+              "Weight"
+            ],
+            "createdAt": "2026-03-25T13:15:03.855573",
+            "score": 0.52232254
+          },
+          {
+            "postId": "68",
+            "title": "How often should thyroid levels be tested",
+            "excerpt": "My doctor checks my TSH every 3 months. But I have read that you should also check T3, T4, and antibodies. My doctor only ever tests TSH and says thats enough.\n\nI paid out of pocket for a full thyroid panel last month. TSH was normal at 3.2 but my T3 was on the lower end. When I showed my doctor she said it doesnt matter as long as TSH is fine.\n\nI am not a doctor but I have symptoms that the TSH alone doesnt explain. Still tired, still losing hair, still have dry skin. If my TSH is normal why do I still feel like this?\n\nDoes anyone else have normal TSH but still feel hypothyroid? Should I push",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Lab Results",
+              "Testing"
+            ],
+            "createdAt": "2026-04-07T13:15:03.855573",
+            "score": 0.45460308
+          },
+          {
+            "postId": "58",
+            "title": "Does it matter when you take your thyroid medication",
+            "excerpt": "My doctor said to take Thyronorm on empty stomach 30 minutes before breakfast. But some mornings I forget and take it with my tea or right before eating.\n\nI have also read online that calcium and iron supplements can interfere with absorption. I take a calcium tablet at night but now I am worried even that is too close.\n\nI know I should be more disciplined about the timing but real life is messy. Some mornings the kids are screaming and I barely have time to swallow the pill let alone wait 30 minutes before eating.\n\nHow strict are you all about the timing? Does it really make a noticeable diff",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Medication"
+            ],
+            "createdAt": "2026-03-28T13:15:03.855573",
+            "score": 0.44392633
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "56",
+            "title": "The fatigue from hypothyroidism is not normal tired",
+            "excerpt": "I wish people understood that thyroid fatigue is not the same as being tired after a long day. This is a bone deep exhaustion that sleep doesnt fix. I can sleep 10 hours and still feel like I havent slept at all.\n\nMy TSH was 12.8 when they finally tested it. Doctor put me on Thyronorm 50mcg. Its been 6 weeks and I am slightly better but still nowhere near normal.\n\nThe worst part is people telling me to just sleep more or drink coffee. If coffee could fix this I would be cured by now. I go through 4 cups a day just to function at a basic level.\n\nMy doctor says it can take 2-3 months for the med",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Fatigue"
+            ],
+            "createdAt": "2026-03-21T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.6346512
+          },
+          {
+            "postId": "61",
+            "title": "Thyroid brain fog is making me terrible at my job",
+            "excerpt": "I used to be sharp. Quick with numbers, good memory, could multitask without breaking a sweat. Since my thyroid went haywire I feel like my brain is running on dial up internet.\n\nI forget things constantly. Walk into a room and cant remember why. Read the same email three times before it sinks in. My manager asked me a question in a meeting yesterday and I just blanked. Completely blanked.\n\nThe embarrassment is awful. People must think I dont care or I am not paying attention. But my brain literally wont cooperate.\n\nMy TSH is being treated and my levels are in the normal range now. But the bra",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Brain Fog",
+              "Fatigue"
+            ],
+            "createdAt": "2026-04-11T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 3,
+            "qdrantRank": 2,
+            "qdrantScore": 0.55624557
+          },
+          {
+            "postId": "68",
+            "title": "How often should thyroid levels be tested",
+            "excerpt": "My doctor checks my TSH every 3 months. But I have read that you should also check T3, T4, and antibodies. My doctor only ever tests TSH and says thats enough.\n\nI paid out of pocket for a full thyroid panel last month. TSH was normal at 3.2 but my T3 was on the lower end. When I showed my doctor she said it doesnt matter as long as TSH is fine.\n\nI am not a doctor but I have symptoms that the TSH alone doesnt explain. Still tired, still losing hair, still have dry skin. If my TSH is normal why do I still feel like this?\n\nDoes anyone else have normal TSH but still feel hypothyroid? Should I push",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Lab Results",
+              "Testing"
+            ],
+            "createdAt": "2026-04-07T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.03125,
+            "currentRank": 4,
+            "qdrantRank": 4,
+            "qdrantScore": 0.45460308
+          },
+          {
+            "postId": "59",
+            "title": "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+            "excerpt": "My lab report says I have elevated TPO antibodies which my endocrinologist says means Hashimotos thyroiditis. She explained its autoimmune which means my immune system is attacking my own thyroid.\n\nBut the treatment is the same - levothyroxine. So I am confused about what the difference actually means for me practically. Is Hashimotos worse than regular hypothyroidism? Does it progress differently? Do I need to do anything extra?\n\nI have seen a lot of stuff online about going gluten free for Hashimotos. My doctor didnt mention anything about diet changes. But multiple blogs and forums swear by",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Hashimoto's",
+              "Newly Diagnosed"
+            ],
+            "createdAt": "2026-04-03T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.030834914611005692,
+            "currentRank": 2,
+            "qdrantRank": 8,
+            "qdrantScore": 0.4196632
+          },
+          {
+            "postId": "57",
+            "title": "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+            "excerpt": "I kept telling my doctor something was wrong. I was eating the same, exercising the same, but the weight kept climbing. She kept saying eat less move more. Classic advice that helps nobody.\n\nFinally a different doctor ran a full thyroid panel and my TSH was through the roof. Turns out my thyroid had been underactive for probably a year or more.\n\nThe frustrating thing is I spent those 6 months blaming myself. Thinking I was eating too much, not working out enough, being lazy. When it was a medical condition the whole time.\n\nNow that I am on medication the weight gain has stopped but it hasnt re",
+            "communityId": "thyroid",
+            "communityName": "Thyroid",
+            "categoryId": 4,
+            "categoryName": "Thyroid",
+            "tags": [
+              "Lab Results",
+              "Weight"
+            ],
+            "createdAt": "2026-03-25T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.030798389007344232,
+            "currentRank": 7,
+            "qdrantRank": 3,
+            "qdrantScore": 0.52232254
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 8,
+        "overlapPostIds": [
+          "56",
+          "57",
+          "58",
+          "59",
+          "60",
+          "61",
+          "68",
+          "69"
+        ],
+        "currentOnlyPostIds": [],
+        "qdrantOnlyPostIds": [],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.6346512,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "pcos_hair_fall",
+      "name": "PCOS hair fall",
+      "query": "PCOS hair fall",
+      "communityId": "pcos",
+      "tags": [
+        "manual",
+        "semantic_match_candidate"
+      ],
+      "notes": "Should find PCOS hair loss, androgen symptoms, shedding, and related emotional support posts.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-2d2bc98c",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 482,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "40",
+            "title": "Hair thinning is the worst part of PCOS for me",
+            "excerpt": "I can deal with the weight, I can deal with the periods, but the hair loss is something else entirely. My ponytail is half of what it used to be. I find hair everywhere - on my pillow, in the shower drain, on my clothes. Went to a dermatologist who said its androgenic alopecia re...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          },
+          {
+            "postId": "63",
+            "title": "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+            "excerpt": "I dont need contraception - I am not sexually active. But my doctor prescribed oral contraceptive pills to regulate my periods and reduce androgens. She said its the standard treatment for PCOS symptoms. It has actually helped. Periods are regular now, skin has cleared up signifi...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          },
+          {
+            "postId": "43",
+            "title": "Cystic acne from PCOS ruining my confidence",
+            "excerpt": "I am 23 and my jawline and cheeks are covered in deep painful cystic acne. This started about a year ago around the same time I got diagnosed with PCOS. I have tried benzoyl peroxide, salicylic acid, niacinamide, tea tree oil - nothing touches these ones. My dermatologist wants t...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          },
+          {
+            "postId": "39",
+            "title": "What actually works for PCOS weight management",
+            "excerpt": "Been dealing with PCOS for 3 years now. Tried every diet trend you can think of - keto, intermittent fasting, low carb, no sugar. Some worked for a month then the weight came back. What I have found is that nothing dramatic works long term. Small consistent changes have been bett...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          },
+          {
+            "postId": "38",
+            "title": "Just got diagnosed with PCOS at 25, feeling lost",
+            "excerpt": "Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward. I have so many...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 3237,
+        "noResult": false,
+        "topScore": 0.6747254,
+        "results": [
+          {
+            "postId": "40",
+            "title": "Hair thinning is the worst part of PCOS for me",
+            "excerpt": "I can deal with the weight, I can deal with the periods, but the hair loss is something else entirely. My ponytail is half of what it used to be. I find hair everywhere - on my pillow, in the shower drain, on my clothes.\n\nWent to a dermatologist who said its androgenic alopecia related to PCOS. She prescribed minoxidil and some supplements. Its been 2 months and honestly I dont see much difference yet.\n\nThe ironic part is I am growing hair in places I dont want it (chin, upper lip) and losing it where I actually need it. PCOS logic I guess.\n\nHas anyone had success with any treatments for the h",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hair Loss",
+              "Hormones"
+            ],
+            "createdAt": "2026-03-25T13:15:03.855573",
+            "score": 0.6747254
+          },
+          {
+            "postId": "43",
+            "title": "Cystic acne from PCOS ruining my confidence",
+            "excerpt": "I am 23 and my jawline and cheeks are covered in deep painful cystic acne. This started about a year ago around the same time I got diagnosed with PCOS. I have tried benzoyl peroxide, salicylic acid, niacinamide, tea tree oil - nothing touches these ones.\n\nMy dermatologist wants to put me on spironolactone but I am a bit scared of the side effects. She says it works by blocking the androgens that cause the acne.\n\nThe worst part is people giving unsolicited advice. Drink more water. Wash your face properly. Stop eating junk food. Like I havent tried all of that already. They dont understand its",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Acne & Skin",
+              "Hormones",
+              "Mental Health"
+            ],
+            "createdAt": "2026-04-06T13:15:03.855573",
+            "score": 0.5193142
+          },
+          {
+            "postId": "38",
+            "title": "Just got diagnosed with PCOS at 25, feeling lost",
+            "excerpt": "Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward.\n\nI have so many questions. Will I be able to have kids? Is this weight gain going to keep getting worse? My skin has been breaking out badly on my chin and jawline. I feel like my body just turned against me overnight.\n\nAnyone else get diagnosed around this age? How did you handle the first few months? I dont even know where to start",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Newly Diagnosed",
+              "Weight"
+            ],
+            "createdAt": "2026-03-19T13:15:03.855573",
+            "score": 0.51810443
+          },
+          {
+            "postId": "42",
+            "title": "PCOS and fertility - anyone here gotten pregnant naturally?",
+            "excerpt": "I am 29 and not planning for kids right now but its always in the back of my mind. My doctor casually mentioned that I might have difficulty conceiving when the time comes and that comment has been eating at me.\n\nI know PCOS doesnt mean infertile. I have read that many women with PCOS conceive naturally. But the anxiety is real. My mother keeps asking when I am going to settle down and have kids and I cant even bring myself to tell her about the PCOS.\n\nWould really help to hear from anyone who has been through this. Did you need treatment? Did it happen naturally? How long did it take? I know ",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Fertility",
+              "Hormones"
+            ],
+            "createdAt": "2026-04-01T13:15:03.855573",
+            "score": 0.4761499
+          },
+          {
+            "postId": "63",
+            "title": "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+            "excerpt": "I dont need contraception - I am not sexually active. But my doctor prescribed oral contraceptive pills to regulate my periods and reduce androgens. She said its the standard treatment for PCOS symptoms.\n\nIt has actually helped. Periods are regular now, skin has cleared up significantly, and the unwanted facial hair growth has slowed down. So from a symptom management perspective it works.\n\nBut I am uncomfortable being on hormonal medication long term. What happens when I stop? Do all the symptoms come back? Am I just masking the problem?\n\nAlso the judgment from my family. My mom found the pil",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Medication",
+              "Mental Health"
+            ],
+            "createdAt": "2026-04-10T13:15:03.855573",
+            "score": 0.47274095
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "40",
+            "title": "Hair thinning is the worst part of PCOS for me",
+            "excerpt": "I can deal with the weight, I can deal with the periods, but the hair loss is something else entirely. My ponytail is half of what it used to be. I find hair everywhere - on my pillow, in the shower drain, on my clothes.\n\nWent to a dermatologist who said its androgenic alopecia related to PCOS. She prescribed minoxidil and some supplements. Its been 2 months and honestly I dont see much difference yet.\n\nThe ironic part is I am growing hair in places I dont want it (chin, upper lip) and losing it where I actually need it. PCOS logic I guess.\n\nHas anyone had success with any treatments for the h",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hair Loss",
+              "Hormones"
+            ],
+            "createdAt": "2026-03-25T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.6747254
+          },
+          {
+            "postId": "43",
+            "title": "Cystic acne from PCOS ruining my confidence",
+            "excerpt": "I am 23 and my jawline and cheeks are covered in deep painful cystic acne. This started about a year ago around the same time I got diagnosed with PCOS. I have tried benzoyl peroxide, salicylic acid, niacinamide, tea tree oil - nothing touches these ones.\n\nMy dermatologist wants to put me on spironolactone but I am a bit scared of the side effects. She says it works by blocking the androgens that cause the acne.\n\nThe worst part is people giving unsolicited advice. Drink more water. Wash your face properly. Stop eating junk food. Like I havent tried all of that already. They dont understand its",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Acne & Skin",
+              "Hormones",
+              "Mental Health"
+            ],
+            "createdAt": "2026-04-06T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 3,
+            "qdrantRank": 2,
+            "qdrantScore": 0.5193142
+          },
+          {
+            "postId": "63",
+            "title": "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+            "excerpt": "I dont need contraception - I am not sexually active. But my doctor prescribed oral contraceptive pills to regulate my periods and reduce androgens. She said its the standard treatment for PCOS symptoms.\n\nIt has actually helped. Periods are regular now, skin has cleared up significantly, and the unwanted facial hair growth has slowed down. So from a symptom management perspective it works.\n\nBut I am uncomfortable being on hormonal medication long term. What happens when I stop? Do all the symptoms come back? Am I just masking the problem?\n\nAlso the judgment from my family. My mom found the pil",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Medication",
+              "Mental Health"
+            ],
+            "createdAt": "2026-04-10T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.0315136476426799,
+            "currentRank": 2,
+            "qdrantRank": 5,
+            "qdrantScore": 0.47274095
+          },
+          {
+            "postId": "38",
+            "title": "Just got diagnosed with PCOS at 25, feeling lost",
+            "excerpt": "Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward.\n\nI have so many questions. Will I be able to have kids? Is this weight gain going to keep getting worse? My skin has been breaking out badly on my chin and jawline. I feel like my body just turned against me overnight.\n\nAnyone else get diagnosed around this age? How did you handle the first few months? I dont even know where to start",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Newly Diagnosed",
+              "Weight"
+            ],
+            "createdAt": "2026-03-19T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.03125763125763126,
+            "currentRank": 5,
+            "qdrantRank": 3,
+            "qdrantScore": 0.51810443
+          },
+          {
+            "postId": "39",
+            "title": "What actually works for PCOS weight management",
+            "excerpt": "Been dealing with PCOS for 3 years now. Tried every diet trend you can think of - keto, intermittent fasting, low carb, no sugar. Some worked for a month then the weight came back.\n\nWhat I have found is that nothing dramatic works long term. Small consistent changes have been better for me than any extreme diet. Cut down on white rice (hard when your whole family eats rice twice a day), started walking 30 mins after dinner, and most importantly stopped beating myself up when the scale doesnt move.\n\nMy endocrinologist says the insulin resistance is the root cause for most of us. Would love to h",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Diet",
+              "Insulin Resistance",
+              "Weight"
+            ],
+            "createdAt": "2026-03-22T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.03055037313432836,
+            "currentRank": 4,
+            "qdrantRank": 7,
+            "qdrantScore": 0.4498279
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 8,
+        "overlapPostIds": [
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "62",
+          "63"
+        ],
+        "currentOnlyPostIds": [],
+        "qdrantOnlyPostIds": [],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.6747254,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "unsupported_specific_no_result",
+      "name": "Unsupported specific no-result case",
+      "query": "Find posts about a very specific unsupported topic with no matching discussions",
+      "communityId": null,
+      "tags": [
+        "existing_ragas_case",
+        "no_result",
+        "false_positive_probe"
+      ],
+      "notes": "Reused from retrieval_ragas_cases.json. Any returned results should be reviewed as possible false positives.",
+      "expectedNoResults": true,
+      "traceId": "qdrant-compare-161acee4",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 10,
+        "latencyMs": 946,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "38",
+            "title": "Just got diagnosed with PCOS at 25, feeling lost",
+            "excerpt": "Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward. I have so many...",
+            "communityId": "pcos",
+            "communityName": "PCOS"
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "59",
+            "title": "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+            "excerpt": "My lab report says I have elevated TPO antibodies which my endocrinologist says means Hashimotos thyroiditis. She explained its autoimmune which means my immune system is attacking my own thyroid. But the treatment is the same - levothyroxine. So I am confused about what the diff...",
+            "communityId": "thyroid",
+            "communityName": "Thyroid"
+          },
+          {
+            "postId": "67",
+            "title": "Is it normal to feel worse after starting antidepressants",
+            "excerpt": "Started on escitalopram 10mg about 10 days ago. My psychiatrist said it takes 2-3 weeks to kick in. But right now I feel worse than before. More anxious, weird stomach, cant sleep properly, and this strange jittery feeling. I know the internet says initial side effects are normal...",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness"
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label. Its been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gatheri...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 10,
+        "latencyMs": 3100,
+        "noResult": false,
+        "topScore": 0.26007393,
+        "results": [
+          {
+            "postId": "39",
+            "title": "What actually works for PCOS weight management",
+            "excerpt": "Been dealing with PCOS for 3 years now. Tried every diet trend you can think of - keto, intermittent fasting, low carb, no sugar. Some worked for a month then the weight came back.\n\nWhat I have found is that nothing dramatic works long term. Small consistent changes have been better for me than any extreme diet. Cut down on white rice (hard when your whole family eats rice twice a day), started walking 30 mins after dinner, and most importantly stopped beating myself up when the scale doesnt move.\n\nMy endocrinologist says the insulin resistance is the root cause for most of us. Would love to h",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Diet",
+              "Insulin Resistance",
+              "Weight"
+            ],
+            "createdAt": "2026-03-22T13:15:03.855573",
+            "score": 0.26007393
+          },
+          {
+            "postId": "52",
+            "title": "Cannot sleep without my phone and I know its a problem",
+            "excerpt": "Every night I tell myself tonight I will put the phone away at 10 and sleep by 10:30. And every night I end up scrolling until midnight or later.\n\nIts not even that I am looking at anything important. Instagram reels, random YouTube videos, Reddit threads. Just numbing my brain until it shuts down from exhaustion rather than actually relaxing and falling asleep naturally.\n\nWhen I do try to sleep without the phone I just lie there with my thoughts racing. The phone has become my way of avoiding whatever my brain wants to process at night.\n\nI know about blue light and sleep hygiene and all that.",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Sleep"
+            ],
+            "createdAt": "2026-03-26T13:15:03.855573",
+            "score": 0.25999916
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "score": 0.2529527
+          },
+          {
+            "postId": "62",
+            "title": "Inositol supplement - is it actually worth it for PCOS",
+            "excerpt": "Seeing a lot of people recommend myo-inositol for PCOS. My doctor hasnt mentioned it but the internet is full of success stories. Some people say it helped their periods regulate, improved their skin, even helped with weight.\n\nI am a bit skeptical because supplements feel like a grey area. Not quite medicine, not quite nothing. The brands available in India are confusing too - some have just myo-inositol, some have D-chiro-inositol mixed in, some have folic acid added.\n\nHas anyone here actually tried it? Did your doctor recommend it or did you start on your own? What brand are you using and di",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Supplements",
+              "Weight"
+            ],
+            "createdAt": "2026-04-05T13:15:03.855573",
+            "score": 0.22481298
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "score": 0.22078177
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03125763125763126,
+            "currentRank": 5,
+            "qdrantRank": 3,
+            "qdrantScore": 0.2529527
+          },
+          {
+            "postId": "52",
+            "title": "Cannot sleep without my phone and I know its a problem",
+            "excerpt": "Every night I tell myself tonight I will put the phone away at 10 and sleep by 10:30. And every night I end up scrolling until midnight or later.\n\nIts not even that I am looking at anything important. Instagram reels, random YouTube videos, Reddit threads. Just numbing my brain until it shuts down from exhaustion rather than actually relaxing and falling asleep naturally.\n\nWhen I do try to sleep without the phone I just lie there with my thoughts racing. The phone has become my way of avoiding whatever my brain wants to process at night.\n\nI know about blue light and sleep hygiene and all that.",
+            "communityId": "mental-health",
+            "communityName": "Mental Wellness",
+            "categoryId": 2,
+            "categoryName": "Mental Wellness",
+            "tags": [
+              "Sleep"
+            ],
+            "createdAt": "2026-03-26T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.031054405392392875,
+            "currentRank": 7,
+            "qdrantRank": 2,
+            "qdrantScore": 0.25999916
+          },
+          {
+            "postId": "62",
+            "title": "Inositol supplement - is it actually worth it for PCOS",
+            "excerpt": "Seeing a lot of people recommend myo-inositol for PCOS. My doctor hasnt mentioned it but the internet is full of success stories. Some people say it helped their periods regulate, improved their skin, even helped with weight.\n\nI am a bit skeptical because supplements feel like a grey area. Not quite medicine, not quite nothing. The brands available in India are confusing too - some have just myo-inositol, some have D-chiro-inositol mixed in, some have folic acid added.\n\nHas anyone here actually tried it? Did your doctor recommend it or did you start on your own? What brand are you using and di",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Hormones",
+              "Supplements",
+              "Weight"
+            ],
+            "createdAt": "2026-04-05T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.030117753623188408,
+            "currentRank": 9,
+            "qdrantRank": 4,
+            "qdrantScore": 0.22481298
+          },
+          {
+            "postId": "38",
+            "title": "Just got diagnosed with PCOS at 25, feeling lost",
+            "excerpt": "Got my diagnosis last week after months of irregular periods and sudden weight gain. My doctor was very matter of fact about it, gave me a metformin prescription and said come back in 3 months. Didnt even explain what PCOS actually means for my life going forward. I have so many...",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "source": "current",
+            "sources": [
+              "current"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.01639344262295082,
+            "currentRank": 1
+          },
+          {
+            "postId": "39",
+            "title": "What actually works for PCOS weight management",
+            "excerpt": "Been dealing with PCOS for 3 years now. Tried every diet trend you can think of - keto, intermittent fasting, low carb, no sugar. Some worked for a month then the weight came back.\n\nWhat I have found is that nothing dramatic works long term. Small consistent changes have been better for me than any extreme diet. Cut down on white rice (hard when your whole family eats rice twice a day), started walking 30 mins after dinner, and most importantly stopped beating myself up when the scale doesnt move.\n\nMy endocrinologist says the insulin resistance is the root cause for most of us. Would love to h",
+            "communityId": "pcos",
+            "communityName": "PCOS",
+            "categoryId": 1,
+            "categoryName": "PCOS",
+            "tags": [
+              "Diet",
+              "Insulin Resistance",
+              "Weight"
+            ],
+            "createdAt": "2026-03-22T13:15:03.855573",
+            "source": "qdrant",
+            "sources": [
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.01639344262295082,
+            "qdrantRank": 1,
+            "qdrantScore": 0.26007393
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 3,
+        "overlapPostIds": [
+          "49",
+          "52",
+          "62"
+        ],
+        "currentOnlyPostIds": [
+          "38",
+          "44",
+          "45",
+          "56",
+          "59",
+          "66",
+          "67"
+        ],
+        "qdrantOnlyPostIds": [
+          "39",
+          "40",
+          "41",
+          "42",
+          "47",
+          "55",
+          "64"
+        ],
+        "hybridOnlyVsCurrentPostIds": [
+          "39"
+        ],
+        "hybridOnlyVsQdrantPostIds": [
+          "38"
+        ],
+        "hybridBothSourceCount": 3,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.26007393,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "current_false_positive_candidate",
+          "qdrant_false_positive_candidate",
+          "hybrid_false_positive_candidate"
+        ],
+        "suggestedAnnotation": "both_weak",
+        "manualAnnotation": ""
+      }
+    },
+    {
+      "caseId": "cgm_alarms_night",
+      "name": "CGM alarms at night",
+      "query": "CGM alarms at night",
+      "communityId": "diabetes",
+      "tags": [
+        "manual",
+        "low_or_sparse_match_probe"
+      ],
+      "notes": "Sparse query that may expose semantic gains or noisy retrieval depending on indexed post coverage.",
+      "expectedNoResults": false,
+      "traceId": "qdrant-compare-6a33f563",
+      "currentSearch": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 247,
+        "noResult": false,
+        "results": [
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days. That works out to around 10000 per month which is a lot. But the convenience of just scanning your pho...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38. He put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your ent...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible. Yesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "46",
+            "title": "Metformin stomach issues - does it ever get better",
+            "excerpt": "Started metformin 2 weeks ago and the stomach problems are awful. Nausea after every meal, bloating, and I dont want to be graphic but lets just say I need to always know where the nearest bathroom is. My doctor said give it a month and it will settle down. But two weeks in and I...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised. What I did: - Metformin 500mg twice daily as prescribed - Cut white rice to once a day instead of twice...",
+            "communityId": "diabetes",
+            "communityName": "Diabetes"
+          }
+        ]
+      },
+      "qdrantSemantic": {
+        "count": 5,
+        "fetchedCount": 8,
+        "latencyMs": 3218,
+        "noResult": false,
+        "topScore": 0.47810853,
+        "results": [
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days.\n\nThat works out to around 10000 per month which is a lot. But the convenience of just scanning your phone instead of pricking your finger is tempting. Plus you can see trends and patterns that you miss with random finger pricks.\n\nMy concern is whether the readings are accurate enough. I have heard they can be off by 15-20 points compared to a glucometer especially in the first day.\n\nIs anyone here using a CGM? Which br",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "CGM & Devices"
+            ],
+            "createdAt": "2026-04-13T13:15:03.855573",
+            "score": 0.47810853
+          },
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "score": 0.29376012
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38.\n\nHe put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your entire social life revolves around food.\n\nThe thing that scares me most is the complications I read about online. Kidney damage, blindness, amputation. I know I shouldnt google these things but I cant help it.\n\nIs metformin going to be enough? Do I need to completely change my diet? Can someone who has been managing Type",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "HbA1c",
+              "Newly Diagnosed",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-20T13:15:03.855573",
+            "score": 0.29318488
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "score": 0.29083592
+          },
+          {
+            "postId": "49",
+            "title": "Diabetes burnout is real and nobody talks about it",
+            "excerpt": "Some days I just dont want to check my sugar. Dont want to think about carbs. Dont want to take the metformin. Dont want to look at another food label.\n\nIts been 2 years since my diagnosis and the constant management is exhausting. Every meal requires thought. Every social gathering is complicated. Every festival is a minefield. Diwali was particularly hard this year with sweets everywhere.\n\nI know I should be more disciplined. I know the consequences of not managing it. But the mental fatigue is real. Its not that I dont care. Its that I am tired of caring about it every single day.\n\nDoes any",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Mental Health",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-09T13:15:03.855573",
+            "score": 0.29068112
+          }
+        ]
+      },
+      "hybridMerged": {
+        "count": 5,
+        "latencyMs": 0,
+        "noResult": false,
+        "strategy": "reciprocal_rank_fusion",
+        "rrfK": 60,
+        "currentWeight": 1.0,
+        "qdrantWeight": 1.0,
+        "results": [
+          {
+            "postId": "65",
+            "title": "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+            "excerpt": "My doctor mentioned I could try a continuous glucose monitor instead of pricking my finger multiple times a day. The Libre sensor costs about 4000-5000 rupees and lasts 14 days.\n\nThat works out to around 10000 per month which is a lot. But the convenience of just scanning your phone instead of pricking your finger is tempting. Plus you can see trends and patterns that you miss with random finger pricks.\n\nMy concern is whether the readings are accurate enough. I have heard they can be off by 15-20 points compared to a glucometer especially in the first day.\n\nIs anyone here using a CGM? Which br",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "CGM & Devices"
+            ],
+            "createdAt": "2026-04-13T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 1,
+            "hybridScore": 0.03278688524590164,
+            "currentRank": 1,
+            "qdrantRank": 1,
+            "qdrantScore": 0.47810853
+          },
+          {
+            "postId": "44",
+            "title": "Diagnosed Type 2 at 38, scared and confused",
+            "excerpt": "My fasting glucose came back at 186 and HbA1c at 8.2. Doctor says its Type 2 diabetes. I honestly thought this was an old person disease. I am only 38.\n\nHe put me on metformin 500mg twice daily and told me to lose weight. Easier said than done when you have a desk job and your entire social life revolves around food.\n\nThe thing that scares me most is the complications I read about online. Kidney damage, blindness, amputation. I know I shouldnt google these things but I cant help it.\n\nIs metformin going to be enough? Do I need to completely change my diet? Can someone who has been managing Type",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "HbA1c",
+              "Newly Diagnosed",
+              "Type 2"
+            ],
+            "createdAt": "2026-03-20T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 2,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 2,
+            "qdrantRank": 3,
+            "qdrantScore": 0.29318488
+          },
+          {
+            "postId": "45",
+            "title": "Why does my blood sugar spike even when I eat healthy",
+            "excerpt": "This is so frustrating. I ate a bowl of oats with some almonds for breakfast. Should be healthy right? Checked my sugar 2 hours later and it was 210. How is that even possible.\n\nYesterday I had idli sambar and it went to 195. The day before I had a roti with dal and it was 180. It feels like everything spikes my sugar no matter what.\n\nMy doctor says portion control matters more than just eating healthy foods. But nobody tells you HOW MUCH of each thing to eat. Its all trial and error.\n\nAre there specific foods that dont spike blood sugar for most people? I am tired of playing guessing games wi",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Diet"
+            ],
+            "createdAt": "2026-03-24T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 3,
+            "hybridScore": 0.03200204813108039,
+            "currentRank": 3,
+            "qdrantRank": 2,
+            "qdrantScore": 0.29376012
+          },
+          {
+            "postId": "48",
+            "title": "Walking after meals changed my sugar numbers completely",
+            "excerpt": "Just want to share something that has been working really well for me. I started walking for 15-20 minutes after every major meal about 6 weeks ago. Nothing intense just a normal walk around my apartment complex.\n\nMy post meal numbers have dropped by 30-40 points on average. Breakfast used to spike me to 200+ and now its usually around 155-165. Dinner numbers improved even more.\n\nI know this isnt groundbreaking advice. Everyone says exercise helps. But I think the timing matters more than I realized. Walking AFTER the meal not just exercising randomly during the day.\n\nIts also become a nice ha",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "Exercise",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-04T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 4,
+            "hybridScore": 0.03055037313432836,
+            "currentRank": 7,
+            "qdrantRank": 4,
+            "qdrantScore": 0.29083592
+          },
+          {
+            "postId": "64",
+            "title": "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+            "excerpt": "Just got my latest blood work and I am actually in disbelief. When I was diagnosed 4 months ago my HbA1c was 8.1. Today it came back at 6.4. My doctor was genuinely surprised.\n\nWhat I did:\n- Metformin 500mg twice daily as prescribed\n- Cut white rice to once a day instead of twice (replaced with roti or brown rice)\n- 20 minute walk after lunch and dinner\n- Reduced sugar in tea from 2 spoons to half\n- Stopped drinking fruit juice (switched to eating whole fruits in moderation)\n\nI didnt follow any extreme diet. No keto, no intermittent fasting, no cutting out entire food groups. Just consistent s",
+            "communityId": "diabetes",
+            "communityName": "Diabetes",
+            "categoryId": 3,
+            "categoryName": "Diabetes",
+            "tags": [
+              "Blood Sugar",
+              "HbA1c",
+              "Type 2"
+            ],
+            "createdAt": "2026-04-12T13:15:03.855573",
+            "source": "both",
+            "sources": [
+              "current",
+              "qdrant"
+            ],
+            "hybridRank": 5,
+            "hybridScore": 0.030536130536130537,
+            "currentRank": 5,
+            "qdrantRank": 6,
+            "qdrantScore": 0.28434747
+          }
+        ]
+      },
+      "analysis": {
+        "currentNoResult": false,
+        "qdrantNoResult": false,
+        "overlapCount": 8,
+        "overlapPostIds": [
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "64",
+          "65"
+        ],
+        "currentOnlyPostIds": [],
+        "qdrantOnlyPostIds": [],
+        "hybridOnlyVsCurrentPostIds": [],
+        "hybridOnlyVsQdrantPostIds": [],
+        "hybridBothSourceCount": 5,
+        "hybridTopSource": "both",
+        "semanticConfident": false,
+        "qdrantTopScore": 0.47810853,
+        "semanticReviewScore": 0.72,
+        "flags": [
+          "weak_semantic_score",
+          "hybrid_contains_consensus_results",
+          "weak_hybrid_consensus",
+          "overlap_found"
+        ],
+        "suggestedAnnotation": "review_needed",
+        "manualAnnotation": ""
+      }
+    }
+  ]
+}
