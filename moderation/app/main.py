@@ -2,8 +2,10 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI, Header, HTTPException
 
+import app
 from app.config import settings
 from app.graph.workflow import moderation_graph
 from app.schemas.request import ModerationRequest
@@ -15,6 +17,33 @@ from app.services.langsmith_tracing import (
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+
+import os
+from langsmith import Client
+
+async def check_langsmith_connectivity():
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get("https://api.smith.langchain.com/ok")
+            logger.info("LangSmith connectivity: %s %s", r.status_code, r.text)
+    except Exception as e:
+        logger.error("LangSmith connectivity FAILED: %s", e)
+
+# Add to your lifespan or startup event
+@app.on_event("startup")
+async def startup():
+    await check_langsmith_connectivity()
+
+@app.on_event("startup")
+async def startup():
+    key = os.getenv("LANGSMITH_API_KEY", "")
+    project = os.getenv("LANGSMITH_PROJECT", "")
+    tracing = os.getenv("LANGSMITH_TRACING", "")
+    logger.info(
+        "LangSmith config — tracing=%s project=%s key_length=%d",
+        tracing, project, len(key)
+    )
 
 
 def validate_service_token(token: str | None) -> None:
