@@ -1,28 +1,30 @@
-name: Trigger auto deployment for peerliv-moderation
+# .github/workflows/peerliv-moderation-AutoDeployTrigger-78d48c9d-ab10-4344-92bf-b2250322a8ae.yml
 
-# When this action will be executed
+name: Deploy peerliv-moderation
+
 on:
-  # Automatically trigger it when detected changes in repo
   push:
-    branches: 
-      [ dev ]
+    branches: [dev]
     paths:
-    - '**'
-    - '.github/workflows/peerliv-moderation-AutoDeployTrigger-78d48c9d-ab10-4344-92bf-b2250322a8ae.yml'
+      - 'moderation/**'
+      - 'shared/**'
+  workflow_dispatch:
 
-  # Allow manual trigger 
-  workflow_dispatch:      
+env:
+  ACR_NAME: peerlivregistry
+  CONTAINER_APP: peerliv-moderation
+  RESOURCE_GROUP: hc-dev-rg
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    permissions: 
-      id-token: write #This is required for requesting the OIDC JWT Token
-      contents: read #Required when GH token is used to authenticate with private repo
+    permissions:
+      id-token: write
+      contents: read
 
     steps:
-      - name: Checkout to the branch
-        uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@v4
 
       - name: Azure Login
         uses: azure/login@v2
@@ -31,19 +33,37 @@ jobs:
           tenant-id: ${{ secrets.PEERLIVMODERATION_AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.PEERLIVMODERATION_AZURE_SUBSCRIPTION_ID }}
 
-      - name: Build and push container image to registry
-        uses: azure/container-apps-deploy-action@v2
-        with:
-          appSourcePath: ${{ github.workspace }}
-          _dockerfilePathKey_: _dockerfilePath_
-          _targetLabelKey_: _targetLabel_
-          registryUrl: peerlivregistry.azurecr.io
-          registryUsername: ${{ secrets.PEERLIVMODERATION_REGISTRY_USERNAME }}
-          registryPassword: ${{ secrets.PEERLIVMODERATION_REGISTRY_PASSWORD }}
-          containerAppName: peerliv-moderation
-          resourceGroup: hc-dev-rg
-          imageToBuild: peerlivregistry.azurecr.io/peerliv-moderation:${{ github.sha }}
-          _buildArgumentsKey_: |
-            _buildArgumentsValues_
+      - name: Login to ACR
+        run: az acr login --name ${{ env.ACR_NAME }}
 
+      - name: Build and push image
+        # Build context must be repo root so COPY shared/ works in the Dockerfile
+        run: |
+          IMAGE=${{ env.ACR_NAME }}.azurecr.io/peerliv-moderation:${{ github.sha }}
+          LATEST=${{ env.ACR_NAME }}.azurecr.io/peerliv-moderation:latest
 
+          docker build \
+            -f moderation/Dockerfile \
+            -t $IMAGE \
+            -t $LATEST \
+            .
+
+          docker push $IMAGE
+          docker push $LATEST
+
+      - name: Deploy to Container App
+        run: |
+          az containerapp update \
+            --name ${{ env.CONTAINER_APP }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-moderation:${{ github.sha }}
+
+      - name: Verify deployment
+        run: |
+          STATUS=$(az containerapp show \
+            --name ${{ env.CONTAINER_APP }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --query properties.runningStatus \
+            --output tsv)
+          echo "Deployment status: $STATUS"
+          [ "$STATUS" = "Running" ] || exit 1
