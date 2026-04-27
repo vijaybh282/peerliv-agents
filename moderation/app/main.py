@@ -31,6 +31,7 @@ async def check_langsmith_connectivity():
         logger.error("LangSmith connectivity FAILED: %s", e)
 
 # Add to your lifespan or startup event
+
 @app.on_event("startup")
 async def startup():
     await check_langsmith_connectivity()
