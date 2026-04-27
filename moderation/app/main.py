@@ -15,12 +15,14 @@ from app.services.langsmith_tracing import (
     langsmith_run_context,
 )
 
-logging.basicConfig(level=logging.INFO)
+# logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
 import os
 from langsmith import Client
+
+# Add to your lifespan or startup event
 
 async def check_langsmith_connectivity():
     try:
@@ -30,21 +32,14 @@ async def check_langsmith_connectivity():
     except Exception as e:
         logger.error("LangSmith connectivity FAILED: %s", e)
 
-# Add to your lifespan or startup event
 
-@app.on_event("startup")
-async def startup():
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     await check_langsmith_connectivity()
+    yield
 
-@app.on_event("startup")
-async def startup():
-    key = os.getenv("LANGSMITH_API_KEY", "")
-    project = os.getenv("LANGSMITH_PROJECT", "")
-    tracing = os.getenv("LANGSMITH_TRACING", "")
-    logger.info(
-        "LangSmith config — tracing=%s project=%s key_length=%d",
-        tracing, project, len(key)
-    )
+
+app = FastAPI(title="PeerLiv Moderation Agent", lifespan=lifespan)
 
 
 def validate_service_token(token: str | None) -> None:
