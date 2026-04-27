@@ -27,16 +27,19 @@ def configure_langsmith_environment(settings: Any) -> bool:
 
     if api_key:
         os.environ["LANGSMITH_API_KEY"] = api_key
+        os.environ["LANGCHAIN_API_KEY"] = api_key   # ← ADD THIS LINE
 
     project = getattr(settings, "langsmith_project", "")
     endpoint = getattr(settings, "langsmith_endpoint", "")
     if project:
         os.environ["LANGSMITH_PROJECT"] = project
+        os.environ["LANGCHAIN_PROJECT"] = project   # ← ADD THIS LINE
     if endpoint:
         os.environ["LANGSMITH_ENDPOINT"] = endpoint
+        os.environ["LANGCHAIN_ENDPOINT"] = endpoint  # ← ADD THIS LINE
 
     tracing_value = "true" if enabled else "false"
-    os.environ["LANGSMITH_TRACING"] = tracing_value
+    os.environ["LANGSMITH_TRACING"]    = tracing_value
     os.environ["LANGSMITH_TRACING_V2"] = tracing_value
     os.environ["LANGCHAIN_TRACING_V2"] = tracing_value
 
@@ -44,6 +47,11 @@ def configure_langsmith_environment(settings: Any) -> bool:
         logger.warning(
             "LangSmith tracing requested but not fully configured; tracing disabled."
         )
+
+    logger.info(
+        "LangSmith configure_langsmith_environment enabled=%s project=%s key_length=%d",
+        enabled, project, len(api_key)
+    )
 
     return enabled
 
