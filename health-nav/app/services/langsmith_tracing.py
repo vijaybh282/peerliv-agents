@@ -193,3 +193,4 @@ def _is_truthy(value: str | bool | None) -> bool:
     if isinstance(value, bool):
         return value
     return str(value or "").strip().lower() in TRUE_VALUES
+

@@ -33,11 +33,11 @@ class Settings:
         "",
     )
 
-    langsmith_tracing: str = os.getenv("LANGSMITH_TRACING", "false")
+    langsmith_tracing: str = os.getenv("LANGSMITH_TRACING", "true")
     langsmith_api_key: str = os.getenv("LANGSMITH_API_KEY", "")
     langsmith_project: str = os.getenv(
         "LANGSMITH_PROJECT",
-        f"peerliv-health-nav-{os.getenv('APP_ENV', 'dev')}",
+        f"peerliv-chat-agent-{os.getenv('APP_ENV', 'dev')}",
     )
     langsmith_runtime_project: str = os.getenv(
         "LANGSMITH_RUNTIME_PROJECT",
