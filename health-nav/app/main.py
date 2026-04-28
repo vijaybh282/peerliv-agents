@@ -5,12 +5,25 @@ import uuid
 import asyncio
 from contextlib import asynccontextmanager, suppress
 
+import httpx
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import JSONResponse
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from dotenv import load_dotenv
 
 from app.schemas.chat import ChatRequest
+
+# ── Configure LangSmith BEFORE any LangChain imports ─────────────────────────
+# LangChain reads LANGCHAIN_TRACING_V2 and LANGCHAIN_API_KEY at import time.
+# These must be in os.environ before the first LangChain import or tracing
+# silently does nothing — even if the env vars are correctly set in Azure.
+load_dotenv()
+
+from app.config import settings
+from app.services.langsmith_tracing import configure_langsmith_environment
+
+configure_langsmith_environment(settings)   # MUST run before workflow import
+
+# ── LangChain / workflow imports AFTER tracing is configured ──────────────────
 from app.graph.workflow import run_workflow
 from app.routers.semantic_posts import router as semantic_posts_router
 from app.services.logging_context import (
@@ -20,15 +33,30 @@ from app.services.logging_context import (
 )
 from app.services.trace_persistence import persist_agent_trace, utc_now
 
-load_dotenv()
 configure_json_logging(logging.INFO)
-
 logger = logging.getLogger(__name__)
 STREAM_MEDIA_TYPE = "application/x-ndjson"
 
 
+# ── Startup connectivity check ────────────────────────────────────────────────
+async def check_langsmith_connectivity() -> None:
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            r = await client.get("https://api.smith.langchain.com/ok")
+            logger.info(
+                "LangSmith connectivity: %s | project=%s | key_length=%d",
+                r.status_code,
+                settings.langsmith_project,
+                len(settings.langsmith_api_key),
+            )
+    except Exception as exc:
+        logger.error("LangSmith connectivity FAILED: %s", exc)
+
+
+# ── Lifespan ──────────────────────────────────────────────────────────────────
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await check_langsmith_connectivity()
     task = asyncio.create_task(_incremental_indexer())
     try:
         yield
@@ -48,7 +76,6 @@ async def _incremental_indexer() -> None:
             posts = await fetch_indexable_posts(limit=50, offset=0)
             if not posts:
                 continue
-
             result = await asyncio.to_thread(
                 index_posts,
                 posts,
@@ -60,21 +87,23 @@ async def _incremental_indexer() -> None:
                 result.get("collection"),
             )
         except Exception as exc:
-            logger.warning("Incremental semantic indexer error; will retry error=%s", exc)
+            logger.warning(
+                "Incremental semantic indexer error; will retry error=%s", exc
+            )
 
 
 app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
 app.include_router(semantic_posts_router)
 
 
+# ── Auth ──────────────────────────────────────────────────────────────────────
 def validate_service_token(token: str | None) -> None:
-    from app.config import settings
-
     expected = settings.service_token
     if expected and token != expected:
         raise HTTPException(status_code=401, detail="Invalid service token")
 
 
+# ── Helpers ───────────────────────────────────────────────────────────────────
 def _trace_id(value: str | None) -> str:
     return value.strip() if value and value.strip() else uuid.uuid4().hex[:12]
 
@@ -124,6 +153,7 @@ def _langsmith_request_context(
     }
 
 
+# ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/v1/health")
 async def health() -> dict:
     return {"status": "ok", "service": "peerliv-agent"}
@@ -154,7 +184,8 @@ async def chat(
     started_at = time.perf_counter()
     try:
         logger.info(
-            "AI workflow started trace_id=%s user_id=%s community_id=%s conversation_id=%s message_length=%s",
+            "AI workflow started trace_id=%s user_id=%s community_id=%s "
+            "conversation_id=%s message_length=%s",
             trace_id,
             request.user_id,
             request.community_id,
@@ -203,7 +234,9 @@ async def chat(
             result=result,
         )
         logger.info(
-            "AI workflow completed trace_id=%s user_id=%s intent=%s handler=%s crisis=%s blocked=%s steps=%s tools=%s latency_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+            "AI workflow completed trace_id=%s user_id=%s intent=%s handler=%s "
+            "crisis=%s blocked=%s steps=%s tools=%s latency_ms=%s "
+            "prompt_tokens=%s completion_tokens=%s total_tokens=%s",
             result.trace_id,
             request.user_id,
             result.intent,
@@ -220,27 +253,27 @@ async def chat(
 
         return JSONResponse(
             content={
-                "trace_id": result.trace_id,
-                "traceId": result.trace_id,
-                "intent": result.intent,
-                "use_case": result.use_case,
-                "useCase": result.use_case,
-                "agent_name": result.agent_name,
-                "agentName": result.agent_name,
-                "response": result.response_text,
-                "steps": result.steps,
-                "crisis": result.crisis,
-                "blocked": result.blocked,
-                "toolUsage": result.tool_usage,
-                "tool_usage": result.tool_usage,
-                "followUp": result.follow_up,
-                "followUpAction": result.follow_up_action,
-                "promptTokens": result.prompt_tokens,
-                "completionTokens": result.completion_tokens,
-                "totalTokens": result.total_tokens,
-                "prompt_tokens": result.prompt_tokens,
+                "trace_id":          result.trace_id,
+                "traceId":           result.trace_id,
+                "intent":            result.intent,
+                "use_case":          result.use_case,
+                "useCase":           result.use_case,
+                "agent_name":        result.agent_name,
+                "agentName":         result.agent_name,
+                "response":          result.response_text,
+                "steps":             result.steps,
+                "crisis":            result.crisis,
+                "blocked":           result.blocked,
+                "toolUsage":         result.tool_usage,
+                "tool_usage":        result.tool_usage,
+                "followUp":          result.follow_up,
+                "followUpAction":    result.follow_up_action,
+                "promptTokens":      result.prompt_tokens,
+                "completionTokens":  result.completion_tokens,
+                "totalTokens":       result.total_tokens,
+                "prompt_tokens":     result.prompt_tokens,
                 "completion_tokens": result.completion_tokens,
-                "total_tokens": result.total_tokens,
+                "total_tokens":      result.total_tokens,
             },
             headers={"x-trace-id": result.trace_id},
         )
@@ -274,7 +307,8 @@ async def chat_stream(
         started_at = time.perf_counter()
         try:
             logger.info(
-                "AI streaming workflow started trace_id=%s user_id=%s community_id=%s conversation_id=%s message_length=%s",
+                "AI streaming workflow started trace_id=%s user_id=%s "
+                "community_id=%s conversation_id=%s message_length=%s",
                 trace_id,
                 request.user_id,
                 request.community_id,
@@ -301,7 +335,8 @@ async def chat_stream(
             except Exception as exc:
                 latency_ms = round((time.perf_counter() - started_at) * 1000)
                 logger.exception(
-                    "AI streaming workflow failed trace_id=%s user_id=%s community_id=%s latency_ms=%s",
+                    "AI streaming workflow failed trace_id=%s user_id=%s "
+                    "community_id=%s latency_ms=%s",
                     trace_id,
                     request.user_id,
                     request.community_id,
@@ -352,7 +387,9 @@ async def chat_stream(
                 result=result,
             )
             logger.info(
-                "AI streaming workflow completed trace_id=%s user_id=%s intent=%s handler=%s crisis=%s blocked=%s steps=%s tools=%s latency_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                "AI streaming workflow completed trace_id=%s user_id=%s "
+                "intent=%s handler=%s crisis=%s blocked=%s steps=%s tools=%s "
+                "latency_ms=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
                 result.trace_id,
                 request.user_id,
                 result.intent,
