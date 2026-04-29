@@ -1,4 +1,5 @@
 from app.schemas.state import AuthorContext, ClassificationResult, ModerationState
+from app.policies import build_category_policy_prompt
 
 
 def _author_summary(author: AuthorContext | None) -> str:
@@ -68,6 +69,9 @@ Content type: {state.content_type}
 
 Community norms:
 {state.community_norms or "General peer support norms apply."}
+
+Category-specific policy:
+{build_category_policy_prompt(state.community_name)}
 
 Classification scores:
 {_classification_summary(state.classification)}

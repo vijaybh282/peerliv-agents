@@ -3,6 +3,7 @@ import logging
 import httpx
 
 from app.config import settings
+from app.policies import get_category_policy
 from app.schemas.state import AuthorContext, ModerationState, coerce_state
 from app.services.langsmith_tracing import traceable
 
@@ -10,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 
 COMMUNITY_NORMS: dict[str, str] = {
+    "acne_skin": "Acne and skin health discussions often include acne routines, pigmentation, isotretinoin or retinoid experiences, steroid cream misuse risks, DIY remedies, affordability concerns, and appearance-related distress.",
     "pcos": "PCOS discussions often include irregular cycles, fertility concerns, insulin resistance, acne, weight changes, and treatment experiences such as metformin or lifestyle changes.",
     "diabetes": "Diabetes discussions often include blood sugar readings, insulin, metformin, HbA1c, diet adjustments, hypoglycemia concerns, and day-to-day management questions.",
     "thyroid": "Thyroid discussions often include TSH or T3/T4 results, hypothyroid or hyperthyroid symptoms, levothyroxine experiences, fatigue, weight shifts, and hair loss.",
@@ -31,6 +33,10 @@ def _internal_api_headers(trace_id: str | None = None) -> dict[str, str]:
 
 
 def _community_norms(community_name: str) -> str:
+    policy = get_category_policy(community_name)
+    if policy and policy.key in COMMUNITY_NORMS:
+        return COMMUNITY_NORMS[policy.key]
+
     key = (community_name or "").strip().lower()
     for candidate, text in COMMUNITY_NORMS.items():
         if candidate in key:

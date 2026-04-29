@@ -1,4 +1,5 @@
 from app.schemas.state import ModerationState
+from app.policies import build_category_policy_prompt
 
 
 def build_classification_system_prompt() -> str:
@@ -38,6 +39,9 @@ def build_classification_user_prompt(state: ModerationState) -> str:
     return f"""
 Community: {state.community_name}
 Content type: {state.content_type}
+
+Category-specific policy:
+{build_category_policy_prompt(state.community_name)}
 
 Title:
 {title or "(none)"}
