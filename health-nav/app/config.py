@@ -55,6 +55,10 @@ class Settings:
         "QDRANT_POSTS_COLLECTION",
         "peerliv_posts_semantic_dev",
     )
+    qdrant_member_profiles_collection: str = os.getenv(
+        "QDRANT_MEMBER_PROFILES_COLLECTION",
+        "member_profiles",
+    )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
     use_hybrid_search: bool = os.getenv("USE_HYBRID_SEARCH", "false").lower() == "true"
     hybrid_search_qdrant_weight: float = float(

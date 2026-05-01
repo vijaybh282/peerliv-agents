@@ -1,0 +1,56 @@
+import os
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # pragma: no cover
+    def load_dotenv() -> bool:
+        return False
+
+
+load_dotenv()
+
+
+class Settings:
+    app_env: str = os.getenv("APP_ENV", "dev")
+    service_token: str = os.getenv("SERVICE_TOKEN", "")
+    peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
+    peerliv_api_base: str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
+
+    azure_openai_endpoint: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
+    azure_openai_api_key: str = os.getenv("AZURE_OPENAI_API_KEY", "")
+    azure_openai_deployment: str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
+    azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
+    azure_openai_embedding_deployment: str = os.getenv(
+        "AZURE_OPENAI_EMBEDDING_DEPLOYMENT",
+        "",
+    )
+    azure_openai_embedding_model: str = os.getenv(
+        "AZURE_OPENAI_EMBEDDING_MODEL",
+        "text-embedding-3-small",
+    )
+    azure_openai_embedding_dimensions: str = os.getenv(
+        "AZURE_OPENAI_EMBEDDING_DIMENSIONS",
+        "",
+    )
+
+    qdrant_url: str = os.getenv("QDRANT_URL", "http://localhost:6333")
+    qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
+    qdrant_member_profiles_collection: str = os.getenv(
+        "QDRANT_MEMBER_PROFILES_COLLECTION",
+        "member_profiles",
+    )
+    qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
+
+    langsmith_tracing: str = os.getenv("LANGSMITH_TRACING", "true")
+    langsmith_api_key: str = os.getenv("LANGSMITH_API_KEY", "")
+    langsmith_project: str = os.getenv(
+        "LANGSMITH_PROJECT",
+        f"peerliv-engagement-agent-{os.getenv('APP_ENV', 'dev')}",
+    )
+    langsmith_endpoint: str = os.getenv(
+        "LANGSMITH_ENDPOINT",
+        "https://api.smith.langchain.com",
+    )
+
+
+settings = Settings()

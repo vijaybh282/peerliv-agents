@@ -1,0 +1,12 @@
+-e ../shared
+fastapi
+uvicorn
+pydantic
+python-dotenv
+httpx
+langchain
+langgraph
+langchain-openai
+langsmith
+qdrant-client
+gunicorn
