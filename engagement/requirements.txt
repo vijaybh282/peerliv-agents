@@ -1,4 +1,5 @@
 -e ../shared
+fastmcp>=0.1.0
 fastapi
 uvicorn
 pydantic

@@ -58,3 +58,29 @@ async def get_member_recent_posts(
         )
         r.raise_for_status()
         return r.json()
+
+
+async def get_member_notification_cooldown(
+    user_id: int,
+    ctx: Context = None,
+) -> dict:
+    """
+    Fetch recent notification cooldown status for a member.
+    RESTRICTED: engagement-agent only.
+
+    Args:
+        user_id: The integer user ID
+    """
+    require_caller(ctx, allowed=["engagement-agent"])
+
+    url = (
+        f"{settings.peerliv_api_base}"
+        f"/api/internal/engagement/member/{user_id}/notification-cooldown"
+    )
+    async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+        r = await client.get(
+            url,
+            headers={"x-service-token": settings.peerliv_internal_api_token},
+        )
+        r.raise_for_status()
+        return r.json()

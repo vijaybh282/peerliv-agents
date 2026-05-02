@@ -4,14 +4,13 @@ import re
 import time
 from typing import Any, Optional
 
-import httpx
-
 from app.config import settings
 from app.services.langsmith_tracing import (
     safe_trace_fields,
     summarize_text_output,
     traceable,
 )
+from shared.mcp_client import call_mcp_tool
 
 logger = logging.getLogger(__name__)
 
@@ -71,16 +70,18 @@ _TOKEN_EXPANSIONS = {
 }
 
 
-def _headers(trace_id: str | None = None, user_id: str | None = None) -> dict[str, str]:
-    headers = {
-        "x-service-token": settings.peerliv_internal_api_token,
-        "Content-Type": "application/json",
-    }
-    if trace_id:
-        headers["x-trace-id"] = trace_id
-    if user_id:
-        headers["x-user-id"] = user_id
-    return headers
+async def _call_mcp(
+    tool_name: str,
+    arguments: dict[str, Any],
+) -> Any:
+    return await call_mcp_tool(
+        server_url=settings.mcp_server_url,
+        service_token=settings.mcp_service_token,
+        tool_name=tool_name,
+        arguments=arguments,
+        timeout=15.0,
+        verify_ssl=settings.mcp_verify_ssl,
+    )
 
 
 def normalize_post_search_query(message: str) -> str:
@@ -119,7 +120,7 @@ def normalize_post_search_query(message: str) -> str:
 
 
 @traceable(
-    name="internal_api:community/match",
+    name="mcp:match_community",
     run_type="tool",
     process_inputs=lambda inputs: safe_trace_fields(
         trace_id=inputs.get("trace_id"),
@@ -133,52 +134,26 @@ async def match_community(
     trace_id: str | None = None,
     user_id: str | None = None,
 ) -> str:
-    url = f"{settings.peerliv_api_base}/api/internal/ai/community/match"
     started_at = time.perf_counter()
-
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
-        try:
-            response = await client.post(
-                url,
-                json={"message": message},
-                headers=_headers(trace_id, user_id),
-            )
-            response.raise_for_status()
-            data = response.json()
-        except httpx.HTTPStatusError as exc:
-            latency_ms = round((time.perf_counter() - started_at) * 1000)
-            logger.error(
-                "Internal AI community match returned non-success trace_id=%s user_id=%s status_code=%s latency_ms=%s",
-                trace_id,
-                user_id,
-                exc.response.status_code,
-                latency_ms,
-            )
-            raise
-        except httpx.RequestError as exc:
-            latency_ms = round((time.perf_counter() - started_at) * 1000)
-            logger.error(
-                "Internal AI community match request failed trace_id=%s user_id=%s error_type=%s latency_ms=%s",
-                trace_id,
-                user_id,
-                type(exc).__name__,
-                latency_ms,
-            )
-            raise
+    data = await _call_mcp("match_community", {"message": message})
+    if isinstance(data, dict):
+        community_name = data.get("communityName") or data.get("community_name")
+    else:
+        community_name = data
 
     latency_ms = round((time.perf_counter() - started_at) * 1000)
     logger.info(
-        "Internal AI community match completed trace_id=%s user_id=%s community_name=%s latency_ms=%s",
+        "MCP community match completed trace_id=%s user_id=%s community_name=%s latency_ms=%s",
         trace_id,
         user_id,
-        data.get("communityName"),
+        community_name,
         latency_ms,
     )
-    return data["communityName"]
+    return str(community_name)
 
 
 @traceable(
-    name="internal_api:posts/search",
+    name="mcp:search_community_posts",
     run_type="tool",
     process_inputs=lambda inputs: safe_trace_fields(
         trace_id=inputs.get("trace_id"),
@@ -194,60 +169,22 @@ async def search_posts(
     trace_id: str | None = None,
     user_id: str | None = None,
 ) -> str:
-    url = f"{settings.peerliv_api_base}/api/internal/ai/posts/search"
     normalized_query = normalize_post_search_query(query)
     started_at = time.perf_counter()
-
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
-        try:
-            response = await client.post(
-                url,
-                json={
-                    "query": normalized_query,
-                    "communityId": community_id,
-                    "limit": 5,
-                },
-                headers=_headers(trace_id, user_id),
-            )
-            response.raise_for_status()
-            data = response.json()
-        except httpx.HTTPStatusError as exc:
-            latency_ms = round((time.perf_counter() - started_at) * 1000)
-            logger.error(
-                "Internal AI post search returned non-success trace_id=%s user_id=%s community_id=%s status_code=%s query_length=%s normalized_query_length=%s latency_ms=%s",
-                trace_id,
-                user_id,
-                community_id,
-                exc.response.status_code,
-                len(query or ""),
-                len(normalized_query),
-                latency_ms,
-            )
-            raise
-        except httpx.RequestError as exc:
-            latency_ms = round((time.perf_counter() - started_at) * 1000)
-            logger.error(
-                "Internal AI post search request failed trace_id=%s user_id=%s community_id=%s error_type=%s query_length=%s normalized_query_length=%s latency_ms=%s",
-                trace_id,
-                user_id,
-                community_id,
-                type(exc).__name__,
-                len(query or ""),
-                len(normalized_query),
-                latency_ms,
-            )
-            raise
-
-    current_items = data.get("items", [])
-    items = await _maybe_merge_hybrid_results(
-        current_items=current_items,
-        query=normalized_query,
-        community_id=community_id,
-        trace_id=trace_id,
+    items = await _call_mcp(
+        "search_community_posts",
+        {
+            "query": normalized_query,
+            "community_id": community_id or "general",
+            "limit": 5,
+        },
     )
+    if not isinstance(items, list):
+        items = []
+
     latency_ms = round((time.perf_counter() - started_at) * 1000)
     logger.info(
-        "Internal AI post search completed trace_id=%s user_id=%s community_id=%s query_length=%s normalized_query_length=%s result_count=%s latency_ms=%s hybrid=%s",
+        "MCP post search completed trace_id=%s user_id=%s community_id=%s query_length=%s normalized_query_length=%s result_count=%s latency_ms=%s",
         trace_id,
         user_id,
         community_id,
@@ -255,7 +192,6 @@ async def search_posts(
         len(normalized_query),
         len(items),
         latency_ms,
-        settings.use_hybrid_search,
     )
 
     if not items:

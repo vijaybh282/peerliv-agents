@@ -2,14 +2,16 @@ import httpx
 import logging
 from fastmcp import Context
 from app.config import settings
-from app.auth import get_caller_identity
+from app.auth import require_caller
 
 logger = logging.getLogger(__name__)
 
 # Known community slugs — add new communities here as the platform grows
 _KNOWN_COMMUNITIES = {
-    "pcos", "diabetes", "thyroid", "mental-health", "general"
+    "acne-skin", "acne_skin", "pcos", "diabetes", "thyroid", "mental-health", "general"
 }
+
+_ALL_AGENTS = ["health-nav-agent", "moderation-agent", "engagement-agent"]
 
 
 def _internal_headers() -> dict:
@@ -46,7 +48,7 @@ async def search_community_posts(
     # Tenant-aware: validate community_id is a known community
     _validate_community_id(community_id)
 
-    caller = get_caller_identity(ctx)
+    caller = require_caller(ctx, allowed=_ALL_AGENTS)
     logger.info(
         "search_community_posts caller=%s community_id=%s query_length=%d",
         caller, community_id, len(query),
@@ -89,7 +91,7 @@ async def match_community(
     Args:
         message: User message or condition description
     """
-    caller = get_caller_identity(ctx)
+    caller = require_caller(ctx, allowed=_ALL_AGENTS)
     logger.info("match_community caller=%s message_length=%d", caller, len(message))
 
     url = f"{settings.peerliv_api_base}/api/internal/ai/community/match"

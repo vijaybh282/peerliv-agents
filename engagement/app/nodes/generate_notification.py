@@ -1,24 +1,22 @@
 import json
 
-import httpx
-
 from app.config import settings
 from app.prompts.notification_prompt import NOTIFICATION_SYSTEM_PROMPT
 from app.schemas.state import EngagementState, NotificationResult
 from app.services.llm import get_llm
+from shared.mcp_client import call_mcp_tool
 
 
 async def _fetch_recent_titles(user_id: int) -> list[str]:
-    url = f"{settings.peerliv_api_base}/api/internal/engagement/member/{user_id}/recent-posts"
-    async with httpx.AsyncClient(timeout=5.0) as client:
-        response = await client.get(
-            url,
-            params={"limit": 3},
-            headers={"x-service-token": settings.peerliv_internal_api_token},
-        )
-        if response.status_code == 200:
-            return [post["title"] for post in response.json()]
-    return []
+    posts = await call_mcp_tool(
+        server_url=settings.mcp_server_url,
+        service_token=settings.mcp_service_token,
+        tool_name="get_member_recent_posts",
+        arguments={"user_id": user_id, "limit": 3},
+        timeout=5.0,
+        verify_ssl=settings.mcp_verify_ssl,
+    )
+    return [post["title"] for post in posts]
 
 
 async def generate_notifications(state: EngagementState) -> dict:

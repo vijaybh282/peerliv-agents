@@ -6,7 +6,7 @@ load_dotenv()
 
 class Settings:
     app_env:                    str = os.getenv("APP_ENV", "dev")
-    peerliv_api_base:           str = os.getenv("PEERLIV_API_BASE", "http://localhost:7025")
+    peerliv_api_base:           str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
     peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
 
     # Per-agent service tokens — each agent has its own token

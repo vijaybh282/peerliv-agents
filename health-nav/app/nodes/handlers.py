@@ -129,7 +129,7 @@ async def handle_intent(state: AgentState) -> dict:
                 "response_text": response,
                 "steps": state.steps + ["handle_newly_diagnosed_start"],
                 "tool_usage": state.tool_usage
-                + ["internal_api:community/match", "internal_api:posts/search"],
+                + ["mcp:match_community", "mcp:search_community_posts"],
             }
 
         community = await match_community(
@@ -145,7 +145,7 @@ async def handle_intent(state: AgentState) -> dict:
             "agent_name": "NavigationHandler",
             "response_text": response,
             "steps": state.steps + ["handle_find_community"],
-            "tool_usage": state.tool_usage + ["internal_api:community/match"],
+            "tool_usage": state.tool_usage + ["mcp:match_community"],
         }
 
     if intent == "search_posts":
@@ -205,7 +205,7 @@ async def handle_intent(state: AgentState) -> dict:
                 if state.use_case == "experience_search"
                 else "handle_search_posts"
             ],
-            "tool_usage": state.tool_usage + ["internal_api:posts/search"],
+            "tool_usage": state.tool_usage + ["mcp:search_community_posts"],
         }
 
     if intent == "rewrite_post":

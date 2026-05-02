@@ -1,0 +1,69 @@
+from __future__ import annotations
+
+import json
+from typing import Any, Mapping
+
+
+def _content_text(content: Any) -> str:
+    text = getattr(content, "text", None)
+    if text is not None:
+        return str(text)
+    if isinstance(content, Mapping):
+        value = content.get("text")
+        if value is not None:
+            return str(value)
+    return str(content)
+
+
+def _coerce_tool_data(result: Any) -> Any:
+    data = getattr(result, "data", None)
+    if data is not None:
+        return data
+
+    structured = getattr(result, "structured_content", None)
+    if structured is not None:
+        return structured
+
+    content = getattr(result, "content", None) or []
+    if len(content) == 1:
+        text = _content_text(content[0])
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            return text
+
+    return [_content_text(item) for item in content]
+
+
+async def call_mcp_tool(
+    *,
+    server_url: str,
+    service_token: str,
+    tool_name: str,
+    arguments: dict[str, Any] | None = None,
+    timeout: float = 15.0,
+    verify_ssl: bool = False,
+) -> Any:
+    """Call a PeerLiv MCP tool with the agent's service identity."""
+
+    if not server_url:
+        raise RuntimeError("MCP_SERVER_URL is required for MCP tool calls.")
+    if not service_token:
+        raise RuntimeError("MCP_SERVICE_TOKEN is required for MCP tool calls.")
+
+    from fastmcp import Client
+    from fastmcp.client.transports import SSETransport
+
+    transport = SSETransport(
+        server_url,
+        headers={"x-service-token": service_token},
+        verify=verify_ssl,
+    )
+    client = Client(transport, timeout=timeout)
+    async with client:
+        result = await client.call_tool(
+            tool_name,
+            arguments or {},
+            timeout=timeout,
+        )
+    return _coerce_tool_data(result)

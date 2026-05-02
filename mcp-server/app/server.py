@@ -2,7 +2,11 @@ from fastmcp import FastMCP
 from app.auth import init_auth
 from app.tools.community  import search_community_posts, match_community
 from app.tools.moderation import get_author_context
-from app.tools.engagement import get_unanswered_posts, get_member_recent_posts
+from app.tools.engagement import (
+    get_member_notification_cooldown,
+    get_member_recent_posts,
+    get_unanswered_posts,
+)
 from app.resources.guidelines import COMMUNITY_GUIDELINES, CRISIS_PROTOCOL
 
 mcp = FastMCP("PeerLiv Internal Tools")
@@ -13,6 +17,7 @@ mcp.tool()(match_community)
 mcp.tool()(get_author_context)
 mcp.tool()(get_unanswered_posts)
 mcp.tool()(get_member_recent_posts)
+mcp.tool()(get_member_notification_cooldown)
 
 # ── Resources ─────────────────────────────────────────────────────────────────
 @mcp.resource("peerliv://guidelines/{community_slug}")

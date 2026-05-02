@@ -1,11 +1,10 @@
 import logging
 
-import httpx
-
 from app.config import settings
 from app.policies import get_category_policy
 from app.schemas.state import AuthorContext, ModerationState, coerce_state
 from app.services.langsmith_tracing import traceable
+from shared.mcp_client import call_mcp_tool
 
 logger = logging.getLogger(__name__)
 
@@ -18,18 +17,6 @@ COMMUNITY_NORMS: dict[str, str] = {
     "mental-health": "Mental health discussions often include anxiety, depression, burnout, therapy, medication side effects, sleep disruption, emotional distress, and requests for support.",
     "general": "General peer support content includes symptoms, diagnosis journeys, treatment experiences, emotional support, healthcare system frustration, and practical coping tips.",
 }
-
-
-def _internal_api_headers(trace_id: str | None = None) -> dict[str, str]:
-    headers = {
-        "Content-Type": "application/json",
-    }
-    # Internal Python -> .NET calls must use PEERLIV_INTERNAL_API_TOKEN.
-    if settings.peerliv_internal_api_token:
-        headers["x-service-token"] = settings.peerliv_internal_api_token
-    if trace_id:
-        headers["x-trace-id"] = trace_id
-    return headers
 
 
 def _community_norms(community_name: str) -> str:
@@ -55,15 +42,15 @@ async def assess_context(state: ModerationState) -> dict:
             "community_norms": community_norms,
         }
 
-    url = f"{settings.peerliv_api_base}/api/internal/moderation/author/{state.author_user_id}"
     try:
-        async with httpx.AsyncClient(
+        payload = await call_mcp_tool(
+            server_url=settings.mcp_server_url,
+            service_token=settings.mcp_service_token,
+            tool_name="get_author_context",
+            arguments={"user_id": int(state.author_user_id)},
             timeout=settings.request_timeout_seconds,
-            verify=settings.verify_ssl,
-        ) as client:
-            response = await client.get(url, headers=_internal_api_headers(state.trace_id))
-            response.raise_for_status()
-            payload = response.json()
+            verify_ssl=settings.mcp_verify_ssl,
+        )
 
         return {
             "author_context": AuthorContext(
@@ -77,21 +64,8 @@ async def assess_context(state: ModerationState) -> dict:
             ),
             "community_norms": community_norms,
         }
-    except httpx.HTTPStatusError as exc:  # pragma: no cover
-        if exc.response.status_code == 401:
-            logger.warning(
-                "Author context fetch unauthorized for user %s. Check PEERLIV_INTERNAL_API_TOKEN against API InternalAi:ServiceToken.",
-                state.author_user_id,
-            )
-        else:
-            logger.warning("Author context fetch failed for user %s: %s", state.author_user_id, exc)
-        return {
-            "author_context": AuthorContext(),
-            "community_norms": community_norms,
-            "error": f"author_context_fallback:{type(exc).__name__}",
-        }
     except Exception as exc:  # pragma: no cover
-        logger.warning("Author context fetch failed for user %s: %s", state.author_user_id, exc)
+        logger.warning("MCP author context fetch failed for user %s: %s", state.author_user_id, exc)
         return {
             "author_context": AuthorContext(),
             "community_norms": community_norms,
