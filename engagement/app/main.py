@@ -59,5 +59,4 @@ async def trigger_run():
 async def upsert_member_profile_endpoint(request: MemberProfileUpsertRequest):
     from shared.internal_api.member_profiles import upsert_member_profile
 
-    await upsert_member_profile(request.user_id, request.handle)
-    return {"status": "ok"}
+    return await upsert_member_profile(request.user_id, request.handle)

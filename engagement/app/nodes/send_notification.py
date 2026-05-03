@@ -9,7 +9,7 @@ async def send_notifications(state: EngagementState) -> dict:
         return {"notifications_sent": []}
 
     results: list[NotificationResult] = []
-    async with httpx.AsyncClient(timeout=10.0) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
         for notification in state.notifications_sent:
             if notification.error:
                 results.append(notification)
@@ -28,7 +28,15 @@ async def send_notifications(state: EngagementState) -> dict:
                 )
                 response.raise_for_status()
                 data = response.json()
-                results.append(notification.model_copy(update={"sent": bool(data.get("sent", True))}))
+                sent = bool(data.get("sent", True))
+                results.append(
+                    notification.model_copy(
+                        update={
+                            "sent": sent,
+                            "skip_reason": None if sent else str(data.get("reason") or "backend_returned_not_sent"),
+                        }
+                    )
+                )
             except Exception as exc:
                 results.append(notification.model_copy(update={"error": str(exc), "sent": False}))
 

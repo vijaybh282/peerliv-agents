@@ -40,7 +40,10 @@ class Settings:
     qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
     qdrant_member_profiles_collection: str = os.getenv(
         "QDRANT_MEMBER_PROFILES_COLLECTION",
-        "member_profiles",
+        "",
+    )
+    qdrant_member_match_score_threshold: float = float(
+        os.getenv("QDRANT_MEMBER_MATCH_SCORE_THRESHOLD", "0.30")
     )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
 

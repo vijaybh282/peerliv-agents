@@ -1,10 +1,15 @@
 import json
+import re
 
 from app.config import settings
 from app.prompts.notification_prompt import NOTIFICATION_SYSTEM_PROMPT
 from app.schemas.state import EngagementState, NotificationResult
 from app.services.llm import get_llm
 from shared.mcp_client import call_mcp_tool
+
+
+def _strip_leading_greeting(body: str) -> str:
+    return re.sub(r"^\s*(hi|hello|hey)\s+@?[\w .'-]+,?\s*", "", body, flags=re.IGNORECASE)
 
 
 async def _fetch_recent_titles(user_id: int) -> list[str]:
@@ -59,7 +64,7 @@ Return JSON only: {{"subject": "...", "body": "..."}}"""
                     user_id=candidate.user_id,
                     handle=candidate.handle,
                     subject=str(data["subject"])[:500],
-                    body=str(data["body"])[:2000],
+                    body=_strip_leading_greeting(str(data["body"]))[:2000],
                 )
             )
         except Exception as exc:

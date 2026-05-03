@@ -38,6 +38,7 @@ def build_engagement_graph():
 async def _process_each_post(state: EngagementState) -> dict:
     all_notifications = []
     skipped = state.notifications_skipped
+    skip_reasons = list(state.notification_skip_reasons)
 
     for post in state.unanswered_posts:
         post_state = state.model_copy(
@@ -57,6 +58,7 @@ async def _process_each_post(state: EngagementState) -> dict:
         )
         if not post_state.candidates:
             skipped += 1
+            skip_reasons.append(f"post {post.post_id}: no candidate member profiles matched")
             continue
 
         post_state = EngagementState(
@@ -67,6 +69,7 @@ async def _process_each_post(state: EngagementState) -> dict:
         )
         if not post_state.filtered_candidates:
             skipped += 1
+            skip_reasons.append(f"post {post.post_id}: all candidates are in notification cooldown")
             continue
 
         post_state = EngagementState(
@@ -80,6 +83,7 @@ async def _process_each_post(state: EngagementState) -> dict:
     return {
         "notifications_sent": all_notifications,
         "notifications_skipped": skipped,
+        "notification_skip_reasons": skip_reasons,
     }
 
 
@@ -104,5 +108,14 @@ async def run_engagement_workflow() -> dict:
         "posts_processed": len(result.get("unanswered_posts", [])),
         "notifications_sent": len([n for n in notifications if _value(n, "sent")]),
         "notifications_failed": len([n for n in notifications if _value(n, "error")]),
-        "notifications_skipped": result.get("notifications_skipped", 0),
+        "notifications_skipped": result.get("notifications_skipped", 0)
+        + len([n for n in notifications if _value(n, "skip_reason")]),
+        "notification_skip_reasons": [
+            *result.get("notification_skip_reasons", []),
+            *[
+                f"post {_value(n, 'post_id')} -> user {_value(n, 'user_id')}: {_value(n, 'skip_reason')}"
+                for n in notifications
+                if _value(n, "skip_reason")
+            ],
+        ],
     }

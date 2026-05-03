@@ -53,6 +53,42 @@ async def classify_intent(state: AgentState) -> dict:
             "tool_usage": state.tool_usage,
         }
 
+    mode_intent = _intent_from_request_mode(state.request.mode)
+    if mode_intent:
+        use_case = detect_priority_use_case(state.request.message) or state.use_case
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s mode=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            mode_intent,
+            state.request.mode,
+            "request_mode",
+            0,
+        )
+        return {
+            "intent": mode_intent,
+            "use_case": use_case,
+            "steps": state.steps + ["classify_intent_request_mode"],
+            "tool_usage": state.tool_usage,
+        }
+
+    explicit_intent = _classify_explicit_supported_task(state.request.message)
+    if explicit_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            explicit_intent,
+            "explicit_task_rule",
+            0,
+        )
+        return {
+            "intent": explicit_intent,
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_explicit_task_rule"],
+            "tool_usage": state.tool_usage,
+        }
+
     follow_up = resolve_follow_up(state)
     if follow_up:
         logger.info(
@@ -166,6 +202,34 @@ async def classify_intent(state: AgentState) -> dict:
             "steps": state.steps + ["classify_intent_fallback"],
             "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
         }
+
+
+def _intent_from_request_mode(mode: str | None) -> str | None:
+    if not mode:
+        return None
+
+    normalized = re.sub(r"[^a-z0-9]+", "_", mode.strip().lower()).strip("_")
+    if normalized in {"rewrite", "rewrite_post", "post_rewrite", "draft", "draft_post"}:
+        return "rewrite_post"
+    if normalized in {"search", "search_posts", "find_posts", "experiences"}:
+        return "search_posts"
+    if normalized in {"community", "find_community", "community_finder"}:
+        return "find_community"
+    return None
+
+
+def _classify_explicit_supported_task(message: str | None) -> str | None:
+    text = message or ""
+    if re.search(
+        r"\b(rewrite|reword|revise|edit|polish|improve|make this|make it)\b.*\b(post|draft|message|body|title)\b|"
+        r"\b(post|draft|message|body|title)\b.*\b(rewrite|reword|revise|edit|polish|improve)\b|"
+        r"^\s*rewrite this\b|^\s*rewrite\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return "rewrite_post"
+
+    return None
 
 
 def _classify_deterministic_safety_boundary(message: str) -> str | None:

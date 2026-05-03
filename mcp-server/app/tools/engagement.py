@@ -10,6 +10,7 @@ logger = logging.getLogger(__name__)
 async def get_unanswered_posts(
     hours_old: int = 48,
     limit: int = 20,
+    newest_first: bool = False,
     ctx: Context = None,
 ) -> list[dict]:
     """
@@ -27,7 +28,7 @@ async def get_unanswered_posts(
     async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
         r = await client.get(
             url,
-            params={"hoursOld": hours_old, "limit": limit},
+            params={"hoursOld": hours_old, "limit": limit, "newestFirst": newest_first},
             headers={"x-service-token": settings.peerliv_internal_api_token},
         )
         r.raise_for_status()

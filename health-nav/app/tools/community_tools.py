@@ -69,6 +69,26 @@ _TOKEN_EXPANSIONS = {
     "tired": ["fatigue", "tiredness", "exhausted", "energy"],
 }
 
+_KNOWN_COMMUNITY_IDS = {
+    "acne-skin",
+    "acne_skin",
+    "diabetes",
+    "general",
+    "mental-health",
+    "pcos",
+    "thyroid",
+}
+
+_COMMUNITY_ID_ALIASES = {
+    "acne": "acne-skin",
+    "acne skin": "acne-skin",
+    "acne_skin": "acne-skin",
+    "mental health": "mental-health",
+    "mental-health": "mental-health",
+    "real people not medical websites": "general",
+    "real-people-not-medical-websites": "general",
+}
+
 
 async def _call_mcp(
     tool_name: str,
@@ -82,6 +102,27 @@ async def _call_mcp(
         timeout=15.0,
         verify_ssl=settings.mcp_verify_ssl,
     )
+
+
+def normalize_community_id(community_id: Optional[str]) -> str:
+    if not community_id:
+        return "general"
+
+    cleaned = re.sub(r"\s+", " ", community_id.strip().lower())
+    if cleaned in _COMMUNITY_ID_ALIASES:
+        return _COMMUNITY_ID_ALIASES[cleaned]
+
+    slug = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
+    if slug in _COMMUNITY_ID_ALIASES:
+        return _COMMUNITY_ID_ALIASES[slug]
+    if slug in _KNOWN_COMMUNITY_IDS:
+        return slug
+
+    logger.warning(
+        "Unknown community_id received by health-nav; falling back to general community_id=%s",
+        community_id,
+    )
+    return "general"
 
 
 def normalize_post_search_query(message: str) -> str:
@@ -170,12 +211,13 @@ async def search_posts(
     user_id: str | None = None,
 ) -> str:
     normalized_query = normalize_post_search_query(query)
+    normalized_community_id = normalize_community_id(community_id)
     started_at = time.perf_counter()
     items = await _call_mcp(
         "search_community_posts",
         {
             "query": normalized_query,
-            "community_id": community_id or "general",
+            "community_id": normalized_community_id,
             "limit": 5,
         },
     )
@@ -187,7 +229,7 @@ async def search_posts(
         "MCP post search completed trace_id=%s user_id=%s community_id=%s query_length=%s normalized_query_length=%s result_count=%s latency_ms=%s",
         trace_id,
         user_id,
-        community_id,
+        normalized_community_id,
         len(query or ""),
         len(normalized_query),
         len(items),
@@ -218,7 +260,7 @@ async def _maybe_merge_hybrid_results(
             semantic_search_posts,
             query=query,
             top_k=10,
-            community_id=community_id,
+            community_id=normalize_community_id(community_id),
         )
         qdrant_items = [result.to_dict() for result in qdrant_results]
         merged = hybrid_merge_results(

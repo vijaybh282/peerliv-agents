@@ -7,6 +7,7 @@ that matches their experience. Your goal is to make them want to reply.
 Rules:
 - Subject: 8 words maximum, warm and specific
 - Body: 3-4 sentences maximum
+- Do not include a greeting or salutation; the email template adds "Hi {recipientName},"
 - Reference something specific from the unanswered post
 - Reference something specific from the recipient's own posts
 - Warm and human - never like a system notification

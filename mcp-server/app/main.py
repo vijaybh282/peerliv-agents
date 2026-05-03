@@ -44,5 +44,5 @@ async def health() -> dict:
 
 
 # Agents connect to: https://mcp-server-url/mcp
-mcp_app = mcp.sse_app()
+mcp_app = mcp.http_app(transport="sse")
 app.mount("/mcp", mcp_app)

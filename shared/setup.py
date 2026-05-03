@@ -1,10 +1,11 @@
-from setuptools import find_packages, setup
+from setuptools import setup
 
 
 setup(
     name="peerliv-shared",
     version="0.1.0",
-    packages=find_packages(),
+    packages=["shared", "shared.internal_api", "shared.schemas"],
+    package_dir={"shared": "."},
     install_requires=[
         "fastmcp>=0.1.0",
         "httpx>=0.27.0",

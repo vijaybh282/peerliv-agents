@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import AliasChoices, BaseModel, Field, ConfigDict
 
 
 class SearchResultContext(BaseModel):
@@ -66,6 +66,10 @@ class ChatRequest(BaseModel):
 
     user_id: str = Field(alias="userId")
     message: str = Field(min_length=1, max_length=4000)
+    mode: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("mode", "chatMode", "agentMode", "selectedMode"),
+    )
     community_id: Optional[str] = Field(default=None, alias="communityId")
     conversation_id: Optional[str] = Field(default=None, alias="conversationId")
     recent_context: Optional[ConversationTurnContext] = Field(

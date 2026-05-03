@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Mapping
+from urllib.parse import urlsplit, urlunsplit
 
 
 def _content_text(content: Any) -> str:
@@ -35,6 +36,16 @@ def _coerce_tool_data(result: Any) -> Any:
     return [_content_text(item) for item in content]
 
 
+def _sse_url(server_url: str) -> str:
+    cleaned = server_url.rstrip("/")
+    if cleaned.endswith("/sse"):
+        return cleaned
+
+    parsed = urlsplit(cleaned)
+    path = f"{parsed.path}/sse" if parsed.path else "/sse"
+    return urlunsplit((parsed.scheme, parsed.netloc, path, parsed.query, parsed.fragment))
+
+
 async def call_mcp_tool(
     *,
     server_url: str,
@@ -55,7 +66,7 @@ async def call_mcp_tool(
     from fastmcp.client.transports import SSETransport
 
     transport = SSETransport(
-        server_url,
+        _sse_url(server_url),
         headers={"x-service-token": service_token},
         verify=verify_ssl,
     )

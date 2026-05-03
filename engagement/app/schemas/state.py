@@ -1,16 +1,20 @@
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field
 
 
 class UnansweredPost(BaseModel):
-    post_id: int
+    model_config = ConfigDict(populate_by_name=True)
+
+    post_id: int = Field(validation_alias=AliasChoices("post_id", "postId"))
     title: str
-    body: str
-    community_slug: str
-    community_name: str
-    author_handle: str
-    author_user_id: int
-    created_at: str
-    hours_old: float
+    body: str = Field(validation_alias=AliasChoices("body", "content"))
+    community_slug: str = Field(
+        validation_alias=AliasChoices("community_slug", "communitySlug", "communityId")
+    )
+    community_name: str = Field(validation_alias=AliasChoices("community_name", "communityName"))
+    author_handle: str = Field(validation_alias=AliasChoices("author_handle", "authorHandle"))
+    author_user_id: int = Field(validation_alias=AliasChoices("author_user_id", "authorUserId"))
+    created_at: str = Field(validation_alias=AliasChoices("created_at", "createdAt"))
+    hours_old: float = Field(validation_alias=AliasChoices("hours_old", "hoursOld"))
 
 
 class CandidateMember(BaseModel):
@@ -27,6 +31,7 @@ class NotificationResult(BaseModel):
     subject: str
     body: str
     sent: bool = False
+    skip_reason: str | None = None
     error: str | None = None
 
 
@@ -40,4 +45,5 @@ class EngagementState(BaseModel):
     filtered_candidates: list[CandidateMember] = Field(default_factory=list)
     notifications_sent: list[NotificationResult] = Field(default_factory=list)
     notifications_skipped: int = 0
+    notification_skip_reasons: list[str] = Field(default_factory=list)
     error: str | None = None
