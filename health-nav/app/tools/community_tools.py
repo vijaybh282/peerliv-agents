@@ -48,6 +48,7 @@ _SEARCH_STOPWORDS = {
 }
 
 _PHRASE_EXPANSIONS = {
+    "acne skin": ["skin", "skincare", "pimples", "breakouts"],
     "blood sugar": ["diabetes", "glucose", "hba1c", "sugar levels"],
     "sugar level": ["diabetes", "glucose", "hba1c", "blood sugar"],
     "sugar levels": ["diabetes", "glucose", "hba1c", "blood sugar"],
@@ -58,11 +59,14 @@ _PHRASE_EXPANSIONS = {
 }
 
 _TOKEN_EXPANSIONS = {
+    "acne": ["skin", "pimples", "breakouts", "skincare"],
     "diet": ["food", "nutrition", "meal", "meals", "eating"],
     "diabetes": ["blood sugar", "glucose", "hba1c", "sugar"],
     "fatigue": ["tired", "tiredness", "exhausted", "energy"],
     "hair": ["hair loss", "hair fall", "shedding"],
     "pcos": ["polycystic", "hormones", "androgen", "insulin resistance"],
+    "skin": ["acne", "skincare", "pimples", "breakouts"],
+    "skincare": ["acne", "skin", "pimples", "breakouts"],
     "sugar": ["diabetes", "glucose", "hba1c"],
     "thyroid": ["hypothyroidism", "hyperthyroidism", "hashimoto", "tsh"],
     "tiredness": ["fatigue", "tired", "exhausted", "energy"],
@@ -83,6 +87,9 @@ _COMMUNITY_ID_ALIASES = {
     "acne": "acne-skin",
     "acne skin": "acne-skin",
     "acne_skin": "acne-skin",
+    "skin": "acne-skin",
+    "skin health": "acne-skin",
+    "skincare": "acne-skin",
     "mental health": "mental-health",
     "mental-health": "mental-health",
     "real people not medical websites": "general",

@@ -11,6 +11,15 @@ _KNOWN_COMMUNITIES = {
     "acne-skin", "acne_skin", "pcos", "diabetes", "thyroid", "mental-health", "general"
 }
 
+_COMMUNITY_ALIASES = {
+    "acne": "acne-skin",
+    "acne skin": "acne-skin",
+    "acne_skin": "acne-skin",
+    "skin": "acne-skin",
+    "skin health": "acne-skin",
+    "skincare": "acne-skin",
+}
+
 _ALL_AGENTS = ["health-nav-agent", "moderation-agent", "engagement-agent"]
 
 
@@ -29,6 +38,15 @@ def _validate_community_id(community_id: str) -> None:
         )
 
 
+def _normalize_community_id(community_id: str) -> str:
+    key = " ".join((community_id or "").strip().lower().split())
+    if key in _COMMUNITY_ALIASES:
+        return _COMMUNITY_ALIASES[key]
+
+    slug = key.replace("_", "-").replace(" ", "-")
+    return _COMMUNITY_ALIASES.get(slug, slug)
+
+
 async def search_community_posts(
     query: str,
     community_id: str,
@@ -45,6 +63,8 @@ async def search_community_posts(
         community_id: Community slug e.g. 'pcos', 'diabetes', 'thyroid'
         limit: Max results to return (default 5)
     """
+    community_id = _normalize_community_id(community_id)
+
     # Tenant-aware: validate community_id is a known community
     _validate_community_id(community_id)
 
