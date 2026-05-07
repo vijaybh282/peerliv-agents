@@ -4,8 +4,8 @@ on:
   push:
     branches: [dev]
     paths:
-      - 'mcp-server/**'
-      - 'shared/**'
+      - 'mcp-server/**'    # only trigger on mcp-server changes
+      - 'shared/**'        # shared changes affect both agents
   workflow_dispatch:
 
 env:
@@ -27,9 +27,9 @@ jobs:
       - name: Azure Login
         uses: azure/login@v2
         with:
-          client-id: ${{ secrets.PEERLIVMCPSERVER_AZURE_CLIENT_ID }}
-          tenant-id: ${{ secrets.PEERLIVMCPSERVER_AZURE_TENANT_ID }}
-          subscription-id: ${{ secrets.PEERLIVMCPSERVER_AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_SUBSCRIPTION_ID }}
 
       - name: Login to ACR
         run: az acr login --name ${{ env.ACR_NAME }}
