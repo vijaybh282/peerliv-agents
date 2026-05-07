@@ -9,6 +9,7 @@ class Settings:
     peerliv_api_base:           str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
     peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
 
+
     # Per-agent service tokens — each agent has its own token
     health_nav_token:  str = os.getenv("HEALTH_NAV_SERVICE_TOKEN", "")
     moderation_token:  str = os.getenv("MODERATION_SERVICE_TOKEN", "")
