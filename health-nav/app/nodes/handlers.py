@@ -180,6 +180,11 @@ async def handle_intent(state: AgentState) -> dict:
 
         if state.use_case == "emotional_support":
             response = _format_emotional_support_response(results)
+        elif not _has_search_results(results):
+            response = _format_no_search_results_response(
+                community_id=community_id,
+                follow_up_action=state.follow_up_action,
+            )
         else:
             prefix = "I found some relevant peer discussions for you"
             if state.use_case == "experience_search":
@@ -407,6 +412,21 @@ def _format_emotional_support_response(results: str) -> str:
         f"{intro}"
         "I could not find a close discussion right now, but it is still okay to make a short support post. "
         "Try: \"I'm struggling today and could use support from people who understand this.\""
+    )
+
+
+def _format_no_search_results_response(
+    *,
+    community_id: str | None,
+    follow_up_action: str | None,
+) -> str:
+    scope = "in that community" if follow_up_action == "search_refine_community" else "for that search"
+    if community_id:
+        scope = f"in {community_id}"
+
+    return (
+        f"I could not find close matching peer discussions {scope} right now.\n\n"
+        "You can try a broader search phrase, search another community, or post your question directly so people with similar experiences can respond."
     )
 
 

@@ -1,17 +1,12 @@
 import logging
-import os
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from app.config import settings
+from app.fastmcp_compat import build_mcp_app
 
-os.environ["LANGSMITH_TRACING"]    = settings.langsmith_tracing
-os.environ["LANGCHAIN_TRACING_V2"] = settings.langsmith_tracing
-if settings.langsmith_api_key:
-    os.environ["LANGSMITH_API_KEY"] = settings.langsmith_api_key
-    os.environ["LANGCHAIN_API_KEY"] = settings.langsmith_api_key
-if settings.langsmith_project:
-    os.environ["LANGSMITH_PROJECT"] = settings.langsmith_project
-    os.environ["LANGCHAIN_PROJECT"] = settings.langsmith_project
+from app.services.langsmith_tracing import configure_langsmith_environment
+
+configure_langsmith_environment(settings)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,7 +21,11 @@ mcp = get_mcp_server()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("PeerLiv MCP server starting env=%s", settings.app_env)
+    logger.info(
+        "PeerLiv MCP server starting env=%s langsmith_project=%s",
+        settings.app_env,
+        settings.langsmith_project,
+    )
     yield
     logger.info("PeerLiv MCP server shutting down")
 
@@ -44,5 +43,5 @@ async def health() -> dict:
 
 
 # Agents connect to: https://mcp-server-url/mcp
-mcp_app = mcp.http_app(transport="sse")
+mcp_app = build_mcp_app(mcp)
 app.mount("/mcp", mcp_app)

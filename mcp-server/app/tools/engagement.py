@@ -1,12 +1,28 @@
 import httpx
 import logging
-from fastmcp import Context
+from app.fastmcp_compat import Context
 from app.config import settings
 from app.auth import require_caller
+from app.services.langsmith_tracing import (
+    add_current_run_metadata,
+    safe_trace_fields,
+    summarize_collection_output,
+    traceable,
+)
 
 logger = logging.getLogger(__name__)
 
 
+@traceable(
+    name="mcp:get_unanswered_posts",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(
+        hours_old=inputs.get("hours_old"),
+        limit=inputs.get("limit"),
+        newest_first=inputs.get("newest_first"),
+    ),
+    process_outputs=summarize_collection_output,
+)
 async def get_unanswered_posts(
     hours_old: int = 48,
     limit: int = 20,
@@ -22,7 +38,8 @@ async def get_unanswered_posts(
         hours_old: Minimum age in hours (default 48)
         limit: Maximum posts to return (default 20)
     """
-    require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_caller(ctx, allowed=["engagement-agent"])
+    add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/unanswered"
     async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
@@ -35,6 +52,15 @@ async def get_unanswered_posts(
         return r.json()
 
 
+@traceable(
+    name="mcp:get_member_recent_posts",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(
+        user_id=inputs.get("user_id"),
+        limit=inputs.get("limit"),
+    ),
+    process_outputs=summarize_collection_output,
+)
 async def get_member_recent_posts(
     user_id: int,
     limit: int = 5,
@@ -48,7 +74,8 @@ async def get_member_recent_posts(
         user_id: The integer user ID
         limit: Max recent posts to return (default 5)
     """
-    require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_caller(ctx, allowed=["engagement-agent"])
+    add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/member/{user_id}/recent-posts"
     async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
@@ -61,6 +88,14 @@ async def get_member_recent_posts(
         return r.json()
 
 
+@traceable(
+    name="mcp:get_member_notification_cooldown",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(
+        user_id=inputs.get("user_id"),
+    ),
+    process_outputs=summarize_collection_output,
+)
 async def get_member_notification_cooldown(
     user_id: int,
     ctx: Context = None,
@@ -72,7 +107,8 @@ async def get_member_notification_cooldown(
     Args:
         user_id: The integer user ID
     """
-    require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_caller(ctx, allowed=["engagement-agent"])
+    add_current_run_metadata({"caller": caller})
 
     url = (
         f"{settings.peerliv_api_base}"

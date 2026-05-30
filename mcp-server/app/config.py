@@ -26,6 +26,7 @@ class Settings:
         "LANGSMITH_PROJECT",
         f"peerliv-mcp-server-{os.getenv('APP_ENV', 'dev')}",
     )
+    langsmith_endpoint: str = os.getenv("LANGSMITH_ENDPOINT", "")
 
 
 settings = Settings()

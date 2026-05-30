@@ -1,6 +1,5 @@
 from app.config import settings
-from fastmcp import Context
-from fastmcp.server.dependencies import get_http_headers
+from app.fastmcp_compat import Context, get_http_headers
 
 _TOKEN_MAP: dict[str, str] = {}
 
@@ -27,7 +26,7 @@ def get_caller_identity(ctx: Context | None) -> str | None:
     Extracts the service token from the request context and returns
     the agent identity string, or None if not authenticated.
     """
-    token = get_http_headers(include={"x-service-token"}).get("x-service-token", "")
+    token = get_http_headers(ctx, include={"x-service-token"}).get("x-service-token", "")
     return _TOKEN_MAP.get(token)
 
 

@@ -1,8 +1,14 @@
 import httpx
 import logging
-from fastmcp import Context
+from app.fastmcp_compat import Context
 from app.config import settings
 from app.auth import require_caller
+from app.services.langsmith_tracing import (
+    add_current_run_metadata,
+    safe_trace_fields,
+    summarize_collection_output,
+    traceable,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +53,16 @@ def _normalize_community_id(community_id: str) -> str:
     return _COMMUNITY_ALIASES.get(slug, slug)
 
 
+@traceable(
+    name="mcp:search_community_posts",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(
+        query=inputs.get("query"),
+        community_id=inputs.get("community_id"),
+        limit=inputs.get("limit"),
+    ),
+    process_outputs=summarize_collection_output,
+)
 async def search_community_posts(
     query: str,
     community_id: str,
@@ -69,6 +85,7 @@ async def search_community_posts(
     _validate_community_id(community_id)
 
     caller = require_caller(ctx, allowed=_ALL_AGENTS)
+    add_current_run_metadata({"caller": caller})
     logger.info(
         "search_community_posts caller=%s community_id=%s query_length=%d",
         caller, community_id, len(query),
@@ -99,6 +116,12 @@ async def search_community_posts(
     ]
 
 
+@traceable(
+    name="mcp:match_community",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(message=inputs.get("message")),
+    process_outputs=summarize_collection_output,
+)
 async def match_community(
     message: str,
     ctx: Context = None,
@@ -112,6 +135,7 @@ async def match_community(
         message: User message or condition description
     """
     caller = require_caller(ctx, allowed=_ALL_AGENTS)
+    add_current_run_metadata({"caller": caller})
     logger.info("match_community caller=%s message_length=%d", caller, len(message))
 
     url = f"{settings.peerliv_api_base}/api/internal/ai/community/match"

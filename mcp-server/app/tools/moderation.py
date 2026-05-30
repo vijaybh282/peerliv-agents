@@ -1,12 +1,26 @@
 import httpx
 import logging
-from fastmcp import Context
+from app.fastmcp_compat import Context
 from app.config import settings
 from app.auth import require_caller
+from app.services.langsmith_tracing import (
+    add_current_run_metadata,
+    safe_trace_fields,
+    summarize_collection_output,
+    traceable,
+)
 
 logger = logging.getLogger(__name__)
 
 
+@traceable(
+    name="mcp:get_author_context",
+    run_type="tool",
+    process_inputs=lambda inputs: safe_trace_fields(
+        user_id=inputs.get("user_id"),
+    ),
+    process_outputs=summarize_collection_output,
+)
 async def get_author_context(
     user_id: int,
     ctx: Context = None,
@@ -19,7 +33,8 @@ async def get_author_context(
     Args:
         user_id: The integer user ID from the PeerLiv database
     """
-    require_caller(ctx, allowed=["moderation-agent"])
+    caller = require_caller(ctx, allowed=["moderation-agent"])
+    add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/moderation/author/{user_id}"
     async with httpx.AsyncClient(timeout=8.0, verify=False) as client:

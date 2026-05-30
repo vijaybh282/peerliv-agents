@@ -19,10 +19,19 @@ def _content_text(content: Any) -> str:
 def _coerce_tool_data(result: Any) -> Any:
     data = getattr(result, "data", None)
     if data is not None:
+        data_result = getattr(data, "result", None)
+        if data_result is not None:
+            return data_result
         return data
+
+    output_result = getattr(result, "result", None)
+    if output_result is not None:
+        return output_result
 
     structured = getattr(result, "structured_content", None)
     if structured is not None:
+        if isinstance(structured, Mapping) and "result" in structured:
+            return structured["result"]
         return structured
 
     content = getattr(result, "content", None) or []
