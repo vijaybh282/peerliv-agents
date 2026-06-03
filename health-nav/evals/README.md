@@ -87,3 +87,18 @@ Useful export filters:
 - `--retrieval-mode current_search` labels the dataset for later comparison.
 
 For future vector or hybrid retrieval, add cases or rerun the same cases with a new `--retrieval-mode` label and compare the JSON reports. No vector retrieval is required for the current integration.
+
+## Admin AI Evaluation Workbench
+
+The ASP.NET admin UI can import the same benchmark JSON exported from AI Diagnostics and call health-nav internal eval endpoints:
+
+- `POST /internal/evals/retrieval/import-preview`
+- `POST /internal/evals/retrieval/run-static`
+
+Both endpoints require the normal `x-service-token` header when `SERVICE_TOKEN` is configured. The static run extracts `items[*].ragasCase`, plain case arrays, or `cases` arrays and evaluates only the saved query, answer, contexts, and reference. It does not call the live chatbot.
+
+RAGAS runs only on with-context cases by default. No-result cases with empty contexts use deterministic checks because faithfulness and context precision are not meaningful without retrieved context. The default thresholds are:
+
+- faithfulness >= 0.80
+- context_precision >= 0.60
+- answer_relevancy >= 0.70

@@ -25,6 +25,7 @@ configure_langsmith_environment(settings)   # MUST run before workflow import
 
 # ── LangChain / workflow imports AFTER tracing is configured ──────────────────
 from app.graph.workflow import run_workflow
+from app.routers.evals import router as evals_router
 from app.routers.semantic_posts import router as semantic_posts_router
 from app.services.logging_context import (
     bind_log_context,
@@ -94,6 +95,7 @@ async def _incremental_indexer() -> None:
 
 app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
 app.include_router(semantic_posts_router)
+app.include_router(evals_router)
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
