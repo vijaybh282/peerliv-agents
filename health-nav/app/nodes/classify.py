@@ -4,8 +4,10 @@ import re
 import time
 
 from app.schemas.state import AgentState
+from app.config import settings
 from app.services.followups import resolve_follow_up
 from app.services.llm import get_llm
+from app.services.token_usage import llm_call_context
 from app.services.use_cases import detect_priority_use_case, intent_for_use_case
 
 logger = logging.getLogger(__name__)
@@ -37,6 +39,7 @@ User message:
 
 
 async def classify_intent(state: AgentState) -> dict:
+    classification_started_at = time.perf_counter()
     if state.crisis:
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
@@ -51,6 +54,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_crisis_override"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     mode_intent = _intent_from_request_mode(state.request.mode)
@@ -70,6 +74,25 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": use_case,
             "steps": state.steps + ["classify_intent_request_mode"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
+    simple_search_intent = _classify_simple_search_request(state.request.message)
+    if simple_search_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            simple_search_intent,
+            "simple_search_rule",
+            round((time.perf_counter() - classification_started_at) * 1000),
+        )
+        return {
+            "intent": simple_search_intent,
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_simple_search_rule"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     explicit_intent = _classify_explicit_supported_task(state.request.message)
@@ -87,6 +110,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_explicit_task_rule"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     follow_up = resolve_follow_up(state)
@@ -108,6 +132,7 @@ async def classify_intent(state: AgentState) -> dict:
             "follow_up_action": follow_up.action,
             "steps": state.steps + [f"detect_follow_up:{follow_up.action}"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     rule_intent = _classify_deterministic_safety_boundary(state.request.message)
@@ -125,6 +150,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_rule_safety_boundary"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     use_case = detect_priority_use_case(state.request.message)
@@ -144,6 +170,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": use_case,
             "steps": state.steps + [f"detect_use_case:{use_case}", "classify_intent_use_case"],
             "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     llm = get_llm()
@@ -151,7 +178,12 @@ async def classify_intent(state: AgentState) -> dict:
     started_at = time.perf_counter()
 
     try:
-        result = await llm.ainvoke(prompt)
+        with llm_call_context(
+            "intent_classification",
+            model=settings.azure_openai_deployment,
+            deployment=settings.azure_openai_deployment,
+        ):
+            result = await llm.ainvoke(prompt)
         content = result.content.strip()
 
         # Remove accidental code fences if model adds them
@@ -186,6 +218,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": use_case,
             "steps": state.steps + ["classify_intent_llm"],
             "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
     except Exception:
@@ -201,6 +234,7 @@ async def classify_intent(state: AgentState) -> dict:
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_fallback"],
             "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+            "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
 
@@ -216,6 +250,26 @@ def _intent_from_request_mode(mode: str | None) -> str | None:
     if normalized in {"community", "find_community", "community_finder"}:
         return "find_community"
     return None
+
+
+def _classify_simple_search_request(message: str | None) -> str | None:
+    text = re.sub(r"\s+", " ", message or "").strip()
+    if not text:
+        return None
+
+    simple_search = re.match(
+        r"^(?:search|find|show)\s+posts?\s+(?:about|on)\s+.{2,}$",
+        text,
+        re.IGNORECASE,
+    )
+    return "search_posts" if simple_search else None
+
+
+def _with_classification_timing(state: AgentState, started_at: float) -> dict[str, int]:
+    return {
+        **state.step_timings,
+        "intent_classification": round((time.perf_counter() - started_at) * 1000),
+    }
 
 
 def _classify_explicit_supported_task(message: str | None) -> str | None:

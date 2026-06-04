@@ -1,4 +1,6 @@
 from typing import Optional
+from typing import Any
+
 from pydantic import BaseModel, Field
 
 from app.schemas.chat import ChatRequest
@@ -19,6 +21,9 @@ class AgentState(BaseModel):
     crisis: bool = False
     steps: list[str] = Field(default_factory=list)
     tool_usage: list[str] = Field(default_factory=list)
+    step_timings: dict[str, int] = Field(default_factory=dict)
+    llm_calls: list[dict[str, Any]] = Field(default_factory=list)
+    search_debug: dict[str, Any] = Field(default_factory=dict)
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0

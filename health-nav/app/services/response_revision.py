@@ -8,6 +8,8 @@ from app.services.langsmith_tracing import (
     traceable,
 )
 from app.services.llm import get_llm
+from app.services.token_usage import llm_call_context
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -78,7 +80,13 @@ async def revise_previous_response(
 
     started_at = time.perf_counter()
     try:
-        result = await get_llm().ainvoke(prompt)
+        purpose = "summarization" if mode == "simplify" else "revision"
+        with llm_call_context(
+            purpose,
+            model=settings.azure_openai_deployment,
+            deployment=settings.azure_openai_deployment,
+        ):
+            result = await get_llm().ainvoke(prompt)
         latency_ms = round((time.perf_counter() - started_at) * 1000)
         logger.info(
             "AI response revision completed trace_id=%s user_id=%s mode=%s latency_ms=%s",

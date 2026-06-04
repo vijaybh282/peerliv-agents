@@ -12,7 +12,7 @@ from app.services.mode_followups import (
 )
 from app.services.response_revision import revise_previous_response
 from app.services.rewrite import format_rewrite_response, rewrite_post_for_peerliv
-from app.tools.community_tools import match_community, search_posts
+from app.tools.community_tools import match_community, normalize_post_search_query, search_posts
 
 logger = logging.getLogger(__name__)
 
@@ -171,12 +171,23 @@ async def handle_intent(state: AgentState) -> dict:
                 "tool_usage": state.tool_usage + ["local:search_result_explanation"],
             }
 
+        search_started_at = time.perf_counter()
         results = await search_posts(
             message,
             community_id,
             trace_id=state.trace_id,
             user_id=state.request.user_id,
         )
+        search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
+        result_count = _search_result_count(results)
+        search_debug = {
+            "query": message,
+            "normalizedQuery": normalize_post_search_query(message),
+            "communityId": community_id,
+            "resultCount": result_count,
+            "noResult": result_count == 0,
+            "deterministicFormatting": True,
+        }
 
         if state.use_case == "emotional_support":
             response = _format_emotional_support_response(results)
@@ -199,6 +210,12 @@ async def handle_intent(state: AgentState) -> dict:
             response = f"{prefix}:\n\n{results}"
 
         _log_handler_completed(state, intent, "SearchHandler", started_at)
+        step_timings = {
+            **state.step_timings,
+            "handler_execution": round((time.perf_counter() - started_at) * 1000),
+            "search_tool_call": search_latency_ms,
+            "db_or_mcp_call": search_latency_ms,
+        }
         return {
             "agent_name": "SearchHandler",
             "response_text": response,
@@ -211,6 +228,8 @@ async def handle_intent(state: AgentState) -> dict:
                 else "handle_search_posts"
             ],
             "tool_usage": state.tool_usage + ["mcp:search_community_posts"],
+            "step_timings": step_timings,
+            "search_debug": search_debug,
         }
 
     if intent == "rewrite_post":
@@ -473,6 +492,12 @@ def _first_post_template_response() -> str:
 
 def _has_search_results(results: str) -> bool:
     return bool(results and NO_RESULTS_TEXT not in results and "- " in results)
+
+
+def _search_result_count(results: str) -> int:
+    if not _has_search_results(results):
+        return 0
+    return sum(1 for line in results.splitlines() if line.strip().startswith("- "))
 
 
 def _is_medical_boundary_request(message: str) -> bool:

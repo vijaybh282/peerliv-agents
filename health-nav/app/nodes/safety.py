@@ -1,4 +1,5 @@
 import logging
+import time
 
 from app.schemas.state import AgentState
 
@@ -20,8 +21,10 @@ CRISIS_TERMS = [
 
 
 def safety_check(state: AgentState) -> dict:
+    started_at = time.perf_counter()
     text = state.request.message.lower()
     crisis = any(term in text for term in CRISIS_TERMS)
+    latency_ms = round((time.perf_counter() - started_at) * 1000)
 
     logger.info(
         "AI safety check completed trace_id=%s user_id=%s crisis=%s blocked=%s message_length=%s",
@@ -36,4 +39,5 @@ def safety_check(state: AgentState) -> dict:
         "crisis": crisis,
         "blocked": False,
         "steps": state.steps + ["safety_check"],
+        "step_timings": {**state.step_timings, "safety_check": latency_ms},
     }

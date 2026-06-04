@@ -109,4 +109,5 @@ async def run_workflow(
     state.prompt_tokens = token_collector.usage.prompt_tokens
     state.completion_tokens = token_collector.usage.completion_tokens
     state.total_tokens = token_collector.usage.total_tokens
+    state.llm_calls = state.llm_calls + token_collector.llm_calls
     return state

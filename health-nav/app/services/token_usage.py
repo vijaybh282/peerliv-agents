@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from contextvars import ContextVar
+from contextlib import contextmanager
 from dataclasses import dataclass
+import time
 from typing import Any
 
 try:
@@ -21,11 +23,20 @@ _current_collector: ContextVar["TokenUsageCallback | None"] = ContextVar(
     "peerliv_token_usage_collector",
     default=None,
 )
+_current_llm_context: ContextVar[dict[str, str] | None] = ContextVar(
+    "peerliv_llm_call_context",
+    default=None,
+)
 
 
 class TokenUsageCallback(BaseCallbackHandler):  # type: ignore[misc]
     def __init__(self) -> None:
         self.usage = TokenUsage()
+        self.llm_calls: list[dict[str, Any]] = []
+        self._call_stack: list[tuple[float, dict[str, str] | None]] = []
+
+    def on_llm_start(self, *_: Any, **__: Any) -> None:
+        self._call_stack.append((time.perf_counter(), _current_llm_context.get()))
 
     def on_llm_end(self, response: Any, **_: Any) -> None:
         prompt_tokens, completion_tokens, total_tokens = _extract_token_usage(response)
@@ -37,6 +48,29 @@ class TokenUsageCallback(BaseCallbackHandler):  # type: ignore[misc]
             self.usage.total_tokens += total_tokens
         elif prompt_tokens or completion_tokens:
             self.usage.total_tokens += prompt_tokens + completion_tokens
+
+        started_at, context = self._pop_call_context()
+        self.llm_calls.append(
+            _build_llm_call(
+                context,
+                prompt_tokens,
+                completion_tokens,
+                total_tokens,
+                started_at,
+                failed=False,
+            )
+        )
+
+    def on_llm_error(self, *_: Any, **__: Any) -> None:
+        started_at, context = self._pop_call_context()
+        self.llm_calls.append(
+            _build_llm_call(context, 0, 0, 0, started_at, failed=True)
+        )
+
+    def _pop_call_context(self) -> tuple[float, dict[str, str] | None]:
+        if not self._call_stack:
+            return time.perf_counter(), _current_llm_context.get()
+        return self._call_stack.pop()
 
 
 def set_current_token_collector(collector: TokenUsageCallback | None):
@@ -50,6 +84,44 @@ def reset_current_token_collector(token) -> None:
 def get_current_token_callbacks() -> list[TokenUsageCallback]:
     collector = _current_collector.get()
     return [collector] if collector is not None else []
+
+
+@contextmanager
+def llm_call_context(purpose: str, *, model: str, deployment: str):
+    token = _current_llm_context.set(
+        {
+            "purpose": purpose,
+            "model": model,
+            "deployment": deployment,
+        }
+    )
+    try:
+        yield
+    finally:
+        _current_llm_context.reset(token)
+
+
+def _build_llm_call(
+    context: dict[str, str] | None,
+    prompt_tokens: int,
+    completion_tokens: int,
+    total_tokens: int,
+    started_at: float,
+    *,
+    failed: bool,
+) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "model": (context or {}).get("model"),
+        "deployment": (context or {}).get("deployment"),
+        "promptTokens": prompt_tokens,
+        "completionTokens": completion_tokens,
+        "totalTokens": total_tokens or prompt_tokens + completion_tokens,
+        "durationMs": round((time.perf_counter() - started_at) * 1000),
+        "purpose": (context or {}).get("purpose") or "unknown",
+    }
+    if failed:
+        payload["failed"] = True
+    return payload
 
 
 def _extract_token_usage(response: Any) -> tuple[int, int, int]:

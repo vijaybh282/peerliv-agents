@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.services.langsmith_tracing import safe_trace_fields, traceable
 from app.services.llm import get_llm
+from app.services.token_usage import llm_call_context
+from app.config import settings
 
 logger = logging.getLogger(__name__)
 
@@ -107,7 +109,12 @@ async def rewrite_post_for_peerliv(
     started_at = time.perf_counter()
     try:
         llm = get_llm()
-        result = await llm.ainvoke(prompt)
+        with llm_call_context(
+            "rewrite",
+            model=settings.azure_openai_deployment,
+            deployment=settings.azure_openai_deployment,
+        ):
+            result = await llm.ainvoke(prompt)
         parsed = _parse_rewrite_result(result.content)
         latency_ms = round((time.perf_counter() - started_at) * 1000)
         logger.info(

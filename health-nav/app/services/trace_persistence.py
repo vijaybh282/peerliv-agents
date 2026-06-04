@@ -47,6 +47,7 @@ async def persist_agent_trace(
         "promptTokens": result.prompt_tokens if result else None,
         "completionTokens": result.completion_tokens if result else None,
         "totalTokens": result.total_tokens if result else None,
+        "traceMetadata": _build_trace_metadata(result),
     }
 
     url = f"{settings.peerliv_api_base}/api/internal/ai/traces"
@@ -65,3 +66,18 @@ async def persist_agent_trace(
             trace_id,
             type(exc).__name__,
         )
+
+
+def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
+    if result is None:
+        return None
+
+    metadata: dict[str, Any] = {}
+    if result.step_timings:
+        metadata["stepTimings"] = result.step_timings
+    if result.llm_calls:
+        metadata["llmCalls"] = result.llm_calls
+    if result.search_debug:
+        metadata["searchDebug"] = result.search_debug
+
+    return metadata or None

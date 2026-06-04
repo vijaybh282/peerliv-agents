@@ -155,6 +155,20 @@ def _langsmith_request_context(
     }
 
 
+def _persist_agent_trace_background(**kwargs) -> None:
+    async def persist_safely() -> None:
+        try:
+            await persist_agent_trace(**kwargs)
+        except Exception as exc:
+            logger.warning(
+                "AI trace background persistence failed trace_id=%s error_type=%s",
+                kwargs.get("trace_id"),
+                type(exc).__name__,
+            )
+
+    asyncio.create_task(persist_safely())
+
+
 # ── Routes ────────────────────────────────────────────────────────────────────
 @app.get("/v1/health")
 async def health() -> dict:
@@ -228,7 +242,8 @@ async def chat(
 
         bind_log_context(intent=result.intent, handler=result.agent_name)
         latency_ms = round((time.perf_counter() - started_at) * 1000)
-        await persist_agent_trace(
+        result.step_timings = {**result.step_timings, "trace_persistence": 0}
+        _persist_agent_trace_background(
             request=request,
             trace_id=result.trace_id,
             started_at_utc=started_at_utc,
@@ -381,7 +396,8 @@ async def chat_stream(
                 yield _stream_event("response_delta", delta=chunk)
 
             latency_ms = round((time.perf_counter() - started_at) * 1000)
-            await persist_agent_trace(
+            result.step_timings = {**result.step_timings, "trace_persistence": 0}
+            _persist_agent_trace_background(
                 request=request,
                 trace_id=result.trace_id,
                 started_at_utc=started_at_utc,

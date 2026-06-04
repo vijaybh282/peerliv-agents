@@ -61,6 +61,7 @@ def output_safety_check(state: AgentState) -> dict:
         return {
             "response_text": response,
             "steps": state.steps + ["output_safety_empty"],
+            "step_timings": _with_output_safety_timing(state, started_at),
         }
 
     if state.crisis or state.intent == "crisis_or_safety":
@@ -69,6 +70,7 @@ def output_safety_check(state: AgentState) -> dict:
         return {
             "response_text": safe_response,
             "steps": state.steps + ["output_safety_crisis"],
+            "step_timings": _with_output_safety_timing(state, started_at),
         }
 
     safe_response, flags = _soften_medical_output(response)
@@ -78,6 +80,14 @@ def output_safety_check(state: AgentState) -> dict:
     return {
         "response_text": safe_response,
         "steps": state.steps + ["output_safety_checked"],
+        "step_timings": _with_output_safety_timing(state, started_at),
+    }
+
+
+def _with_output_safety_timing(state: AgentState, started_at: float) -> dict[str, int]:
+    return {
+        **state.step_timings,
+        "output_safety_check": round((time.perf_counter() - started_at) * 1000),
     }
 
 
