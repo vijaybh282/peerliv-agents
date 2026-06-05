@@ -40,6 +40,7 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("azure_openai", " ".join(result["tool_usage"]))
         self.assertIn("deterministicFormatting", result["search_debug"])
         self.assertEqual(1, result["search_debug"]["resultCount"])
+        self.assertIn("mcp:search_community_posts", result["tool_timings"])
 
     async def test_step_timings_are_captured(self) -> None:
         state = AgentState(
@@ -59,6 +60,7 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             agent_name="SearchHandler",
             response_text="- HbA1c check: diabetes and blood sugar notes (Diabetes)",
             step_timings={"handler_execution": 1},
+            tool_timings={"mcp:search_community_posts": 2},
         )
         response = Mock()
         response.raise_for_status.side_effect = RuntimeError("boom")
@@ -73,6 +75,12 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
                 latency_ms=5,
                 result=state,
             )
+
+        payload = client.__aenter__.return_value.post.call_args.kwargs["json"]
+        self.assertEqual(
+            {"mcp:search_community_posts": 2},
+            payload["traceMetadata"]["toolTimings"],
+        )
 
 
 if __name__ == "__main__":

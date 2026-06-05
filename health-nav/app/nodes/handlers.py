@@ -110,18 +110,27 @@ async def handle_intent(state: AgentState) -> dict:
 
     if intent == "find_community":
         if state.use_case == "newly_diagnosed":
+            match_started_at = time.perf_counter()
             community = await match_community(
                 message,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
             )
+            match_latency_ms = round((time.perf_counter() - match_started_at) * 1000)
+            search_started_at = time.perf_counter()
             starter_results = await search_posts(
                 _starter_search_query(message, community),
                 community_id,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
             )
+            search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
             response = _format_newly_diagnosed_response(community, starter_results)
+            tool_timings = {
+                **state.tool_timings,
+                "mcp:match_community": match_latency_ms,
+                "mcp:search_community_posts": search_latency_ms,
+            }
 
             _log_handler_completed(state, intent, "NavigationHandler", started_at)
             return {
@@ -130,13 +139,16 @@ async def handle_intent(state: AgentState) -> dict:
                 "steps": state.steps + ["handle_newly_diagnosed_start"],
                 "tool_usage": state.tool_usage
                 + ["mcp:match_community", "mcp:search_community_posts"],
+                "tool_timings": tool_timings,
             }
 
+        match_started_at = time.perf_counter()
         community = await match_community(
             message,
             trace_id=state.trace_id,
             user_id=state.request.user_id,
         )
+        match_latency_ms = round((time.perf_counter() - match_started_at) * 1000)
 
         response = _format_community_entry_response(community, state.use_case)
 
@@ -146,6 +158,10 @@ async def handle_intent(state: AgentState) -> dict:
             "response_text": response,
             "steps": state.steps + ["handle_find_community"],
             "tool_usage": state.tool_usage + ["mcp:match_community"],
+            "tool_timings": {
+                **state.tool_timings,
+                "mcp:match_community": match_latency_ms,
+            },
         }
 
     if intent == "search_posts":
@@ -216,6 +232,10 @@ async def handle_intent(state: AgentState) -> dict:
             "search_tool_call": search_latency_ms,
             "db_or_mcp_call": search_latency_ms,
         }
+        tool_timings = {
+            **state.tool_timings,
+            "mcp:search_community_posts": search_latency_ms,
+        }
         return {
             "agent_name": "SearchHandler",
             "response_text": response,
@@ -229,6 +249,7 @@ async def handle_intent(state: AgentState) -> dict:
             ],
             "tool_usage": state.tool_usage + ["mcp:search_community_posts"],
             "step_timings": step_timings,
+            "tool_timings": tool_timings,
             "search_debug": search_debug,
         }
 

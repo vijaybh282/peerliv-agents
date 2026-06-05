@@ -75,6 +75,8 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
     metadata: dict[str, Any] = {}
     if result.step_timings:
         metadata["stepTimings"] = result.step_timings
+    if result.tool_timings:
+        metadata["toolTimings"] = result.tool_timings
     if result.llm_calls:
         metadata["llmCalls"] = result.llm_calls
     if result.search_debug:
