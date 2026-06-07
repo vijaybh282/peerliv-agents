@@ -103,5 +103,7 @@ async def review(
         "authorMessage":    result_state.author_message,
         "escalationNote":   result_state.escalation_note,
         "dimensionsFlagged": result_state.dimensions_flagged,
+        "routing":           result_state.routing,
+        "resolved":          None,
         "traceId":          result_state.trace_id,
     }

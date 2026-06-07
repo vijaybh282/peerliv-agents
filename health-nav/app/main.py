@@ -288,6 +288,10 @@ async def chat(
                 "promptTokens":      result.prompt_tokens,
                 "completionTokens":  result.completion_tokens,
                 "totalTokens":       result.total_tokens,
+                "totalCostUsd":      result.cost_usd,
+                "resolved":          result.resolved,
+                "resolutionReason":  result.resolution_reason,
+                "noResult":          result.no_result,
                 "prompt_tokens":     result.prompt_tokens,
                 "completion_tokens": result.completion_tokens,
                 "total_tokens":      result.total_tokens,
@@ -390,6 +394,10 @@ async def chat_stream(
                 promptTokens=result.prompt_tokens,
                 completionTokens=result.completion_tokens,
                 totalTokens=result.total_tokens,
+                totalCostUsd=result.cost_usd,
+                resolved=result.resolved,
+                resolutionReason=result.resolution_reason,
+                noResult=result.no_result,
             )
 
             for chunk in _response_chunks(result.response_text):

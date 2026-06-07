@@ -6,6 +6,9 @@ from dataclasses import dataclass
 import time
 from typing import Any
 
+from shared.cost.calc import cost_for_usage
+from shared.cost.schemas import TokenUsage as CostTokenUsage
+
 try:
     from langchain_core.callbacks import BaseCallbackHandler
 except Exception:  # pragma: no cover - only used when LangChain is unavailable.
@@ -87,12 +90,21 @@ def get_current_token_callbacks() -> list[TokenUsageCallback]:
 
 
 @contextmanager
-def llm_call_context(purpose: str, *, model: str, deployment: str):
+def llm_call_context(
+    purpose: str,
+    *,
+    model: str,
+    deployment: str,
+    provider: str = "azure_openai",
+    routing_tier: str | None = None,
+):
     token = _current_llm_context.set(
         {
             "purpose": purpose,
+            "provider": provider,
             "model": model,
             "deployment": deployment,
+            "routingTier": routing_tier or "",
         }
     )
     try:
@@ -113,12 +125,30 @@ def _build_llm_call(
     payload: dict[str, Any] = {
         "model": (context or {}).get("model"),
         "deployment": (context or {}).get("deployment"),
+        "provider": (context or {}).get("provider") or "azure_openai",
+        "routingTier": (context or {}).get("routingTier") or None,
         "promptTokens": prompt_tokens,
         "completionTokens": completion_tokens,
         "totalTokens": total_tokens or prompt_tokens + completion_tokens,
         "durationMs": round((time.perf_counter() - started_at) * 1000),
         "purpose": (context or {}).get("purpose") or "unknown",
     }
+    model = payload["model"]
+    if isinstance(model, str) and model:
+        cost = cost_for_usage(
+            CostTokenUsage(
+                provider=str(payload["provider"]),
+                model=model,
+                deployment=str(payload["deployment"]) if payload["deployment"] else None,
+                input_tokens=prompt_tokens,
+                output_tokens=completion_tokens,
+            )
+        )
+        payload["inputCostUsd"] = float(cost.input_cost_usd)
+        payload["outputCostUsd"] = float(cost.output_cost_usd)
+        payload["totalCostUsd"] = float(cost.total_cost_usd)
+        payload["costPricingVersion"] = cost.pricing_version
+        payload["costPricingMissing"] = cost.pricing_missing
     if failed:
         payload["failed"] = True
     return payload

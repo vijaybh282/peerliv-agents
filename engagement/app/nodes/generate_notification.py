@@ -6,6 +6,7 @@ from app.prompts.notification_prompt import NOTIFICATION_SYSTEM_PROMPT
 from app.schemas.state import EngagementState, NotificationResult
 from app.services.llm import get_llm
 from shared.mcp_client import call_mcp_tool
+from shared.cost.model_routing import route_for
 
 
 def _strip_leading_greeting(body: str) -> str:
@@ -29,7 +30,12 @@ async def generate_notifications(state: EngagementState) -> dict:
         return {"notifications_sent": state.notifications_sent}
 
     post = state.current_post
-    llm = get_llm(temperature=0.4)
+    route = route_for(
+        "engagement",
+        "notification_copy",
+        fallback_model=settings.azure_openai_deployment or "gpt-4o-mini",
+    )
+    llm = get_llm(temperature=0.4, deployment=route.deployment)
     results = list(state.notifications_sent)
 
     for candidate in state.filtered_candidates:

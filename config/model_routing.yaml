@@ -1,0 +1,67 @@
+health-nav:
+  safety_check:
+    tier: rules_or_cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  classify_intent:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  dual_retrieve:
+    tier: embedding
+    provider: azure_openai
+    model: text-embedding-3-small
+    deploymentEnv: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+  generate_dual_section:
+    tier: expensive
+    provider: azure_openai
+    model: gpt-4o
+    deploymentEnv: AZURE_OPENAI_DEPLOYMENT
+  output_safety_check:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+
+moderation:
+  classify:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  assess_context:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  make_decision:
+    tier: adaptive
+    provider: azure_openai
+    primaryModel: gpt-4o-mini
+    primaryDeploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+    escalationModel: gpt-4o
+    escalationDeploymentEnv: AZURE_OPENAI_DEPLOYMENT
+    escalateWhen:
+      confidenceBelow: 0.70
+      dangerousDimension: true
+
+engagement:
+  matching:
+    tier: embedding
+    provider: azure_openai
+    model: text-embedding-3-small
+    deploymentEnv: AZURE_OPENAI_EMBEDDING_DEPLOYMENT
+  notification_copy:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+
+eval:
+  judge:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT

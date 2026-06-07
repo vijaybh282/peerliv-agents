@@ -8,6 +8,7 @@ from app.prompts.classify_prompt import (
 from app.schemas.state import ClassificationResult, ModerationState, coerce_state
 from app.services.langsmith_tracing import traceable
 from app.services.llm import generate_json
+from shared.cost.model_routing import route_for
 
 logger = logging.getLogger(__name__)
 
@@ -63,12 +64,16 @@ def _heuristic_classification(state: ModerationState) -> ClassificationResult:
 @traceable(name="moderation:classify", run_type="chain")
 async def classify_content(state: ModerationState) -> dict:
     state = coerce_state(state)
+    route = route_for("moderation", "classify", fallback_model="gpt-4o-mini")
     try:
         payload = await generate_json(
             system_prompt=build_classification_system_prompt(),
             user_prompt=build_classification_user_prompt(state),
             max_tokens=500,
             temperature=0.0,
+            provider=route.provider,
+            model=route.model,
+            deployment=route.deployment,
         )
         classification = ClassificationResult(
             is_safe=_clamp(payload.get("is_safe", 0.0)),

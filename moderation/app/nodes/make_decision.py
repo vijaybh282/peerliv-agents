@@ -12,6 +12,7 @@ from app.schemas.state import (
 )
 from app.services.langsmith_tracing import traceable
 from app.services.llm import generate_json
+from shared.cost.model_routing import route_for
 
 logger = logging.getLogger(__name__)
 
@@ -48,12 +49,50 @@ def _manual_review(reason: str, dimensions: list[str] | None = None) -> dict:
     }
 
 
+def _dangerous_dimension(classification: ClassificationResult) -> bool:
+    return any(
+        value >= 0.70
+        for value in (
+            classification.is_crisis_signal,
+            classification.is_misinformation,
+            classification.is_harassment,
+            classification.is_medical_advice,
+        )
+    )
+
+
+def _should_escalate(
+    payload: dict,
+    classification: ClassificationResult,
+    route,
+) -> tuple[bool, str | None]:
+    confidence = float(payload.get("confidence", 0.0) or 0.0)
+    if route.confidence_below is not None and confidence < route.confidence_below:
+        return True, "low_confidence"
+    if route.escalate_on_dangerous_dimension and _dangerous_dimension(classification):
+        return True, "dangerous_dimension"
+    return False, None
+
+
+async def _run_decision_llm(state: ModerationState, *, model: str, deployment: str | None, provider: str) -> dict:
+    return await generate_json(
+        system_prompt=build_decision_system_prompt(),
+        user_prompt=build_decision_user_prompt(state),
+        max_tokens=900,
+        temperature=0.0,
+        provider=provider,
+        model=model,
+        deployment=deployment,
+    )
+
+
 @traceable(name="moderation:make_decision", run_type="chain")
 async def make_decision(state: ModerationState) -> dict:
     state = coerce_state(state)
     classification = state.classification or ClassificationResult()
     author = _safe_author(state.author_context)
     dimensions = _dimensions_from_classification(classification)
+    route = route_for("moderation", "make_decision", fallback_model="gpt-4o-mini")
 
     if classification.is_safe >= 0.90 and classification.is_community_content >= 0.80:
         return {
@@ -80,12 +119,25 @@ async def make_decision(state: ModerationState) -> dict:
         }
 
     try:
-        payload = await generate_json(
-            system_prompt=build_decision_system_prompt(),
-            user_prompt=build_decision_user_prompt(state),
-            max_tokens=900,
-            temperature=0.0,
+        primary_model = route.primary_model or route.model
+        primary_deployment = route.primary_deployment or route.deployment
+        payload = await _run_decision_llm(
+            state,
+            model=primary_model,
+            deployment=primary_deployment,
+            provider=route.provider,
         )
+        escalated, escalation_reason = _should_escalate(payload, classification, route)
+        final_model = primary_model
+        if escalated and route.escalation_model:
+            payload = await _run_decision_llm(
+                state,
+                model=route.escalation_model,
+                deployment=route.escalation_deployment,
+                provider=route.provider,
+            )
+            final_model = route.escalation_model
+
         decision = str(payload.get("decision", "manual_review")).strip().lower()
         if decision == "remove" and "crisis" in dimensions:
             decision = "crisis_escalate"
@@ -96,6 +148,14 @@ async def make_decision(state: ModerationState) -> dict:
             "author_message": payload.get("author_message"),
             "escalation_note": payload.get("escalation_note"),
             "dimensions_flagged": list(payload.get("dimensions_flagged", []) or dimensions),
+            "routing": {
+                "tier": route.tier,
+                "primaryModel": primary_model,
+                "escalated": escalated,
+                "escalationReason": escalation_reason,
+                "finalModel": final_model,
+                "dangerousDimension": _dangerous_dimension(classification),
+            },
         }
     except Exception as exc:  # pragma: no cover
         logger.warning("Decision LLM failed; using manual review fallback: %s", exc)

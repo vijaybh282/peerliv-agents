@@ -9,6 +9,7 @@ from app.services.followups import resolve_follow_up
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.services.use_cases import detect_priority_use_case, intent_for_use_case
+from shared.cost.model_routing import route_for
 
 logger = logging.getLogger(__name__)
 
@@ -173,15 +174,22 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    llm = get_llm()
+    route = route_for(
+        "health-nav",
+        "classify_intent",
+        fallback_model=settings.azure_openai_deployment or "gpt-4o-mini",
+    )
+    llm = get_llm(deployment=route.deployment)
     prompt = f'{CLASSIFY_PROMPT}\n"""\n{state.request.message}\n"""'
     started_at = time.perf_counter()
 
     try:
         with llm_call_context(
             "intent_classification",
-            model=settings.azure_openai_deployment,
-            deployment=settings.azure_openai_deployment,
+            provider=route.provider,
+            model=route.model,
+            deployment=route.deployment or route.model,
+            routing_tier=route.tier,
         ):
             result = await llm.ainvoke(prompt)
         content = result.content.strip()
@@ -217,7 +225,7 @@ async def classify_intent(state: AgentState) -> dict:
             "intent": intent,
             "use_case": use_case,
             "steps": state.steps + ["classify_intent_llm"],
-            "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+            "tool_usage": state.tool_usage + [f"{route.provider}:{route.model}:classify_intent"],
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
@@ -233,7 +241,7 @@ async def classify_intent(state: AgentState) -> dict:
             "intent": "unknown",
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_fallback"],
-            "tool_usage": state.tool_usage + ["azure_openai:classify_intent"],
+            "tool_usage": state.tool_usage + [f"{route.provider}:{route.model}:classify_intent"],
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 

@@ -47,6 +47,10 @@ async def persist_agent_trace(
         "promptTokens": result.prompt_tokens if result else None,
         "completionTokens": result.completion_tokens if result else None,
         "totalTokens": result.total_tokens if result else None,
+        "costUsd": result.cost_usd if result else None,
+        "resolved": result.resolved if result else False,
+        "resolutionReason": result.resolution_reason if result else None,
+        "noResult": result.no_result if result else False,
         "traceMetadata": _build_trace_metadata(result),
     }
 
@@ -81,5 +85,14 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
         metadata["llmCalls"] = result.llm_calls
     if result.search_debug:
         metadata["searchDebug"] = result.search_debug
+    metadata["agent"] = "health-nav"
+    metadata["resolved"] = result.resolved
+    metadata["resolutionReason"] = result.resolution_reason
+    metadata["noResult"] = result.no_result
+    metadata["costUsd"] = result.cost_usd
+    metadata["resolutionDefinition"] = (
+        "Grounded useful answer, not no-result/fallback-only, and not an immediate "
+        "repeated same-intent query."
+    )
 
     return metadata or None

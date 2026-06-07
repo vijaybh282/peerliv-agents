@@ -75,14 +75,32 @@ async def generate_json(
     user_prompt: str,
     max_tokens: int = 800,
     temperature: float = 0.0,
+    provider: str = "azure_openai",
+    model: str | None = None,
+    deployment: str | None = None,
 ) -> dict[str, Any]:
-    if settings.anthropic_api_key:
+    if provider == "azure_openai":
+        try:
+            return await _generate_json_azure(
+                system_prompt=system_prompt,
+                user_prompt=user_prompt,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                deployment=deployment or settings.azure_openai_deployment,
+            )
+        except Exception as exc:
+            logger.warning(
+                "Azure OpenAI request failed; attempting Claude fallback if configured: %s",
+                exc,
+            )
+
+    if settings.anthropic_api_key and settings.fallback_to_direct_claude:
         try:
             from anthropic import AsyncAnthropic
 
             client = AsyncAnthropic(api_key=settings.anthropic_api_key)
             response = await client.messages.create(
-                model=settings.anthropic_model,
+                model=model or settings.anthropic_model,
                 max_tokens=max_tokens,
                 temperature=temperature,
                 system=system_prompt,
@@ -91,28 +109,40 @@ async def generate_json(
             return json.loads(_extract_json_text(_extract_text_from_anthropic(response)))
         except Exception as exc:
             logger.warning(
-                "Anthropic request failed; attempting Azure fallback if configured: %s",
+                "Anthropic request failed: %s",
                 exc,
             )
 
-    if settings.azure_openai_endpoint and settings.azure_openai_api_key:
-        from langchain_core.messages import HumanMessage, SystemMessage
-        from langchain_openai import AzureChatOpenAI
-
-        llm = AzureChatOpenAI(
-            azure_endpoint=settings.azure_openai_endpoint,
-            api_key=settings.azure_openai_api_key,
-            api_version=settings.azure_openai_api_version,
-            azure_deployment=settings.azure_openai_deployment,
-            temperature=temperature,
-            max_retries=2,
-            request_timeout=settings.request_timeout_seconds,
-        )
-        response = await llm.ainvoke(
-            [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
-        )
-        return json.loads(_extract_json_text(
-            response.content if isinstance(response.content, str) else str(response.content)
-        ))
-
     raise RuntimeError("No LLM configuration available for moderation agent")
+
+
+async def _generate_json_azure(
+    *,
+    system_prompt: str,
+    user_prompt: str,
+    max_tokens: int,
+    temperature: float,
+    deployment: str,
+) -> dict[str, Any]:
+    if not settings.azure_openai_endpoint or not settings.azure_openai_api_key:
+        raise RuntimeError("Azure OpenAI is not configured")
+
+    from langchain_core.messages import HumanMessage, SystemMessage
+    from langchain_openai import AzureChatOpenAI
+
+    llm = AzureChatOpenAI(
+        azure_endpoint=settings.azure_openai_endpoint,
+        api_key=settings.azure_openai_api_key,
+        api_version=settings.azure_openai_api_version,
+        azure_deployment=deployment,
+        temperature=temperature,
+        max_retries=2,
+        request_timeout=settings.request_timeout_seconds,
+        max_tokens=max_tokens,
+    )
+    response = await llm.ainvoke(
+        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+    )
+    return json.loads(_extract_json_text(
+        response.content if isinstance(response.content, str) else str(response.content)
+    ))

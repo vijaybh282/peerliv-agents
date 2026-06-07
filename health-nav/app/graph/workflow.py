@@ -110,4 +110,29 @@ async def run_workflow(
     state.completion_tokens = token_collector.usage.completion_tokens
     state.total_tokens = token_collector.usage.total_tokens
     state.llm_calls = state.llm_calls + token_collector.llm_calls
+    state.cost_usd = _sum_cost(state.llm_calls)
+    state.no_result = bool(state.search_debug.get("noResult"))
+    state.resolved, state.resolution_reason = _resolution_status(state)
     return state
+
+
+def _sum_cost(llm_calls: list[dict]) -> float:
+    return sum(
+        float(call.get("totalCostUsd") or 0)
+        for call in llm_calls
+        if isinstance(call.get("totalCostUsd"), (int, float))
+    )
+
+
+def _resolution_status(state: AgentState) -> tuple[bool, str]:
+    if state.blocked:
+        return False, "blocked"
+    if state.crisis or state.intent == "crisis_or_safety":
+        return False, "blocked"
+    if state.no_result:
+        return False, "no_result"
+    if state.agent_name == "FallbackHandler" or state.intent in {None, "unknown"}:
+        return False, "fallback"
+    if state.tool_usage or state.search_debug.get("resultCount", 0) > 0:
+        return True, "grounded_context"
+    return False, "fallback"

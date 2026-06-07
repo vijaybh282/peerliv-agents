@@ -25,6 +25,10 @@ class AgentState(BaseModel):
     tool_timings: dict[str, int] = Field(default_factory=dict)
     llm_calls: list[dict[str, Any]] = Field(default_factory=list)
     search_debug: dict[str, Any] = Field(default_factory=dict)
+    resolved: bool = False
+    resolution_reason: str | None = None
+    no_result: bool = False
+    cost_usd: float = 0.0
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0

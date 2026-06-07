@@ -26,3 +26,47 @@ docker-compose up --build
 - `shared/` is installed as an editable package from each agent via `-e ../shared`.
 - Agents call shared .NET-facing tools through `mcp-server`; set each agent's `MCP_SERVICE_TOKEN` to the matching token configured in `mcp-server/.env`.
 - Shared changes should trigger both agent deployment workflows.
+
+## AI cost rollups
+
+The Admin AI Cost Monitor reads daily rollups from the PeerLiv API table `agent_cost_daily`.
+Populate it by running the LangSmith rollup job from this repo.
+
+Required environment variables:
+
+```bash
+LANGSMITH_API_KEY=...
+LANGSMITH_ENDPOINT=https://api.smith.langchain.com
+PEERLIV_API_BASE_URL=http://localhost:5169
+PEERLIV_INTERNAL_API_KEY=...
+```
+
+The rollup script loads `./.env` and `./shared/.env` from the repo root. Existing
+shell environment variables take precedence over `.env` values; clear stale values
+before running if needed.
+
+Install rollup dependencies from the repo root:
+
+```bash
+python -m pip install -r requirements.txt
+```
+
+Local run:
+
+```bash
+python scripts/run_langsmith_cost_rollup.py --from 2026-05-31 --to 2026-06-07
+```
+
+Dry run:
+
+```bash
+python scripts/run_langsmith_cost_rollup.py --from 2026-05-31 --to 2026-06-07 --dry-run
+```
+
+Optional agent filter:
+
+```bash
+python scripts/run_langsmith_cost_rollup.py --from 2026-05-31 --to 2026-06-07 --agent health-nav
+```
+
+After running, open Admin -> AI Cost Monitor and click Refresh.

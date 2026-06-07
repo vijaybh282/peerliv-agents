@@ -1,0 +1,25 @@
+# PeerLiv AI pricing config.
+# Rates are USD per 1M tokens. Fill these from the actual Azure OpenAI and
+# Anthropic pricing pages for the deployed region before using cost numbers
+# for reporting or budget decisions.
+currency: USD
+pricingVersion: "2026-06-01"
+rates:
+  azure_openai:
+    gpt-4.1-mini:
+      region: "eastus"
+      sku: "GlobalStandard"
+      deployment: "peerliv-chat"
+      inputPer1MTokens: 0.4
+      outputPer1MTokens: 1.6
+    text-embedding-3-small:
+      region: "eastus"
+      sku: "GlobalStandard"
+      deployment: "peerliv-chat"
+      inputPer1MTokens: 0.02
+      outputPer1MTokens: 0.02
+  anthropic:
+    claude-fallback:
+     model: "claude-haiku-4-5"
+     inputPer1MTokens: 1.0
+     outputPer1MTokens: 5.0

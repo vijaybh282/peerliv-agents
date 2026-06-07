@@ -42,6 +42,7 @@ class ModerationState(BaseModel):
     author_message:    str | None                   = None
     escalation_note:   str | None                   = None
     dimensions_flagged: list[str]                   = Field(default_factory=list)
+    routing:           dict                         = Field(default_factory=dict)
     error:             str | None                   = None
 
 

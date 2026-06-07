@@ -10,6 +10,7 @@ from app.services.langsmith_tracing import safe_trace_fields, traceable
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.config import settings
+from shared.cost.model_routing import route_for
 
 logger = logging.getLogger(__name__)
 
@@ -108,11 +109,18 @@ async def rewrite_post_for_peerliv(
 
     started_at = time.perf_counter()
     try:
-        llm = get_llm()
+        route = route_for(
+            "health-nav",
+            "generate_dual_section",
+            fallback_model=settings.azure_openai_deployment or "gpt-4o",
+        )
+        llm = get_llm(deployment=route.deployment)
         with llm_call_context(
             "rewrite",
-            model=settings.azure_openai_deployment,
-            deployment=settings.azure_openai_deployment,
+            provider=route.provider,
+            model=route.model,
+            deployment=route.deployment or route.model,
+            routing_tier=route.tier,
         ):
             result = await llm.ainvoke(prompt)
         parsed = _parse_rewrite_result(result.content)

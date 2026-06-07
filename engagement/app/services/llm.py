@@ -11,12 +11,16 @@ def _azure_openai_kwargs() -> dict:
     }
 
 
-def get_llm(temperature: float = 0.2):
+def get_llm(
+    temperature: float = 0.2,
+    *,
+    deployment: str | None = None,
+):
     from langchain_openai import AzureChatOpenAI
 
     return AzureChatOpenAI(
         **_azure_openai_kwargs(),
-        azure_deployment=settings.azure_openai_deployment,
+        azure_deployment=deployment or settings.azure_openai_deployment,
         temperature=temperature,
     )
 
