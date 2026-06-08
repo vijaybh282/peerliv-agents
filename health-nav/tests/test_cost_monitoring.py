@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, patch
 
 from shared.cost.calc import cost_for_usage
 from shared.cost.langsmith_usage import extract_run_usage
-from shared.cost.pricing import ModelRate, PricingConfig
+from shared.cost.pricing import ModelRate, PricingConfig, normalize_model, normalize_provider
 from shared.cost.resolution import cost_per_resolved
 from shared.cost.rollup import build_rollup_payload, main, post_rollup
 from shared.cost.schemas import TokenUsage
@@ -42,6 +42,63 @@ class CostMonitoringTests(unittest.TestCase):
         )
 
         self.assertEqual(Decimal("0.0075"), cost.total_cost_usd)
+        self.assertFalse(cost.pricing_missing)
+
+    def test_cost_for_usage_normalizes_gpt_version_and_azure_provider(self) -> None:
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-4.1-mini",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("0.4"),
+                    output_per_1m_tokens=Decimal("1.6"),
+                ),
+            ),
+        )
+
+        cost = cost_for_usage(
+            "azure",
+            "gpt-4.1-mini-2025-04-14",
+            None,
+            1_000_000,
+            1_000_000,
+            pricing,
+        )
+
+        self.assertEqual("azure_openai", normalize_provider("azure"))
+        self.assertEqual("gpt-4.1-mini", normalize_model("gpt-4.1-mini-2025-04-14"))
+        self.assertEqual(Decimal("2.0"), cost.total_cost_usd)
+        self.assertFalse(cost.pricing_missing)
+
+    def test_cost_for_usage_supports_model_aliases(self) -> None:
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-4.1-mini",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("0.4"),
+                    output_per_1m_tokens=Decimal("1.6"),
+                    aliases=("chat-mini-prod",),
+                ),
+            ),
+        )
+
+        cost = cost_for_usage(
+            "azure_openai",
+            "chat-mini-prod",
+            None,
+            1_000_000,
+            0,
+            pricing,
+        )
+
+        self.assertEqual(Decimal("0.4"), cost.total_cost_usd)
         self.assertFalse(cost.pricing_missing)
 
     def test_missing_pricing_returns_zero_without_crashing(self) -> None:
@@ -179,6 +236,164 @@ class CostMonitoringTests(unittest.TestCase):
         self.assertEqual(750, item["outputTokens"])
         self.assertEqual(1, item["missingUsageCount"])
         self.assertEqual(0.0045, item["costUsd"])
+
+    def test_build_rollup_payload_tracks_unknown_model_as_unpriced(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "run-unknown",
+                        "usage_metadata": {"input_tokens": 10_000_000, "output_tokens": 9_700_000},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "unknown",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(currency="USD", pricing_version="test", rates=())
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        item = payload["items"][0]
+        self.assertEqual("unknown", item["model"])
+        self.assertEqual(1, item["missingModelCount"])
+        self.assertEqual(0, item["missingPricingCount"])
+        self.assertEqual(19_700_000, item["unpricedTotalTokens"])
+        self.assertTrue(item["pricingMissing"])
+        self.assertEqual(1, payload["missingModelCount"])
+        self.assertEqual(19_700_000, payload["unpricedTotalTokens"])
+        self.assertEqual(
+            "19.7M tokens could not be priced because model/provider mapping is missing.",
+            payload["pricingWarning"],
+        )
+
+    def test_build_rollup_payload_tracks_missing_pricing_for_known_model(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "run-unpriced",
+                        "usage_metadata": {"input_tokens": 1000, "output_tokens": 500},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-unconfigured",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(currency="USD", pricing_version="test", rates=())
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        item = payload["items"][0]
+        self.assertEqual(0, item["missingModelCount"])
+        self.assertEqual(1, item["missingPricingCount"])
+        self.assertEqual(1500, item["unpricedTotalTokens"])
+        self.assertEqual(1, payload["missingPricingCount"])
+
+    def test_build_rollup_payload_prices_gpt_41_mini_version_rows(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "run-priced",
+                        "usage_metadata": {"input_tokens": 1_000_000, "output_tokens": 1_000_000},
+                        "metadata": {
+                            "provider": "azure",
+                            "model": "gpt-4.1-mini-2025-04-14",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-4.1-mini",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("0.4"),
+                    output_per_1m_tokens=Decimal("1.6"),
+                ),
+            ),
+        )
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        item = payload["items"][0]
+        self.assertEqual("azure_openai", item["provider"])
+        self.assertEqual("gpt-4.1-mini", item["model"])
+        self.assertEqual(2.0, item["costUsd"])
+        self.assertFalse(item["pricingMissing"])
+        self.assertIsNone(payload["pricingWarning"])
+
+    def test_resolution_counts_use_root_request_traces_only(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "root-resolved",
+                        "run_type": "chain",
+                        "metadata": {
+                            "resolved": True,
+                            "resolutionReason": "grounded_context",
+                            "qualityLabel": "good",
+                        },
+                    },
+                    {
+                        "id": "child-llm",
+                        "parent_run_id": "root-resolved",
+                        "usage_metadata": {"input_tokens": 1_000_000, "output_tokens": 0},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-4.1-mini",
+                            "resolved": False,
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-4.1-mini",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("0.4"),
+                    output_per_1m_tokens=Decimal("1.6"),
+                ),
+            ),
+        )
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        self.assertEqual(1, payload["resolutionItems"][0]["resolvedCount"])
+        self.assertEqual(0, payload["resolutionItems"][0]["unresolvedCount"])
+        self.assertEqual(0.4, payload["resolutionItems"][0]["totalCostUsd"])
+        self.assertEqual(0.4, payload["resolutionItems"][0]["costPerResolvedUsd"])
 
     def test_build_rollup_payload_supports_agent_filter(self) -> None:
         class FakeClient:

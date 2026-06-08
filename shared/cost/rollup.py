@@ -15,8 +15,8 @@ import httpx
 from .budgets import check_budget
 from .calc import cost_for_usage
 from .langsmith_usage import extract_run_usage
-from .pricing import load_pricing
-from .schemas import TokenUsage
+from .pricing import load_pricing, normalize_model, normalize_provider
+from .resolution import RESOLUTION_DEFINITIONS, cost_per_resolved
 
 logger = logging.getLogger(__name__)
 
@@ -40,6 +40,18 @@ class RollupBucket:
     total_tokens: int = 0
     cost_usd: Decimal = Decimal("0")
     missing_usage_count: int = 0
+    missing_model_count: int = 0
+    missing_pricing_count: int = 0
+    unpriced_input_tokens: int = 0
+    unpriced_output_tokens: int = 0
+    unpriced_total_tokens: int = 0
+
+
+@dataclass
+class ResolutionBucket:
+    agent: str
+    resolved_count: int = 0
+    unresolved_count: int = 0
 
 
 def build_rollup_payload(
@@ -51,6 +63,7 @@ def build_rollup_payload(
 ) -> dict[str, Any]:
     pricing = load_pricing()
     buckets: dict[tuple[str, str, str, str | None], RollupBucket] = {}
+    resolved_counts: dict[str, ResolutionBucket] = {}
     client = client or _langsmith_client()
     agent_filter = _normalize_agent(agent)
 
@@ -68,19 +81,25 @@ def build_rollup_payload(
                 ) from exc
             raise
 
+        resolution_bucket = ResolutionBucket(agent=agent)
         for run in runs:
+            _add_resolution_signal(resolution_bucket, run)
             usage = extract_run_usage(run)
-            if not usage.model:
+            if _is_resolution_only_root_run(run, usage):
+                continue
+
+            if _is_missing_model(usage.model):
                 usage_model = "unknown"
             else:
-                usage_model = usage.model
+                usage_model = normalize_model(usage.model)
+            usage_provider = normalize_provider(usage.provider)
 
-            key = (agent, usage.provider, usage_model, usage.deployment)
+            key = (agent, usage_provider, usage_model, usage.deployment)
             bucket = buckets.setdefault(
                 key,
                 RollupBucket(
                     agent=agent,
-                    provider=usage.provider,
+                    provider=usage_provider,
                     model=usage_model,
                     deployment=usage.deployment,
                 ),
@@ -94,7 +113,7 @@ def build_rollup_payload(
             bucket.output_tokens += usage.output_tokens
             bucket.total_tokens += usage.total_tokens
             cost = cost_for_usage(
-                usage.provider,
+                usage_provider,
                 usage_model,
                 usage.deployment,
                 usage.input_tokens,
@@ -102,12 +121,27 @@ def build_rollup_payload(
                 pricing,
             )
             bucket.cost_usd += cost.total_cost_usd
+            if cost.pricing_missing:
+                bucket.unpriced_input_tokens += usage.input_tokens
+                bucket.unpriced_output_tokens += usage.output_tokens
+                bucket.unpriced_total_tokens += usage.total_tokens
+                if usage_model == "unknown":
+                    bucket.missing_model_count += 1
+                else:
+                    bucket.missing_pricing_count += 1
+
+        if resolution_bucket.resolved_count or resolution_bucket.unresolved_count:
+            resolved_counts[agent] = resolution_bucket
 
     items = [_bucket_to_payload(bucket) for bucket in buckets.values()]
+    diagnostics = _pricing_diagnostics(items)
+    resolution_items = _resolution_payloads(resolved_counts, items)
     return {
         "day": day.isoformat(),
         "source": "langsmith",
         "pricingVersion": pricing.pricing_version,
+        **diagnostics,
+        "resolutionItems": resolution_items,
         "items": items,
     }
 
@@ -193,7 +227,167 @@ def _bucket_to_payload(bucket: RollupBucket) -> dict[str, Any]:
         "totalTokens": bucket.total_tokens,
         "costUsd": float(bucket.cost_usd.quantize(Decimal("0.000001"))),
         "missingUsageCount": bucket.missing_usage_count,
+        "missingModelCount": bucket.missing_model_count,
+        "missingPricingCount": bucket.missing_pricing_count,
+        "unpricedInputTokens": bucket.unpriced_input_tokens,
+        "unpricedOutputTokens": bucket.unpriced_output_tokens,
+        "unpricedTotalTokens": bucket.unpriced_total_tokens,
+        "pricingMissing": bucket.missing_model_count > 0 or bucket.missing_pricing_count > 0,
     }
+
+
+def _pricing_diagnostics(items: list[dict[str, Any]]) -> dict[str, Any]:
+    missing_usage_count = sum(int(item.get("missingUsageCount") or 0) for item in items)
+    missing_model_count = sum(int(item.get("missingModelCount") or 0) for item in items)
+    missing_pricing_count = sum(int(item.get("missingPricingCount") or 0) for item in items)
+    unpriced_input_tokens = sum(int(item.get("unpricedInputTokens") or 0) for item in items)
+    unpriced_output_tokens = sum(int(item.get("unpricedOutputTokens") or 0) for item in items)
+    unpriced_total_tokens = sum(int(item.get("unpricedTotalTokens") or 0) for item in items)
+    warning = None
+    if unpriced_total_tokens:
+        warning = (
+            f"{_format_compact_tokens(unpriced_total_tokens)} tokens could not be priced "
+            "because model/provider mapping is missing."
+        )
+
+    return {
+        "missingUsageCount": missing_usage_count,
+        "missingModelCount": missing_model_count,
+        "missingPricingCount": missing_pricing_count,
+        "unpricedInputTokens": unpriced_input_tokens,
+        "unpricedOutputTokens": unpriced_output_tokens,
+        "unpricedTotalTokens": unpriced_total_tokens,
+        "pricingWarning": warning,
+    }
+
+
+def _resolution_payloads(
+    resolved_counts: dict[str, ResolutionBucket],
+    items: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    cost_by_agent: dict[str, Decimal] = defaultdict(lambda: Decimal("0"))
+    for item in items:
+        cost_by_agent[str(item.get("agent") or "")] += Decimal(str(item.get("costUsd") or "0"))
+
+    payloads: list[dict[str, Any]] = []
+    for agent, bucket in resolved_counts.items():
+        definition = RESOLUTION_DEFINITIONS.get(agent)
+        cost_per_resolved_usd = cost_per_resolved(cost_by_agent[agent], bucket.resolved_count)
+        payloads.append(
+            {
+                "agent": agent,
+                "resolvedCount": bucket.resolved_count,
+                "unresolvedCount": bucket.unresolved_count,
+                "totalCostUsd": float(cost_by_agent[agent].quantize(Decimal("0.000001"))),
+                "costPerResolvedUsd": (
+                    float(cost_per_resolved_usd.quantize(Decimal("0.000001")))
+                    if cost_per_resolved_usd is not None
+                    else None
+                ),
+                "resolutionDefinition": definition.definition if definition else "",
+                "resolutionSignalSource": definition.signal_source if definition else "",
+            }
+        )
+    return payloads
+
+
+def _add_resolution_signal(bucket: ResolutionBucket, run: Any) -> None:
+    if not _is_root_run(run):
+        return
+
+    resolved = _find_first(run, ("resolved",))
+    if resolved is None:
+        return
+
+    if _bool(resolved):
+        bucket.resolved_count += 1
+    else:
+        bucket.unresolved_count += 1
+
+
+def _is_resolution_only_root_run(run: Any, usage: Any) -> bool:
+    return _is_root_run(run) and _find_first(run, ("resolved",)) is not None and usage.missing_usage
+
+
+def _is_root_run(run: Any) -> bool:
+    parent = _find_first_shallow(run, ("parent_run_id", "parent_run_ids", "parent_run", "parentRunId"))
+    if parent:
+        return False
+    dotted_order = _find_first_shallow(run, ("dotted_order", "dottedOrder"))
+    if isinstance(dotted_order, str) and "." in dotted_order:
+        return False
+    return True
+
+
+def _is_missing_model(model: str | None) -> bool:
+    return not model or str(model).strip().lower() in {"unknown", "none", "null"}
+
+
+def _format_compact_tokens(tokens: int) -> str:
+    if tokens >= 1_000_000:
+        return f"{tokens / 1_000_000:.1f}M"
+    if tokens >= 1_000:
+        return f"{tokens / 1_000:.1f}K"
+    return str(tokens)
+
+
+def _find_first(run: Any, keys: tuple[str, ...]) -> Any:
+    candidates = [
+        run,
+        getattr(run, "extra", None),
+        getattr(run, "metadata", None),
+        _dict_get(run, "extra"),
+        _dict_get(run, "metadata"),
+    ]
+    for candidate in candidates:
+        found = _walk(candidate, keys)
+        if found is not None:
+            return found
+    return None
+
+
+def _find_first_shallow(run: Any, keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        if hasattr(run, key):
+            return getattr(run, key)
+        if isinstance(run, dict) and key in run:
+            return run[key]
+    return None
+
+
+def _walk(value: Any, keys: tuple[str, ...]) -> Any:
+    if value is None:
+        return None
+    if isinstance(value, dict):
+        for key in keys:
+            if key in value:
+                return value[key]
+        for child in value.values():
+            found = _walk(child, keys)
+            if found is not None:
+                return found
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            found = _walk(child, keys)
+            if found is not None:
+                return found
+    else:
+        for key in keys:
+            if hasattr(value, key):
+                return getattr(value, key)
+    return None
+
+
+def _dict_get(value: Any, key: str) -> Any:
+    return value.get(key) if isinstance(value, dict) else None
+
+
+def _bool(value: Any) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.strip().lower() in {"true", "1", "yes", "y"}
+    return bool(value)
 
 
 def _list_runs(client: Any, project: str, day: date) -> Iterable[Any]:

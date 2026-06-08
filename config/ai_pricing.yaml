@@ -7,6 +7,9 @@ pricingVersion: "2026-06-01"
 rates:
   azure_openai:
     gpt-4.1-mini:
+      aliases:
+        - gpt-4.1-mini-2025-04-14
+        - gpt-4.1-mini
       region: "eastus"
       sku: "GlobalStandard"
       deployment: "peerliv-chat"

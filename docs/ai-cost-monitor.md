@@ -18,6 +18,24 @@ Rollup payload:
   "day": "2026-06-05",
   "source": "langsmith",
   "pricingVersion": "2026-06-01",
+  "missingUsageCount": 0,
+  "missingModelCount": 0,
+  "missingPricingCount": 0,
+  "unpricedInputTokens": 0,
+  "unpricedOutputTokens": 0,
+  "unpricedTotalTokens": 0,
+  "pricingWarning": null,
+  "resolutionItems": [
+    {
+      "agent": "health-nav",
+      "resolvedCount": 42,
+      "unresolvedCount": 8,
+      "totalCostUsd": 0.123456,
+      "costPerResolvedUsd": 0.002939,
+      "resolutionDefinition": "Grounded useful answer, not no-result/fallback-only, and not an immediate repeated same-intent query.",
+      "resolutionSignalSource": "health-nav trace metadata: resolved, noResult, resolutionReason."
+    }
+  ],
   "items": [
     {
       "agent": "health-nav",
@@ -29,7 +47,13 @@ Rollup payload:
       "outputTokens": 45678,
       "totalTokens": 169134,
       "costUsd": 0.123456,
-      "missingUsageCount": 0
+      "missingUsageCount": 0,
+      "missingModelCount": 0,
+      "missingPricingCount": 0,
+      "unpricedInputTokens": 0,
+      "unpricedOutputTokens": 0,
+      "unpricedTotalTokens": 0,
+      "pricingMissing": false
     }
   ]
 }
@@ -79,6 +103,13 @@ export interface AiCostSummary {
   totalRunCount: number;
   totalInputTokens: number;
   totalOutputTokens: number;
+  missingUsageCount: number;
+  missingModelCount: number;
+  missingPricingCount: number;
+  unpricedInputTokens: number;
+  unpricedOutputTokens: number;
+  unpricedTotalTokens: number;
+  pricingWarning?: string;
   avgCostPerRunUsd?: number;
   costPerResolvedUsd?: number;
   agents: AiCostAgentSummary[];
@@ -90,6 +121,12 @@ export interface AiCostAgentSummary {
   runCount: number;
   inputTokens: number;
   outputTokens: number;
+  missingUsageCount: number;
+  missingModelCount: number;
+  missingPricingCount: number;
+  unpricedInputTokens: number;
+  unpricedOutputTokens: number;
+  unpricedTotalTokens: number;
   avgCostPerRunUsd?: number;
   resolvedCount?: number;
   costPerResolvedUsd?: number;
@@ -107,6 +144,13 @@ export interface AiCostModelBreakdown {
   outputTokens: number;
   totalTokens: number;
   costUsd: number;
+  missingUsageCount: number;
+  missingModelCount: number;
+  missingPricingCount: number;
+  unpricedInputTokens: number;
+  unpricedOutputTokens: number;
+  unpricedTotalTokens: number;
+  pricingMissing: boolean;
   percentageOfTotal?: number;
 }
 
@@ -132,10 +176,17 @@ export interface AiBudgetStatus {
 UI requirements:
 
 - Show small costs with 4-6 decimals.
+- Show a warning when `unpricedTotalTokens > 0`, for example:
+  `19.7M tokens could not be priced because model/provider mapping is missing.`
+- Show model rows with `model === 'unknown'` or `pricingMissing === true` as warning/unpriced rows.
+- Show `missingPricingCount` and distinguish it from `missingModelCount`.
 - Show `Not available` for missing resolved counts.
 - Keep eval/internal costs separate from production agents.
 - Do not display sensitive health text.
 - Include resolution definitions so cost-per-resolved is not misleading.
+- Compute resolved counts from root request trace metadata only. Do not use child
+  LangSmith LLM/tool runs for `resolvedCount`; costs remain aggregated from LLM
+  token usage runs.
 
 Resolution definitions:
 
