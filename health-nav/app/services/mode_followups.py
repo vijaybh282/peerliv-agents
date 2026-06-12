@@ -58,8 +58,8 @@ def summarize_search_follow_up(context: ConversationTurnContext | None, instruct
     limit = _extract_limit(instruction, default=3)
     if not results:
         return (
-            "I do not have enough structured search results from the previous turn to summarize. "
-            "Try asking me to search again with a more specific phrase."
+            "I do not have previous search results in this conversation to summarize. "
+            "Please run a search first."
         )
 
     selected = results[:limit]

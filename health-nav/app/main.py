@@ -120,6 +120,88 @@ def _response_chunks(value: str, chunk_size: int = 96):
         yield text[index : index + chunk_size]
 
 
+def _memory_metadata(result) -> dict:
+    return {
+        "memoryLoaded": result.memory_loaded,
+        "memorySource": result.memory_source,
+        "previousIntent": result.previous_intent,
+        "previousTraceId": result.previous_trace_id,
+        "followUpResolvedFromMemory": result.follow_up_resolved_from_memory,
+        "searchContextRefreshed": result.search_context_refreshed,
+        "contextCarriedForward": result.context_carried_forward,
+    }
+
+
+def _trace_metadata(result) -> dict:
+    metadata = _memory_metadata(result)
+    if result.search_debug:
+        metadata["searchDebug"] = result.search_debug
+    return metadata
+
+
+def _response_recent_context(result, started_at_utc) -> dict:
+    structured_context = _structured_context_for_response(result)
+    context = {
+        "contextVersion": 1,
+        "traceId": result.trace_id,
+        "conversationId": result.request.conversation_id,
+        "userMessage": result.request.message,
+        "assistantResponse": result.response_text,
+        "intent": result.intent,
+        "previousIntent": result.intent,
+        "agentName": result.agent_name,
+        "steps": result.steps,
+        "toolUsage": result.tool_usage,
+        "startedAtUtc": started_at_utc.isoformat(),
+        "origin": result.memory_source if result.memory_source in {"client", "snapshot"} else None,
+        "structuredContext": structured_context,
+    }
+    result.context_carried_forward = bool(context.get("conversationId"))
+    return context
+
+
+def _structured_context_for_response(result) -> dict | None:
+    if result.intent == "search_posts" and result.search_debug:
+        return {
+            "search": {
+                "lastQuery": result.search_debug.get("query"),
+                "communityId": result.search_debug.get("communityId"),
+                "communityName": result.search_debug.get("communityName"),
+                "resultCount": result.search_debug.get("resultCount", 0),
+                "results": (result.search_debug.get("results") or [])[:10],
+            }
+        }
+
+    inherited_search = _inherited_search_context(result)
+    if inherited_search:
+        return {"search": inherited_search}
+
+    return None
+
+
+def _inherited_search_context(result) -> dict | None:
+    context = result.request.recent_context
+    if not context or not context.structured_context or not context.structured_context.search:
+        return None
+
+    search = context.structured_context.search
+    return {
+        "lastQuery": search.last_query,
+        "communityId": search.community_id,
+        "communityName": search.community_name,
+        "resultCount": search.result_count,
+        "results": [
+            {
+                "postId": item.post_id,
+                "title": item.title,
+                "excerpt": item.excerpt,
+                "communityName": item.community_name,
+            }
+            for item in search.results[:10]
+        ],
+    }
+
+
 def _langsmith_request_context(
     trace_kind: str | None,
     *,
@@ -268,6 +350,7 @@ async def chat(
             result.total_tokens,
         )
 
+        response_recent_context = _response_recent_context(result, started_at_utc)
         return JSONResponse(
             content={
                 "trace_id":          result.trace_id,
@@ -292,6 +375,9 @@ async def chat(
                 "resolved":          result.resolved,
                 "resolutionReason":  result.resolution_reason,
                 "noResult":          result.no_result,
+                **_memory_metadata(result),
+                "traceMetadata":     _trace_metadata(result),
+                "responseRecentContext": response_recent_context,
                 "prompt_tokens":     result.prompt_tokens,
                 "completion_tokens": result.completion_tokens,
                 "total_tokens":      result.total_tokens,
@@ -379,6 +465,7 @@ async def chat_stream(
                 return
 
             bind_log_context(intent=result.intent, handler=result.agent_name)
+            response_recent_context = _response_recent_context(result, started_at_utc)
             yield _stream_event(
                 "metadata",
                 traceId=result.trace_id,
@@ -398,6 +485,9 @@ async def chat_stream(
                 resolved=result.resolved,
                 resolutionReason=result.resolution_reason,
                 noResult=result.no_result,
+                traceMetadata=_trace_metadata(result),
+                responseRecentContext=response_recent_context,
+                **_memory_metadata(result),
             )
 
             for chunk in _response_chunks(result.response_text):

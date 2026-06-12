@@ -6,6 +6,7 @@ from pydantic import AliasChoices, BaseModel, Field, ConfigDict
 class SearchResultContext(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
+    post_id: Optional[str] = Field(default=None, alias="postId")
     title: str
     excerpt: str
     community_name: Optional[str] = Field(default=None, alias="communityName")
@@ -16,6 +17,7 @@ class SearchConversationContext(BaseModel):
 
     last_query: Optional[str] = Field(default=None, alias="lastQuery")
     community_id: Optional[str] = Field(default=None, alias="communityId")
+    community_name: Optional[str] = Field(default=None, alias="communityName")
     result_count: int = Field(default=0, alias="resultCount")
     results: list[SearchResultContext] = Field(default_factory=list)
 
@@ -46,15 +48,21 @@ class StructuredConversationContext(BaseModel):
 class ConversationTurnContext(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
+    context_version: int = Field(default=1, alias="contextVersion")
     trace_id: Optional[str] = Field(default=None, alias="traceId")
     conversation_id: Optional[str] = Field(default=None, alias="conversationId")
     user_message: Optional[str] = Field(default=None, alias="userMessage")
     assistant_response: Optional[str] = Field(default=None, alias="assistantResponse")
-    intent: Optional[str] = None
+    intent: Optional[str] = Field(
+        default=None,
+        validation_alias=AliasChoices("intent", "previousIntent"),
+    )
+    previous_intent: Optional[str] = Field(default=None, alias="previousIntent")
     agent_name: Optional[str] = Field(default=None, alias="agentName")
     steps: list[str] = Field(default_factory=list)
     tool_usage: list[str] = Field(default_factory=list, alias="toolUsage")
     started_at_utc: Optional[datetime] = Field(default=None, alias="startedAtUtc")
+    origin: Optional[str] = None
     structured_context: Optional[StructuredConversationContext] = Field(
         default=None,
         alias="structuredContext",

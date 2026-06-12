@@ -1,12 +1,12 @@
-import asyncio
+from __future__ import annotations
 
-from qdrant_client import QdrantClient
-from qdrant_client.http.exceptions import UnexpectedResponse
-from qdrant_client.models import FieldCondition, Filter, MatchValue, PayloadSchemaType
+from azure.core.credentials import AzureKeyCredential
+from azure.search.documents.aio import SearchClient
+from azure.search.documents.models import VectorizedQuery
 
 from app.config import settings
 from app.schemas.state import CandidateMember, EngagementState
-from app.services.embeddings import embed_query
+from app.services.embeddings import embed_text
 
 
 async def find_candidate_members(state: EngagementState) -> dict:
@@ -14,56 +14,47 @@ async def find_candidate_members(state: EngagementState) -> dict:
         return {"candidates": []}
 
     post = state.current_post
-    query_text = f"{post.title} {post.body[:300]}"
-    embedding = await asyncio.to_thread(embed_query, query_text)
+    query_vector = await embed_text(f"{post.title} {post.body[:300]}")
 
-    client = QdrantClient(
-        url=settings.qdrant_url,
-        api_key=settings.qdrant_api_key or None,
+    client = SearchClient(
+        endpoint=settings.azure_search_endpoint,
+        index_name=settings.azure_search_members_index,
+        credential=AzureKeyCredential(settings.azure_search_api_key),
     )
 
-    def _query_candidates():
-        return client.query_points(
-            collection_name=settings.qdrant_member_profiles_collection,
-            query=embedding,
-            query_filter=Filter(
-                must_not=[
-                    FieldCondition(
-                        key="user_id",
-                        match=MatchValue(value=post.author_user_id),
-                    )
-                ]
-            ),
-            limit=10,
-            with_payload=True,
-            score_threshold=settings.qdrant_member_match_score_threshold,
+    vector_query = VectorizedQuery(
+        vector=query_vector,
+        k_nearest_neighbors=10,
+        fields="profileVector",
+    )
+
+    async with client:
+        results = await client.search(
+            search_text=None,
+            vector_queries=[vector_query],
+            filter=f"userId ne {post.author_user_id}",
+            select=["userId", "handle", "recentPostTitles", "postCount"],
+            top=10,
         )
 
-    try:
-        response = _query_candidates()
-    except UnexpectedResponse as exc:
-        if exc.status_code == 404:
-            return {"candidates": []}
-        if exc.status_code == 400 and "index required" in str(exc).lower() and "user_id" in str(exc):
-            client.create_payload_index(
-                collection_name=settings.qdrant_member_profiles_collection,
-                field_name="user_id",
-                field_schema=PayloadSchemaType.INTEGER,
-            )
-            response = _query_candidates()
-        else:
-            raise
+        candidates: list[CandidateMember] = []
+        async for result in results:
+            score = float(result.get("@search.score", 0))
+            if score <= settings.azure_search_member_match_score_threshold:
+                continue
 
-    candidates: list[CandidateMember] = []
-    for result in response.points:
-        payload = result.payload or {}
-        candidates.append(
-            CandidateMember(
-                user_id=int(payload["user_id"]),
-                handle=str(payload.get("handle") or "member"),
-                relevance_score=float(result.score),
-                recent_post_titles=[],
+            recent_titles = [
+                title.strip()
+                for title in str(result.get("recentPostTitles") or "").split("|")
+                if title.strip()
+            ]
+            candidates.append(
+                CandidateMember(
+                    user_id=int(result["userId"]),
+                    handle=str(result.get("handle") or "member"),
+                    relevance_score=score,
+                    recent_post_titles=recent_titles,
+                )
             )
-        )
 
     return {"candidates": candidates}

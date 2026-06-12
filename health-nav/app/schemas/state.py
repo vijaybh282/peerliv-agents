@@ -32,3 +32,10 @@ class AgentState(BaseModel):
     prompt_tokens: int = 0
     completion_tokens: int = 0
     total_tokens: int = 0
+    memory_loaded: bool = False
+    memory_source: Optional[str] = None
+    previous_intent: Optional[str] = None
+    previous_trace_id: Optional[str] = None
+    follow_up_resolved_from_memory: bool = False
+    search_context_refreshed: bool = False
+    context_carried_forward: bool = False

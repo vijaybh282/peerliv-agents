@@ -6,6 +6,7 @@ from app.schemas.state import AgentState
 from app.services.mode_followups import (
     compare_communities_follow_up,
     explain_search_follow_up,
+    parse_search_results,
     suggest_alternative_community,
     suggest_tags_follow_up,
     summarize_search_follow_up,
@@ -29,6 +30,20 @@ async def handle_intent(state: AgentState) -> dict:
     )
     started_at = time.perf_counter()
     context = state.request.recent_context
+
+    if state.follow_up_action == "missing_search_memory":
+        response = (
+            "I do not have previous search results in this conversation to summarize. "
+            "Please run a search first."
+        )
+
+        _log_handler_completed(state, intent, "FallbackHandler", started_at)
+        return {
+            "agent_name": "FallbackHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_missing_search_memory_follow_up"],
+            "tool_usage": state.tool_usage,
+        }
 
     if state.follow_up_action == "revise_rewrite":
         response = await revise_previous_response(
@@ -201,6 +216,15 @@ async def handle_intent(state: AgentState) -> dict:
             "normalizedQuery": normalize_post_search_query(message),
             "communityId": community_id,
             "resultCount": result_count,
+            "results": [
+                {
+                    "postId": getattr(result, "post_id", None),
+                    "title": result.title,
+                    "excerpt": result.excerpt,
+                    "communityName": result.community,
+                }
+                for result in parse_search_results(results)
+            ],
             "noResult": result_count == 0,
             "deterministicFormatting": True,
         }
@@ -251,6 +275,7 @@ async def handle_intent(state: AgentState) -> dict:
             "step_timings": step_timings,
             "tool_timings": tool_timings,
             "search_debug": search_debug,
+            "search_context_refreshed": True,
         }
 
     if intent == "rewrite_post":

@@ -35,18 +35,30 @@ class Settings:
         "AZURE_OPENAI_EMBEDDING_DIMENSIONS",
         "",
     )
-
-
-    qdrant_url: str = os.getenv("QDRANT_URL", "http://localhost:6333")
-    qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
-    qdrant_member_profiles_collection: str = os.getenv(
-        "QDRANT_MEMBER_PROFILES_COLLECTION",
-        "",
+    azure_openai_embedding_batch_size: int = int(
+        os.getenv("AZURE_OPENAI_EMBEDDING_BATCH_SIZE", "16")
     )
-    qdrant_member_match_score_threshold: float = float(
-        os.getenv("QDRANT_MEMBER_MATCH_SCORE_THRESHOLD", "0.30")
+
+    azure_search_endpoint: str = os.getenv("AZURE_SEARCH_ENDPOINT", "")
+    azure_search_api_key: str = os.getenv("AZURE_SEARCH_API_KEY", "")
+    azure_search_posts_index: str = os.getenv(
+        "AZURE_SEARCH_POSTS_INDEX",
+        "peerliv-posts",
     )
-    qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
+    azure_search_members_index: str = os.getenv(
+        "AZURE_SEARCH_MEMBERS_INDEX",
+        "peerliv-member-profiles",
+    )
+    azure_search_member_match_score_threshold: float = float(
+        os.getenv("AZURE_SEARCH_MEMBER_MATCH_SCORE_THRESHOLD", "0.65")
+    )
+    azure_search_unanswered_hours_old: int = int(
+        os.getenv("AZURE_SEARCH_UNANSWERED_HOURS_OLD", "48")
+    )
+    azure_search_semantic_configuration: str = os.getenv(
+        "AZURE_SEARCH_SEMANTIC_CONFIGURATION",
+        "peerliv-semantic",
+    )
 
     langsmith_tracing: str = os.getenv("LANGSMITH_TRACING", "true")
     langsmith_api_key: str = os.getenv("LANGSMITH_API_KEY", "")

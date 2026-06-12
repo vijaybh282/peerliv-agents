@@ -13,3 +13,7 @@ def embed_query(query: str) -> list[float]:
         raise RuntimeError("AZURE_OPENAI_EMBEDDING_DEPLOYMENT is required for engagement search.")
 
     return get_embedding_llm().embed_query(query)
+
+
+async def embed_text(text: str) -> list[float]:
+    return await get_embedding_llm().aembed_query(text)

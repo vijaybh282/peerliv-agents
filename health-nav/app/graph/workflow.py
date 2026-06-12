@@ -82,6 +82,14 @@ async def run_workflow(
         trace_id=trace_id or uuid.uuid4().hex[:12],
         effective_message=request.message,
         effective_community_id=request.community_id,
+        memory_loaded=request.recent_context is not None,
+        memory_source=_memory_source(request),
+        previous_intent=(
+            request.recent_context.previous_intent or request.recent_context.intent
+            if request.recent_context
+            else None
+        ),
+        previous_trace_id=request.recent_context.trace_id if request.recent_context else None,
     )
 
     token_collector = TokenUsageCallback()
@@ -114,6 +122,12 @@ async def run_workflow(
     state.no_result = bool(state.search_debug.get("noResult"))
     state.resolved, state.resolution_reason = _resolution_status(state)
     return state
+
+
+def _memory_source(request: ChatRequest) -> str:
+    if not request.recent_context:
+        return "none"
+    return request.recent_context.origin or "client"
 
 
 def _sum_cost(llm_calls: list[dict]) -> float:

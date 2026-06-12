@@ -86,7 +86,7 @@ def resolve_follow_up(state: AgentState) -> FollowUpResolution | None:
     if not message:
         return None
 
-    previous_intent = context.intent or "unknown"
+    previous_intent = context.previous_intent or context.intent or "unknown"
     community_id = state.request.community_id
 
     if previous_intent == "search_posts":
@@ -191,6 +191,20 @@ def resolve_follow_up(state: AgentState) -> FollowUpResolution | None:
     return None
 
 
+def requires_search_memory_follow_up(message: str | None) -> bool:
+    cleaned = _clean(message)
+    if not cleaned:
+        return False
+
+    return bool(
+        _SUMMARIZE_SEARCH_RE.search(cleaned)
+        or _EXPLAIN_RESULTS_RE.search(cleaned)
+        or _SEARCH_RELATED_RE.search(cleaned)
+        or _MORE_SEARCH_RE.search(cleaned)
+        or _extract_community_id(cleaned)
+    )
+
+
 def _is_rewrite_follow_up(message: str) -> bool:
     return bool(
         _REWRITE_RE.search(message)
@@ -204,7 +218,7 @@ def _is_rewrite_follow_up(message: str) -> bool:
 
 
 def _search_query_from_context(context: ConversationTurnContext, message: str) -> str:
-    previous = _clean(context.user_message)
+    previous = _clean(_structured_search_query(context) or context.user_message)
     current = _clean(message)
     if not previous:
         return current
@@ -217,6 +231,12 @@ def _search_query_from_context(context: ConversationTurnContext, message: str) -
         return previous
 
     return f"{previous} {current}".strip()
+
+
+def _structured_search_query(context: ConversationTurnContext) -> str | None:
+    if not context.structured_context or not context.structured_context.search:
+        return None
+    return context.structured_context.search.last_query
 
 
 def _alternate_community_message(context: ConversationTurnContext) -> str:

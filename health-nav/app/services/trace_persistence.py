@@ -89,6 +89,13 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
     metadata["resolved"] = result.resolved
     metadata["resolutionReason"] = result.resolution_reason
     metadata["noResult"] = result.no_result
+    metadata["memoryLoaded"] = result.memory_loaded
+    metadata["memorySource"] = result.memory_source
+    metadata["previousIntent"] = result.previous_intent
+    metadata["previousTraceId"] = result.previous_trace_id
+    metadata["followUpResolvedFromMemory"] = result.follow_up_resolved_from_memory
+    metadata["searchContextRefreshed"] = result.search_context_refreshed
+    metadata["contextCarriedForward"] = result.context_carried_forward
     metadata["costUsd"] = result.cost_usd
     metadata["resolutionDefinition"] = (
         "Grounded useful answer, not no-result/fallback-only, and not an immediate "

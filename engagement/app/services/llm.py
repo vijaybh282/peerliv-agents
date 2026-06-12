@@ -32,7 +32,7 @@ def get_embedding_llm():
         **_azure_openai_kwargs(),
         "azure_deployment": settings.azure_openai_embedding_deployment,
         "model": settings.azure_openai_embedding_model,
-        "chunk_size": settings.qdrant_embedding_batch_size,
+        "chunk_size": settings.azure_openai_embedding_batch_size,
     }
 
     dimensions = (settings.azure_openai_embedding_dimensions or "").strip()

@@ -5,7 +5,7 @@ import time
 
 from app.schemas.state import AgentState
 from app.config import settings
-from app.services.followups import resolve_follow_up
+from app.services.followups import requires_search_memory_follow_up, resolve_follow_up
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.services.use_cases import detect_priority_use_case, intent_for_use_case
@@ -122,7 +122,11 @@ async def classify_intent(state: AgentState) -> dict:
             state.request.user_id,
             follow_up.intent,
             follow_up.action,
-            state.request.recent_context.intent if state.request.recent_context else None,
+            (
+                state.request.recent_context.previous_intent or state.request.recent_context.intent
+                if state.request.recent_context
+                else None
+            ),
         )
         return {
             "intent": follow_up.intent,
@@ -131,7 +135,26 @@ async def classify_intent(state: AgentState) -> dict:
             "effective_community_id": follow_up.effective_community_id,
             "follow_up": True,
             "follow_up_action": follow_up.action,
+            "follow_up_resolved_from_memory": True,
             "steps": state.steps + [f"detect_follow_up:{follow_up.action}"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
+    if requires_search_memory_follow_up(state.request.message):
+        logger.info(
+            "AI follow-up missing memory trace_id=%s user_id=%s message_length=%s",
+            state.trace_id,
+            state.request.user_id,
+            len(state.request.message or ""),
+        )
+        return {
+            "intent": "unknown",
+            "use_case": state.use_case,
+            "follow_up": True,
+            "follow_up_action": "missing_search_memory",
+            "follow_up_resolved_from_memory": False,
+            "steps": state.steps + ["detect_follow_up_missing_memory"],
             "tool_usage": state.tool_usage,
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
