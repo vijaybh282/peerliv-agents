@@ -17,7 +17,7 @@ What this adds
 Local setup
 -----------
 
-From src/ai-python:
+From health-nav:
 
     docker compose -f docker-compose.qdrant.yml up -d
     .\.venv\Scripts\pip.exe install -r requirements.txt

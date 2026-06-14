@@ -20,7 +20,7 @@ def _build_embeddings_client():
         return get_embedding_llm()
     except ImportError as exc:
         raise RuntimeError(
-            "langchain-openai is required. Install src/ai-python/requirements.txt."
+            "langchain-openai is required. Install health-nav/requirements.txt."
         ) from exc
 
 

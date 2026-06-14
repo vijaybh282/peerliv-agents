@@ -6,6 +6,7 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from app.config import settings
+from app.prototypes.semantic_posts.models import IndexablePost
 
 router = APIRouter(prefix="/v1/experimental/posts", tags=["semantic-posts-prototype"])
 
@@ -18,6 +19,7 @@ class SemanticPostSearchRequest(BaseModel):
 
 class SemanticPostSearchResponse(BaseModel):
     items: list[dict]
+    diagnostics: dict = Field(default_factory=dict)
 
 
 class IndexPostsRequest(BaseModel):
@@ -29,6 +31,22 @@ class IndexPostsResponse(BaseModel):
     total_indexed: int
     batches: int
     collection: str
+
+
+class SyncPostEventRequest(BaseModel):
+    event_type: str = Field(alias="eventType")
+    post_id: str | None = Field(default=None, alias="postId")
+    post: dict | None = None
+
+
+class SyncPostEventResponse(BaseModel):
+    event_type: str = Field(alias="eventType")
+    post_id: str = Field(alias="postId")
+    action: str
+    collection: str
+    indexed: int | None = None
+    deleted: int | None = None
+    skipped: int | None = None
 
 
 def _validate_service_token(token: str | None) -> None:
@@ -44,16 +62,16 @@ async def search_semantic_posts(
 ) -> SemanticPostSearchResponse:
     _validate_service_token(x_service_token)
 
-    from app.prototypes.semantic_posts.service import semantic_search_posts
+    from app.prototypes.semantic_posts.service import semantic_search_posts_with_diagnostics
 
-    results = await asyncio.to_thread(
-        semantic_search_posts,
+    response = await asyncio.to_thread(
+        semantic_search_posts_with_diagnostics,
         query=request.query,
         top_k=request.top_k,
         community_id=request.community_id,
     )
 
-    return SemanticPostSearchResponse(items=[item.to_dict() for item in results])
+    return SemanticPostSearchResponse(**response.to_dict())
 
 
 @router.post("/index-all")
@@ -97,4 +115,32 @@ async def index_all_posts(
         total_indexed=total_indexed,
         batches=batches,
         collection=collection or settings.qdrant_posts_collection,
+    )
+
+
+@router.post("/sync-event")
+async def sync_post_event(
+    request: SyncPostEventRequest,
+    x_service_token: str | None = Header(default=None),
+) -> SyncPostEventResponse:
+    _validate_service_token(x_service_token)
+
+    from app.prototypes.semantic_posts.service import sync_post_event as sync_event
+
+    post = IndexablePost.from_api(request.post) if request.post else None
+    result = await asyncio.to_thread(
+        sync_event,
+        request.event_type,
+        post=post,
+        post_id=request.post_id,
+    )
+
+    return SyncPostEventResponse(
+        eventType=result["eventType"],
+        postId=str(result["postId"]),
+        action=result["action"],
+        collection=result["collection"],
+        indexed=result.get("indexed"),
+        deleted=result.get("deleted"),
+        skipped=result.get("skipped"),
     )

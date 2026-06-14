@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from functools import lru_cache
+from typing import Any
 
 from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost, SemanticPostResult
@@ -14,7 +16,7 @@ def _qdrant_imports():
     except ImportError as exc:
         raise RuntimeError(
             "qdrant-client is required for the semantic search prototype. "
-            "Install src/ai-python/requirements.txt."
+            "Install health-nav/requirements.txt."
         ) from exc
 
     return QdrantClient, models
@@ -26,10 +28,50 @@ def _point_id(post_id: str) -> int | str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"peerliv-post:{post_id}"))
 
 
+@lru_cache(maxsize=1)
 def create_client():
     QdrantClient, _ = _qdrant_imports()
     api_key = settings.qdrant_api_key or None
-    return QdrantClient(url=settings.qdrant_url, api_key=api_key)
+    return QdrantClient(
+        url=settings.qdrant_url,
+        api_key=api_key,
+        timeout=settings.qdrant_timeout_seconds,
+    )
+
+
+def _extract_vector_size(vectors_config: Any) -> int | None:
+    if vectors_config is None:
+        return None
+
+    size = getattr(vectors_config, "size", None)
+    if isinstance(size, int):
+        return size
+
+    if isinstance(vectors_config, dict):
+        default_config = vectors_config.get("") or vectors_config.get("default")
+        if default_config is not None:
+            default_size = _extract_vector_size(default_config)
+            if default_size is not None:
+                return default_size
+
+        first_config = next(iter(vectors_config.values()), None)
+        return _extract_vector_size(first_config)
+
+    if hasattr(vectors_config, "values"):
+        first_config = next(iter(vectors_config.values()), None)
+        return _extract_vector_size(first_config)
+
+    return None
+
+
+@lru_cache(maxsize=16)
+def get_collection_vector_size(collection_name: str | None = None) -> int | None:
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_client()
+    info = client.get_collection(collection)
+    vectors_config = getattr(getattr(info, "config", None), "params", None)
+    vectors_config = getattr(vectors_config, "vectors", None)
+    return _extract_vector_size(vectors_config)
 
 
 def ensure_collection(
@@ -55,6 +97,47 @@ def ensure_collection(
                 distance=models.Distance.COSINE,
             ),
         )
+
+    _ensure_payload_indexes(client, collection)
+
+
+def _ensure_payload_indexes(client: Any, collection: str) -> None:
+    _, models = _qdrant_imports()
+    payload_schema = getattr(models, "PayloadSchemaType", None)
+    keyword_schema = getattr(payload_schema, "KEYWORD", "keyword")
+    bool_schema = getattr(payload_schema, "BOOL", "bool")
+    datetime_schema = getattr(payload_schema, "DATETIME", "datetime")
+
+    index_specs = (
+        ("communityId", keyword_schema),
+        ("status", keyword_schema),
+        ("visibility", keyword_schema),
+        ("moderationStatus", keyword_schema),
+        ("isDeleted", bool_schema),
+        ("createdAtUtc", datetime_schema),
+    )
+
+    for field_name, field_schema in index_specs:
+        try:
+            client.create_payload_index(
+                collection_name=collection,
+                field_name=field_name,
+                field_schema=field_schema,
+            )
+        except Exception:
+            # Index creation is best effort for existing collections; the search path
+            # still fails loudly if the filter cannot be applied.
+            continue
+
+
+@lru_cache(maxsize=16)
+def ensure_search_payload_indexes(collection_name: str | None = None) -> None:
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_client()
+    if not client.collection_exists(collection):
+        return
+
+    _ensure_payload_indexes(client, collection)
 
 
 def upsert_posts(
@@ -85,6 +168,25 @@ def upsert_posts(
     return len(points)
 
 
+def delete_posts(
+    post_ids: Sequence[str],
+    *,
+    collection_name: str | None = None,
+) -> int:
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_client()
+
+    point_ids = [_point_id(str(post_id)) for post_id in post_ids if str(post_id).strip()]
+    if point_ids:
+        _, models = _qdrant_imports()
+        client.delete(
+            collection_name=collection,
+            points_selector=models.PointIdsList(points=point_ids),
+        )
+
+    return len(point_ids)
+
+
 def search_posts(
     *,
     query_vector: Sequence[float],
@@ -95,37 +197,89 @@ def search_posts(
     collection = collection_name or settings.qdrant_posts_collection
     client = create_client()
     _, models = _qdrant_imports()
+    query_vector_values = list(query_vector)
 
-    query_filter = None
+    ensure_search_payload_indexes(collection)
+
+    collection_vector_size = get_collection_vector_size(collection)
+    if collection_vector_size and len(query_vector_values) != collection_vector_size:
+        raise ValueError(
+            "qdrant_vector_size_mismatch "
+            f"collection={collection} expected={collection_vector_size} "
+            f"actual={len(query_vector_values)}"
+        )
+
+    status_filter = models.Filter(
+        should=[
+            models.FieldCondition(
+                key="status",
+                match=models.MatchValue(value=value),
+            )
+            for value in ("published", "approved", "active", "Published", "Approved", "Active")
+        ]
+    )
+    moderation_status_filter = models.Filter(
+        should=[
+            models.FieldCondition(
+                key="moderationStatus",
+                match=models.MatchValue(value=value),
+            )
+            for value in ("published", "approved", "Published", "Approved")
+        ]
+    )
+    must = [
+        status_filter,
+        moderation_status_filter,
+        models.FieldCondition(
+            key="visibility",
+            match=models.MatchValue(value="public"),
+        ),
+        models.FieldCondition(
+            key="isDeleted",
+            match=models.MatchValue(value=False),
+        ),
+    ]
     if community_id:
-        query_filter = models.Filter(
-            must=[
-                models.FieldCondition(
-                    key="communityId",
-                    match=models.MatchValue(value=community_id),
-                )
-            ]
+        must.append(
+            models.FieldCondition(
+                key="communityId",
+                match=models.MatchValue(value=community_id),
+            )
         )
+    query_filter = models.Filter(must=must)
 
-    if hasattr(client, "query_points"):
-        response = client.query_points(
-            collection_name=collection,
-            query=list(query_vector),
-            query_filter=query_filter,
-            limit=top_k,
-            with_payload=True,
-        )
-        points = response.points
-    else:
+    if hasattr(client, "search"):
         points = client.search(
             collection_name=collection,
-            query_vector=list(query_vector),
+            query_vector=query_vector_values,
             query_filter=query_filter,
             limit=top_k,
-            with_payload=True,
+            with_payload=QDRANT_PAYLOAD_FIELDS,
         )
+    else:
+        response = client.query_points(
+            collection_name=collection,
+            query=query_vector_values,
+            query_filter=query_filter,
+            limit=top_k,
+            with_payload=QDRANT_PAYLOAD_FIELDS,
+        )
+        points = response.points
 
     return [
         SemanticPostResult.from_qdrant(point.payload or {}, point.score)
         for point in points
     ]
+
+
+QDRANT_PAYLOAD_FIELDS = [
+    "postId",
+    "title",
+    "excerpt",
+    "communityId",
+    "communityName",
+    "tags",
+    "createdAtUtc",
+    "status",
+    "visibility",
+]

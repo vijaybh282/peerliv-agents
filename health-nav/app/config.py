@@ -58,6 +58,10 @@ class Settings:
         "QDRANT_POSTS_COLLECTION",
         "peerliv_posts_semantic_dev",
     )
+    qdrant_timeout_seconds: float = float(os.getenv("QDRANT_TIMEOUT_SECONDS", "2.0"))
+    search_posts_timeout_seconds: float = float(
+        os.getenv("SEARCH_POSTS_TIMEOUT_SECONDS", "15.0")
+    )
     qdrant_member_profiles_collection: str = os.getenv(
         "QDRANT_MEMBER_PROFILES_COLLECTION",
         "member_profiles",

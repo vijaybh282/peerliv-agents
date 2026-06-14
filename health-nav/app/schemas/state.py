@@ -23,6 +23,7 @@ class AgentState(BaseModel):
     tool_usage: list[str] = Field(default_factory=list)
     step_timings: dict[str, int] = Field(default_factory=dict)
     tool_timings: dict[str, int] = Field(default_factory=dict)
+    tool_timing_details: list[dict[str, Any]] = Field(default_factory=list)
     llm_calls: list[dict[str, Any]] = Field(default_factory=list)
     search_debug: dict[str, Any] = Field(default_factory=dict)
     resolved: bool = False

@@ -1,6 +1,6 @@
 # PeerLiv Agent Evals
 
-Run the curated MVP eval suite from `src/ai-python`:
+Run the curated MVP eval suite from `health-nav`:
 
 ```powershell
 python evals/run_agent_evals.py

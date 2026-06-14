@@ -1,6 +1,7 @@
 import logging
 import re
 import time
+from typing import Any
 
 from app.schemas.state import AgentState
 from app.services.mode_followups import (
@@ -13,7 +14,13 @@ from app.services.mode_followups import (
 )
 from app.services.response_revision import revise_previous_response
 from app.services.rewrite import format_rewrite_response, rewrite_post_for_peerliv
-from app.tools.community_tools import match_community, normalize_post_search_query, search_posts
+from app.tools.community_tools import (
+    SEARCH_TOOL_NAME,
+    SearchPostsToolResult,
+    match_community,
+    normalize_post_search_query,
+    search_posts,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +147,7 @@ async def handle_intent(state: AgentState) -> dict:
                 user_id=state.request.user_id,
             )
             search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
-            response = _format_newly_diagnosed_response(community, starter_results)
+            response = _format_newly_diagnosed_response(community, _search_text(starter_results))
             tool_timings = {
                 **state.tool_timings,
                 "mcp:match_community": match_latency_ms,
@@ -155,6 +162,8 @@ async def handle_intent(state: AgentState) -> dict:
                 "tool_usage": state.tool_usage
                 + ["mcp:match_community", "mcp:search_community_posts"],
                 "tool_timings": tool_timings,
+                "tool_timing_details": state.tool_timing_details
+                + [_search_tool_timing_detail(starter_results, search_latency_ms)],
             }
 
         match_started_at = time.perf_counter()
@@ -210,12 +219,37 @@ async def handle_intent(state: AgentState) -> dict:
             user_id=state.request.user_id,
         )
         search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
-        result_count = _search_result_count(results)
+        results_text = _search_text(results)
+        result_count = _search_result_count(results_text)
+        search_tool_detail = _search_tool_timing_detail(results, search_latency_ms)
         search_debug = {
             "query": message,
-            "normalizedQuery": normalize_post_search_query(message),
+            "normalizedQuery": _search_normalized_query(results, message),
             "communityId": community_id,
+            "communityFilter": _search_community_filter(results, community_id),
+            "status": search_tool_detail.get("status", "succeeded"),
             "resultCount": result_count,
+            "searchMode": search_tool_detail.get("searchMode")
+            or _search_metadata_value(search_tool_detail, "searchMode"),
+            "embeddingMs": _search_metadata_value(search_tool_detail, "embeddingMs"),
+            "embeddingCacheHit": _search_metadata_value(search_tool_detail, "embeddingCacheHit"),
+            "embeddingCacheLookupMs": _search_metadata_value(search_tool_detail, "embeddingCacheLookupMs"),
+            "embeddingProviderMs": _search_metadata_value(search_tool_detail, "embeddingProviderMs"),
+            "qdrantSearchMs": _search_metadata_value(search_tool_detail, "qdrantSearchMs"),
+            "qdrantResultMappingMs": _search_metadata_value(search_tool_detail, "qdrantResultMappingMs"),
+            "qdrantLimit": _search_metadata_value(search_tool_detail, "qdrantLimit"),
+            "qdrantPayloadFields": _search_metadata_value(search_tool_detail, "qdrantPayloadFields"),
+            "sqlHydrationMs": _search_metadata_value(search_tool_detail, "sqlHydrationMs"),
+            "sqlHydrationSkipped": _search_metadata_value(search_tool_detail, "sqlHydrationSkipped"),
+            "sqlHydrationReason": _search_metadata_value(search_tool_detail, "sqlHydrationReason"),
+            "cacheHit": _search_metadata_value(search_tool_detail, "cacheHit"),
+            "cacheLookupMs": _search_metadata_value(search_tool_detail, "cacheLookupMs"),
+            "cacheKeyVersion": _search_metadata_value(search_tool_detail, "cacheKeyVersion"),
+            "fallbackUsed": _search_metadata_value(search_tool_detail, "fallbackUsed"),
+            "fallbackReason": _search_metadata_value(search_tool_detail, "fallbackReason"),
+            "qualityLabel": _search_metadata_value(search_tool_detail, "qualityLabel"),
+            "matchedTerms": _search_metadata_value(search_tool_detail, "matchedTerms") or [],
+            "unmatchedExpectedTerms": _search_metadata_value(search_tool_detail, "unmatchedExpectedTerms") or [],
             "results": [
                 {
                     "postId": getattr(result, "post_id", None),
@@ -223,15 +257,19 @@ async def handle_intent(state: AgentState) -> dict:
                     "excerpt": result.excerpt,
                     "communityName": result.community,
                 }
-                for result in parse_search_results(results)
+                for result in parse_search_results(results_text)
             ],
             "noResult": result_count == 0,
             "deterministicFormatting": True,
         }
 
         if state.use_case == "emotional_support":
-            response = _format_emotional_support_response(results)
-        elif not _has_search_results(results):
+            response = _format_emotional_support_response(results_text)
+        elif search_tool_detail.get("status") == "failed":
+            response = results_text
+        elif search_tool_detail.get("status") == "timeout":
+            response = results_text
+        elif not _has_search_results(results_text):
             response = _format_no_search_results_response(
                 community_id=community_id,
                 follow_up_action=state.follow_up_action,
@@ -247,7 +285,7 @@ async def handle_intent(state: AgentState) -> dict:
             elif state.follow_up_action == "search_related":
                 prefix = "I searched for related peer discussions"
 
-            response = f"{prefix}:\n\n{results}"
+            response = f"{prefix}:\n\n{results_text}"
 
         _log_handler_completed(state, intent, "SearchHandler", started_at)
         step_timings = {
@@ -274,6 +312,7 @@ async def handle_intent(state: AgentState) -> dict:
             "tool_usage": state.tool_usage + ["mcp:search_community_posts"],
             "step_timings": step_timings,
             "tool_timings": tool_timings,
+            "tool_timing_details": state.tool_timing_details + [search_tool_detail],
             "search_debug": search_debug,
             "search_context_refreshed": True,
         }
@@ -536,14 +575,50 @@ def _first_post_template_response() -> str:
     )
 
 
-def _has_search_results(results: str) -> bool:
-    return bool(results and NO_RESULTS_TEXT not in results and "- " in results)
+def _has_search_results(results: Any) -> bool:
+    text = _search_text(results)
+    return bool(text and NO_RESULTS_TEXT not in text and "- " in text)
 
 
-def _search_result_count(results: str) -> int:
+def _search_result_count(results: Any) -> int:
+    text = _search_text(results)
     if not _has_search_results(results):
         return 0
-    return sum(1 for line in results.splitlines() if line.strip().startswith("- "))
+    return sum(1 for line in text.splitlines() if line.strip().startswith("- "))
+
+
+def _search_text(results: Any) -> str:
+    return results.text if isinstance(results, SearchPostsToolResult) else str(results or "")
+
+
+def _search_tool_timing_detail(results: Any, fallback_duration_ms: int) -> dict[str, Any]:
+    if isinstance(results, SearchPostsToolResult) and results.timing:
+        return results.timing
+
+    return {
+        "toolName": SEARCH_TOOL_NAME,
+        "durationMs": fallback_duration_ms,
+        "status": "succeeded",
+        "resultCount": _search_result_count(results),
+        "metadata": {},
+    }
+
+
+def _search_metadata_value(timing: dict[str, Any], key: str) -> Any:
+    metadata = timing.get("metadata")
+    return metadata.get(key) if isinstance(metadata, dict) else None
+
+
+def _search_normalized_query(results: Any, fallback_message: str) -> str:
+    if isinstance(results, SearchPostsToolResult) and results.normalized_query:
+        return results.normalized_query
+    return normalize_post_search_query(fallback_message)
+
+
+def _search_community_filter(results: Any, fallback_community_id: str | None) -> str | None:
+    if isinstance(results, SearchPostsToolResult) and results.community_filter:
+        return results.community_filter
+    return fallback_community_id
 
 
 def _is_medical_boundary_request(message: str) -> bool:

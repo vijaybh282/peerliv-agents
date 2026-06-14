@@ -25,7 +25,7 @@ def build_post_embedding_text(post: IndexablePost) -> str:
     if post.tags:
         parts.append(f"Tags: {', '.join(normalize_text(tag) for tag in post.tags)}")
 
-    body = normalize_text(post.body or post.excerpt)
+    body = normalize_text(post.excerpt or post.body)
     if body:
         parts.append(f"Post: {body}")
 

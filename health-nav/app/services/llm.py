@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from app.config import settings
 from app.services.token_usage import get_current_token_callbacks
 
@@ -28,6 +30,7 @@ def get_llm(
     )
 
 
+@lru_cache(maxsize=1)
 def get_embedding_llm():
     from langchain_openai import AzureOpenAIEmbeddings
 
@@ -45,3 +48,7 @@ def get_embedding_llm():
     return AzureOpenAIEmbeddings(
         **kwargs,
     )
+
+
+def clear_embedding_llm_cache() -> None:
+    get_embedding_llm.cache_clear()

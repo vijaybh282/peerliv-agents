@@ -1,5 +1,6 @@
 import httpx
 import logging
+import time
 from app.fastmcp_compat import Context
 from app.config import settings
 from app.auth import require_caller
@@ -27,6 +28,7 @@ _COMMUNITY_ALIASES = {
 }
 
 _ALL_AGENTS = ["health-nav-agent", "moderation-agent", "engagement-agent"]
+_HTTP_CLIENT: httpx.AsyncClient | None = None
 
 
 def _internal_headers() -> dict:
@@ -34,6 +36,20 @@ def _internal_headers() -> dict:
         "x-service-token": settings.peerliv_internal_api_token,
         "Content-Type": "application/json",
     }
+
+
+def _health_nav_headers() -> dict:
+    return {
+        "x-service-token": settings.health_nav_token,
+        "Content-Type": "application/json",
+    }
+
+
+def _http_client() -> httpx.AsyncClient:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
+        _HTTP_CLIENT = httpx.AsyncClient(timeout=4.0, verify=False, follow_redirects=True)
+    return _HTTP_CLIENT
 
 
 def _validate_community_id(community_id: str) -> None:
@@ -68,7 +84,7 @@ async def search_community_posts(
     community_id: str,
     limit: int = 5,
     ctx: Context = None,
-) -> list[dict]:
+) -> dict:
     """
     Search peer community posts by semantic similarity to a query.
     Finds relevant posts even when exact words don't match.
@@ -91,29 +107,92 @@ async def search_community_posts(
         caller, community_id, len(query),
     )
 
-    url = f"{settings.peerliv_api_base}/api/internal/ai/posts/search"
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
-        r = await client.post(
-            url,
-            json={"query": query, "communityId": community_id, "limit": limit},
-            headers=_internal_headers(),
-        )
-        r.raise_for_status()
-        data = r.json()
+    data = await _search_semantic_posts(query, community_id, limit)
 
     items = data.get("items", [])
     if not items:
-        return []
+        return {"items": [], "diagnostics": data.get("diagnostics", {})}
 
-    return [
-        {
-            "postId":        item.get("postId"),
-            "title":         item.get("title"),
-            "excerpt":       item.get("excerpt"),
-            "communityName": item.get("communityName"),
-        }
-        for item in items
-    ]
+    return {
+        "items": [
+            {
+                "postId":        item.get("postId"),
+                "title":         item.get("title"),
+                "excerpt":       item.get("excerpt"),
+                "communityId":   item.get("communityId"),
+                "communityName": item.get("communityName"),
+                "source":        "qdrant",
+            }
+            for item in items
+        ],
+        "diagnostics": data.get("diagnostics", {}),
+    }
+
+
+async def _search_semantic_posts(query: str, community_id: str, limit: int) -> dict:
+    url = f"{settings.health_nav_api_base.rstrip('/')}/v1/experimental/posts/search-semantic"
+    started_at = time.perf_counter()
+    try:
+        response = await _http_client().post(
+            url,
+            json={"query": query, "community_id": community_id, "top_k": limit},
+            headers=_health_nav_headers(),
+        )
+        response.raise_for_status()
+        data = response.json()
+        diagnostics = data.get("diagnostics") if isinstance(data, dict) else {}
+        if isinstance(diagnostics, dict):
+            diagnostics["mcpServerDurationMs"] = round((time.perf_counter() - started_at) * 1000)
+            diagnostics["mcpSearchMode"] = "qdrant_semantic"
+            diagnostics["fallbackUsed"] = False
+            diagnostics["fallbackReason"] = None
+        return data
+    except httpx.TimeoutException as exc:
+        fallback_reason = "semantic_endpoint_timeout"
+        logger.warning(
+            "Qdrant semantic post search timed out; falling back to SQL search community_id=%s error_type=%s",
+            community_id,
+            type(exc).__name__,
+        )
+    except Exception as exc:
+        fallback_reason = type(exc).__name__
+        logger.warning(
+            "Qdrant semantic post search failed; falling back to SQL search community_id=%s error_type=%s",
+            community_id,
+            type(exc).__name__,
+        )
+
+    sql_started_at = time.perf_counter()
+    sql_url = f"{settings.peerliv_api_base}/api/internal/ai/posts/search"
+    response = await _http_client().post(
+        sql_url,
+        json={"query": query, "communityId": community_id, "limit": limit},
+        headers=_internal_headers(),
+    )
+    response.raise_for_status()
+    data = response.json()
+    items = data.get("items", []) if isinstance(data, dict) else []
+    return {
+        "items": [
+            {
+                "postId": item.get("postId"),
+                "title": item.get("title"),
+                "excerpt": item.get("excerpt"),
+                "communityId": item.get("communityId"),
+                "communityName": item.get("communityName"),
+            }
+            for item in items
+        ],
+        "diagnostics": {
+            "searchMode": "sql_fallback",
+            "mcpSearchMode": "sql_fallback",
+            "fallbackUsed": True,
+            "fallbackReason": fallback_reason,
+            "backendApiDurationMs": round((time.perf_counter() - sql_started_at) * 1000),
+            "resultCount": len(items),
+            "cacheHit": False,
+        },
+    }
 
 
 @traceable(
@@ -139,11 +218,10 @@ async def match_community(
     logger.info("match_community caller=%s message_length=%d", caller, len(message))
 
     url = f"{settings.peerliv_api_base}/api/internal/ai/community/match"
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
-        r = await client.post(
-            url,
-            json={"message": message},
-            headers=_internal_headers(),
-        )
-        r.raise_for_status()
-        return r.json()
+    r = await _http_client().post(
+        url,
+        json={"message": message},
+        headers=_internal_headers(),
+    )
+    r.raise_for_status()
+    return r.json()

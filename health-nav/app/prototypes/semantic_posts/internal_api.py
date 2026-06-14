@@ -23,10 +23,16 @@ async def fetch_indexable_posts(
     limit: int,
     offset: int = 0,
     community_id: str | None = None,
+    post_id: str | int | None = None,
     trace_id: str | None = None,
 ) -> list[IndexablePost]:
     url = f"{settings.peerliv_api_base}/api/internal/ai/posts/index-candidates"
-    payload = {"communityId": community_id, "limit": limit, "offset": offset}
+    payload = {
+        "communityId": community_id,
+        "limit": limit,
+        "offset": offset,
+        "postId": int(post_id) if post_id is not None and str(post_id).isdigit() else None,
+    }
 
     async with httpx.AsyncClient(
         timeout=30.0,
