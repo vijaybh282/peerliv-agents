@@ -23,3 +23,8 @@ class CostBreakdown:
     currency: str
     pricing_version: str
     pricing_missing: bool = False
+    pricing_source: str = "missing"
+    normalized_provider: str = "unknown"
+    normalized_model: str = "unknown"
+    raw_provider: str = "unknown"
+    raw_model: str = "unknown"

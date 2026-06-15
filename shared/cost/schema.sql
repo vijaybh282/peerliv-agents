@@ -15,6 +15,7 @@ CREATE TABLE agent_cost_daily (
     unpriced_input_tokens BIGINT NOT NULL DEFAULT 0,
     unpriced_output_tokens BIGINT NOT NULL DEFAULT 0,
     unpriced_total_tokens BIGINT NOT NULL DEFAULT 0,
+    unpriced_run_count INT NOT NULL DEFAULT 0,
     pricing_version VARCHAR(40) NULL,
     created_at_utc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     updated_at_utc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),

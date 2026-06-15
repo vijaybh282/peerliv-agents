@@ -34,6 +34,8 @@ class RollupBucket:
     provider: str
     model: str
     deployment: str | None
+    raw_providers: set[str]
+    raw_models: set[str]
     run_count: int = 0
     input_tokens: int = 0
     output_tokens: int = 0
@@ -45,6 +47,7 @@ class RollupBucket:
     unpriced_input_tokens: int = 0
     unpriced_output_tokens: int = 0
     unpriced_total_tokens: int = 0
+    unpriced_run_count: int = 0
 
 
 @dataclass
@@ -88,22 +91,29 @@ def build_rollup_payload(
             if _is_resolution_only_root_run(run, usage):
                 continue
 
-            if _is_missing_model(usage.model):
-                usage_model = "unknown"
-            else:
-                usage_model = normalize_model(usage.model)
-            usage_provider = normalize_provider(usage.provider)
+            normalized = normalize_model(
+                usage.model,
+                deployment=usage.deployment,
+                deployment_map=pricing.model_deployment_map or {},
+            )
+            usage_model = normalized.normalized_model
+            usage_provider = normalized.provider or normalize_provider(usage.provider)
+            usage_deployment = normalized.deployment
 
-            key = (agent, usage_provider, usage_model, usage.deployment)
+            key = (agent, usage_provider, usage_model, usage_deployment)
             bucket = buckets.setdefault(
                 key,
                 RollupBucket(
                     agent=agent,
                     provider=usage_provider,
                     model=usage_model,
-                    deployment=usage.deployment,
+                    deployment=usage_deployment,
+                    raw_providers=set(),
+                    raw_models=set(),
                 ),
             )
+            bucket.raw_providers.add(usage.provider or "unknown")
+            bucket.raw_models.add(usage.model or "unknown")
             bucket.run_count += 1
             if usage.missing_usage:
                 bucket.missing_usage_count += 1
@@ -113,15 +123,16 @@ def build_rollup_payload(
             bucket.output_tokens += usage.output_tokens
             bucket.total_tokens += usage.total_tokens
             cost = cost_for_usage(
-                usage_provider,
-                usage_model,
-                usage.deployment,
+                usage.provider,
+                usage.model,
+                usage_deployment,
                 usage.input_tokens,
                 usage.output_tokens,
                 pricing,
             )
             bucket.cost_usd += cost.total_cost_usd
             if cost.pricing_missing:
+                bucket.unpriced_run_count += 1
                 bucket.unpriced_input_tokens += usage.input_tokens
                 bucket.unpriced_output_tokens += usage.output_tokens
                 bucket.unpriced_total_tokens += usage.total_tokens
@@ -183,6 +194,8 @@ async def post_rollup(payload: dict[str, Any]) -> dict[str, Any]:
     ).rstrip("/")
     token = os.getenv("PEERLIV_INTERNAL_API_KEY") or os.getenv("PEERLIV_INTERNAL_API_TOKEN") or ""
     url = f"{base_url}/api/internal/ai-cost/rollups"
+    if payload.get("replace") is True:
+        url = f"{url}?replace=true"
     headers = {"Content-Type": "application/json"}
     if token:
         headers["x-service-token"] = token
@@ -221,6 +234,10 @@ def _bucket_to_payload(bucket: RollupBucket) -> dict[str, Any]:
         "provider": bucket.provider,
         "model": bucket.model,
         "deployment": bucket.deployment,
+        "rawProvider": _join_values(bucket.raw_providers),
+        "normalizedProvider": bucket.provider,
+        "rawModel": _join_values(bucket.raw_models),
+        "normalizedModel": bucket.model,
         "runCount": bucket.run_count,
         "inputTokens": bucket.input_tokens,
         "outputTokens": bucket.output_tokens,
@@ -232,6 +249,7 @@ def _bucket_to_payload(bucket: RollupBucket) -> dict[str, Any]:
         "unpricedInputTokens": bucket.unpriced_input_tokens,
         "unpricedOutputTokens": bucket.unpriced_output_tokens,
         "unpricedTotalTokens": bucket.unpriced_total_tokens,
+        "unpricedRunCount": bucket.unpriced_run_count,
         "pricingMissing": bucket.missing_model_count > 0 or bucket.missing_pricing_count > 0,
     }
 
@@ -243,6 +261,7 @@ def _pricing_diagnostics(items: list[dict[str, Any]]) -> dict[str, Any]:
     unpriced_input_tokens = sum(int(item.get("unpricedInputTokens") or 0) for item in items)
     unpriced_output_tokens = sum(int(item.get("unpricedOutputTokens") or 0) for item in items)
     unpriced_total_tokens = sum(int(item.get("unpricedTotalTokens") or 0) for item in items)
+    unpriced_run_count = sum(int(item.get("unpricedRunCount") or 0) for item in items)
     warning = None
     if unpriced_total_tokens:
         warning = (
@@ -257,6 +276,7 @@ def _pricing_diagnostics(items: list[dict[str, Any]]) -> dict[str, Any]:
         "unpricedInputTokens": unpriced_input_tokens,
         "unpricedOutputTokens": unpriced_output_tokens,
         "unpricedTotalTokens": unpriced_total_tokens,
+        "unpricedRunCount": unpriced_run_count,
         "pricingWarning": warning,
     }
 
@@ -299,7 +319,9 @@ def _add_resolution_signal(bucket: ResolutionBucket, run: Any) -> None:
     if resolved is None:
         return
 
-    if _bool(resolved):
+    reason = str(_find_first(run, ("resolutionReason", "resolution_reason")) or "").strip().lower()
+    successful_reasons = {"grounded_context", "good_result", "successful_search", "useful_response"}
+    if _bool(resolved) and reason in successful_reasons:
         bucket.resolved_count += 1
     else:
         bucket.unresolved_count += 1
@@ -329,6 +351,11 @@ def _format_compact_tokens(tokens: int) -> str:
     if tokens >= 1_000:
         return f"{tokens / 1_000:.1f}K"
     return str(tokens)
+
+
+def _join_values(values: set[str]) -> str:
+    cleaned = sorted({str(value).strip() for value in values if str(value).strip()})
+    return ", ".join(cleaned[:5]) if cleaned else "unknown"
 
 
 def _find_first(run: Any, keys: tuple[str, ...]) -> Any:
@@ -447,6 +474,11 @@ def main() -> None:
     parser.add_argument("--to", dest="to_day", help="End UTC day, YYYY-MM-DD.")
     parser.add_argument("--agent", help="Optional agent filter: health-nav, moderation, engagement, eval.")
     parser.add_argument("--dry-run", action="store_true", help="Print payload without posting.")
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="Ask the backend to replace existing langsmith rollups for each day/agent before inserting.",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 
@@ -457,6 +489,9 @@ def main() -> None:
         from_day = to_day = _parse_day(args.day)
 
     payloads = build_rollup_payloads(from_day, to_day, agent=args.agent)
+    if args.replace:
+        for payload in payloads:
+            payload["replace"] = True
     for payload in payloads:
         budget_statuses = check_payload_budgets(payload)
         if budget_statuses:

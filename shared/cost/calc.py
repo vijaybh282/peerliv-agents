@@ -32,12 +32,14 @@ def cost_for_usage(
         )
 
     pricing = pricing or load_pricing()
-    rate = pricing.find_rate(
+    raw_provider = usage.provider
+    raw_model = usage.model
+    match = pricing.find_rate_match(
         provider=usage.provider,
         model=usage.model,
         deployment=usage.deployment,
     )
-    if rate is None:
+    if match is None:
         logger.warning(
             "Missing AI pricing provider=%s model=%s deployment=%s",
             usage.provider,
@@ -51,8 +53,14 @@ def cost_for_usage(
             currency=pricing.currency,
             pricing_version=pricing.pricing_version,
             pricing_missing=True,
+            pricing_source="missing",
+            normalized_provider=usage.provider,
+            normalized_model=usage.model,
+            raw_provider=raw_provider,
+            raw_model=raw_model,
         )
 
+    rate = match.rate
     input_cost = Decimal(max(0, usage.input_tokens)) * rate.input_per_1m_tokens / ONE_MILLION
     output_cost = Decimal(max(0, usage.output_tokens)) * rate.output_per_1m_tokens / ONE_MILLION
     return CostBreakdown(
@@ -62,4 +70,9 @@ def cost_for_usage(
         currency=pricing.currency,
         pricing_version=pricing.pricing_version,
         pricing_missing=False,
+        pricing_source=match.source,
+        normalized_provider=match.normalized_provider,
+        normalized_model=match.normalized_model,
+        raw_provider=raw_provider,
+        raw_model=raw_model,
     )

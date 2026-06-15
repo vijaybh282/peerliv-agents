@@ -24,6 +24,7 @@ Rollup payload:
   "unpricedInputTokens": 0,
   "unpricedOutputTokens": 0,
   "unpricedTotalTokens": 0,
+  "unpricedRunCount": 0,
   "pricingWarning": null,
   "resolutionItems": [
     {
@@ -42,6 +43,10 @@ Rollup payload:
       "provider": "azure_openai",
       "model": "gpt-4o-mini",
       "deployment": "gpt-4o-mini-dev",
+      "rawProvider": "azure",
+      "normalizedProvider": "azure_openai",
+      "rawModel": "gpt-4o-mini-2024-07-18",
+      "normalizedModel": "gpt-4o-mini",
       "runCount": 120,
       "inputTokens": 123456,
       "outputTokens": 45678,
@@ -53,6 +58,7 @@ Rollup payload:
       "unpricedInputTokens": 0,
       "unpricedOutputTokens": 0,
       "unpricedTotalTokens": 0,
+      "unpricedRunCount": 0,
       "pricingMissing": false
     }
   ]
@@ -72,22 +78,29 @@ ASP.NET Core should own SQL persistence and expose:
 Use [shared/cost/schema.sql](../shared/cost/schema.sql) as the migration source
 for `agent_cost_daily` and `agent_cost_resolution_daily`.
 
+`POST /api/internal/ai-cost/rollups?replace=true` should delete or replace
+existing `langsmith` rollup rows for the payload day and affected agents before
+inserting the canonical rows. The Python CLI sets this query flag when run with
+`--replace`.
+
 Budget appsettings shape:
 
 ```json
 {
   "AiCost": {
     "Budgets": {
-      "HealthNav": { "SoftUsdPerDay": 0.0, "HardUsdPerDay": 0.0, "EnforcementEnabled": false },
-      "Moderation": { "SoftUsdPerDay": 0.0, "HardUsdPerDay": 0.0, "EnforcementEnabled": false },
-      "Engagement": { "SoftUsdPerDay": 0.0, "HardUsdPerDay": 0.0, "EnforcementEnabled": false },
-      "Eval": { "SoftUsdPerDay": 0.0, "HardUsdPerDay": 0.0, "EnforcementEnabled": false }
+      "HealthNav": { "SoftUsdPerDay": 1.00, "HardUsdPerDay": 2.00, "EnforcementEnabled": false },
+      "Moderation": { "SoftUsdPerDay": 0.25, "HardUsdPerDay": 0.50, "EnforcementEnabled": false },
+      "Engagement": { "SoftUsdPerDay": 0.25, "HardUsdPerDay": 0.50, "EnforcementEnabled": false },
+      "Eval": { "SoftUsdPerDay": 1.00, "HardUsdPerDay": 2.00, "EnforcementEnabled": false }
     }
   }
 }
 ```
 
-Default enforcement hook should log only and must not block AI calls.
+These are starter values only. Final budgets should be adjusted after one week
+of clean rollup data. Default enforcement hook should log only and must not
+block AI calls.
 
 ## Frontend Contract
 
@@ -109,6 +122,7 @@ export interface AiCostSummary {
   unpricedInputTokens: number;
   unpricedOutputTokens: number;
   unpricedTotalTokens: number;
+  unpricedRunCount: number;
   pricingWarning?: string;
   avgCostPerRunUsd?: number;
   costPerResolvedUsd?: number;
@@ -127,6 +141,7 @@ export interface AiCostAgentSummary {
   unpricedInputTokens: number;
   unpricedOutputTokens: number;
   unpricedTotalTokens: number;
+  unpricedRunCount: number;
   avgCostPerRunUsd?: number;
   resolvedCount?: number;
   costPerResolvedUsd?: number;
@@ -139,6 +154,10 @@ export interface AiCostModelBreakdown {
   provider: string;
   model: string;
   deployment?: string;
+  rawProvider?: string;
+  normalizedProvider?: string;
+  rawModel?: string;
+  normalizedModel?: string;
   runCount: number;
   inputTokens: number;
   outputTokens: number;
@@ -150,6 +169,7 @@ export interface AiCostModelBreakdown {
   unpricedInputTokens: number;
   unpricedOutputTokens: number;
   unpricedTotalTokens: number;
+  unpricedRunCount: number;
   pricingMissing: boolean;
   percentageOfTotal?: number;
 }

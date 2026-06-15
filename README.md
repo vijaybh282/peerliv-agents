@@ -69,4 +69,11 @@ Optional agent filter:
 python scripts/run_langsmith_cost_rollup.py --from 2026-05-31 --to 2026-06-07 --agent health-nav
 ```
 
+Replace existing rollups for the same date range before inserting canonical
+rows:
+
+```bash
+python scripts/run_langsmith_cost_rollup.py --from 2026-06-01 --to 2026-06-15 --replace
+```
+
 After running, open Admin -> AI Cost Monitor and click Refresh.

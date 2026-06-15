@@ -21,11 +21,41 @@ class ExtractedRunUsage:
 def extract_run_usage(run: Any) -> ExtractedRunUsage:
     provider = str(_find_first(run, ("provider", "ls_provider", "model_provider")) or "azure_openai")
     model = str(
-        _find_first(run, ("model", "model_name", "ls_model_name", "modelName"))
-        or _find_first(run, ("deployment", "azure_deployment"))
+        _find_first(
+            run,
+            (
+                "ls_model_name",
+                "model",
+                "model_name",
+                "modelName",
+            ),
+        )
+        or _find_first(
+            run,
+            (
+                "deployment",
+                "azure_deployment",
+                "azureDeployment",
+                "deployment_name",
+                "deploymentName",
+            ),
+        )
+        or _model_from_tags(run)
         or ""
     )
-    deployment = _find_first(run, ("deployment", "azure_deployment", "azureDeployment", "ls_model_name"))
+    deployment = (
+        _find_first(
+            run,
+            (
+                "deployment",
+                "azure_deployment",
+                "azureDeployment",
+                "deployment_name",
+                "deploymentName",
+            ),
+        )
+        or _deployment_from_tags(run)
+    )
     input_tokens = _int(_find_first(run, (
         "prompt_tokens",
         "input_tokens",
@@ -69,19 +99,29 @@ def token_usage_from_run(run: Any) -> TokenUsage:
 
 def _find_first(value: Any, keys: tuple[str, ...]) -> Any:
     candidates = [
-        value,
         getattr(value, "usage_metadata", None),
-        getattr(value, "extra", None),
+        _nested_get(getattr(value, "extra", None), ("metadata",)),
         getattr(value, "metadata", None),
+        _nested_get(getattr(value, "outputs", None), ("usage_metadata",)),
+        _nested_get(_dict_get(value, "outputs"), ("usage_metadata",)),
+        _nested_get(getattr(value, "extra", None), ("invocation_params",)),
         getattr(value, "inputs", None),
         getattr(value, "outputs", None),
+        getattr(value, "extra", None),
         getattr(value, "events", None),
+        getattr(value, "serialized", None),
+        getattr(value, "config", None),
         _dict_get(value, "usage_metadata"),
-        _dict_get(value, "extra"),
+        _nested_get(_dict_get(value, "extra"), ("metadata",)),
         _dict_get(value, "metadata"),
+        _nested_get(_dict_get(value, "extra"), ("invocation_params",)),
         _dict_get(value, "inputs"),
         _dict_get(value, "outputs"),
+        _dict_get(value, "extra"),
         _dict_get(value, "events"),
+        _dict_get(value, "serialized"),
+        _dict_get(value, "config"),
+        value,
     ]
     for candidate in candidates:
         found = _walk(candidate, keys)
@@ -115,6 +155,37 @@ def _walk(value: Any, keys: tuple[str, ...]) -> Any:
 
 def _dict_get(value: Any, key: str) -> Any:
     return value.get(key) if isinstance(value, dict) else None
+
+
+def _nested_get(value: Any, keys: tuple[str, ...]) -> Any:
+    current = value
+    for key in keys:
+        if current is None:
+            return None
+        current = _dict_get(current, key) if isinstance(current, dict) else getattr(current, key, None)
+    return current
+
+
+def _model_from_tags(run: Any) -> str | None:
+    return _tag_value(run, ("model", "model_name", "ls_model_name"))
+
+
+def _deployment_from_tags(run: Any) -> str | None:
+    return _tag_value(run, ("deployment", "azure_deployment", "deployment_name"))
+
+
+def _tag_value(run: Any, keys: tuple[str, ...]) -> str | None:
+    tags = getattr(run, "tags", None) or _dict_get(run, "tags")
+    if not isinstance(tags, (list, tuple, set)):
+        return None
+    prefixes = tuple(f"{key}:" for key in keys) + tuple(f"{key}=" for key in keys)
+    for tag in tags:
+        text = str(tag).strip()
+        lowered = text.lower()
+        for prefix in prefixes:
+            if lowered.startswith(prefix):
+                return text[len(prefix):].strip()
+    return None
 
 
 def _int(value: Any) -> int:
