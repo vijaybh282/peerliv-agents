@@ -14,3 +14,5 @@ ragas
 datasets
 gunicorn
 qdrant-client
+prometheus-client
+prometheus-fastapi-instrumentator

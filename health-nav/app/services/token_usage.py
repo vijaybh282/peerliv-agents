@@ -149,6 +149,9 @@ def _build_llm_call(
         payload["totalCostUsd"] = float(cost.total_cost_usd)
         payload["costPricingVersion"] = cost.pricing_version
         payload["costPricingMissing"] = cost.pricing_missing
+        payload["normalizedProvider"] = cost.normalized_provider
+        payload["normalizedModel"] = cost.normalized_model
+        payload["costPricingSource"] = cost.pricing_source
     if failed:
         payload["failed"] = True
     return payload

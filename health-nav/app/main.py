@@ -7,7 +7,7 @@ from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from dotenv import load_dotenv
 
 from app.schemas.chat import ChatRequest
@@ -25,6 +25,12 @@ configure_langsmith_environment(settings)   # MUST run before workflow import
 
 # ── LangChain / workflow imports AFTER tracing is configured ──────────────────
 from app.graph.workflow import run_workflow
+from app.metrics.registry import (
+    content_type as metrics_content_type,
+    metrics_response_body,
+    record_agent_error,
+    record_agent_success,
+)
 from app.routers.evals import router as evals_router
 from app.routers.semantic_posts import router as semantic_posts_router
 from app.services.logging_context import (
@@ -97,6 +103,17 @@ app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
 app.include_router(semantic_posts_router)
 app.include_router(evals_router)
 
+try:
+    from prometheus_fastapi_instrumentator import Instrumentator
+
+    Instrumentator(
+        should_group_status_codes=True,
+        should_ignore_untemplated=True,
+        excluded_handlers=["/metrics"],
+    ).instrument(app)
+except Exception as exc:  # pragma: no cover - dependency may be absent in local test env.
+    logger.warning("Prometheus FastAPI instrumentator unavailable: %s", type(exc).__name__)
+
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 def validate_service_token(token: str | None) -> None:
@@ -136,6 +153,10 @@ def _trace_metadata(result) -> dict:
     metadata = _memory_metadata(result)
     if result.search_debug:
         metadata["searchDebug"] = result.search_debug
+    if result.rag_diagnostics:
+        metadata["ragDiagnostics"] = result.rag_diagnostics
+    if result.safety_metadata:
+        metadata["safety"] = result.safety_metadata
     return metadata
 
 
@@ -162,13 +183,24 @@ def _response_recent_context(result, started_at_utc) -> dict:
 
 def _structured_context_for_response(result) -> dict | None:
     if result.intent == "search_posts" and result.search_debug:
+        search_results = result.search_debug.get("results") or []
+        if result.follow_up_action == "search_more":
+            search_results = _merge_search_results(
+                search_results,
+                _inherited_search_results(result),
+            )
+
         return {
             "search": {
                 "lastQuery": result.search_debug.get("query"),
                 "communityId": result.search_debug.get("communityId"),
                 "communityName": result.search_debug.get("communityName"),
-                "resultCount": result.search_debug.get("resultCount", 0),
-                "results": (result.search_debug.get("results") or [])[:10],
+                "resultCount": (
+                    len(search_results)
+                    if result.follow_up_action == "search_more"
+                    else result.search_debug.get("resultCount", 0)
+                ),
+                "results": search_results[:10],
             }
         }
 
@@ -177,6 +209,41 @@ def _structured_context_for_response(result) -> dict | None:
         return {"search": inherited_search}
 
     return None
+
+
+def _inherited_search_results(result) -> list[dict]:
+    context = result.request.recent_context
+    if not context or not context.structured_context or not context.structured_context.search:
+        return []
+
+    return [
+        {
+            "postId": item.post_id,
+            "title": item.title,
+            "excerpt": item.excerpt,
+            "communityName": item.community_name,
+        }
+        for item in context.structured_context.search.results
+    ]
+
+
+def _merge_search_results(previous: list[dict], current: list[dict]) -> list[dict]:
+    merged: list[dict] = []
+    seen: set[str] = set()
+
+    for item in [*previous, *current]:
+        post_id = str(item.get("postId") or "").strip()
+        fallback_key = "|".join(
+            str(item.get(key) or "").strip().lower()
+            for key in ("title", "excerpt", "communityName")
+        )
+        key = post_id or fallback_key
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        merged.append(item)
+
+    return merged
 
 
 def _inherited_search_context(result) -> dict | None:
@@ -257,6 +324,11 @@ async def health() -> dict:
     return {"status": "ok", "service": "peerliv-agent"}
 
 
+@app.get("/metrics", include_in_schema=False)
+async def metrics() -> Response:
+    return Response(content=metrics_response_body(), media_type=metrics_content_type())
+
+
 @app.post("/v1/agent/chat")
 async def chat(
     request: ChatRequest,
@@ -306,6 +378,7 @@ async def chat(
             )
         except Exception as exc:
             latency_ms = round((time.perf_counter() - started_at) * 1000)
+            record_agent_error(latency_ms)
             logger.exception(
                 "AI workflow failed trace_id=%s user_id=%s community_id=%s latency_ms=%s",
                 trace_id,
@@ -324,6 +397,7 @@ async def chat(
 
         bind_log_context(intent=result.intent, handler=result.agent_name)
         latency_ms = round((time.perf_counter() - started_at) * 1000)
+        record_agent_success(result, latency_ms)
         result.step_timings = {**result.step_timings, "trace_persistence": 0}
         _persist_agent_trace_background(
             request=request,
@@ -441,6 +515,7 @@ async def chat_stream(
                 )
             except Exception as exc:
                 latency_ms = round((time.perf_counter() - started_at) * 1000)
+                record_agent_error(latency_ms)
                 logger.exception(
                     "AI streaming workflow failed trace_id=%s user_id=%s "
                     "community_id=%s latency_ms=%s",
@@ -494,6 +569,7 @@ async def chat_stream(
                 yield _stream_event("response_delta", delta=chunk)
 
             latency_ms = round((time.perf_counter() - started_at) * 1000)
+            record_agent_success(result, latency_ms)
             result.step_timings = {**result.step_timings, "trace_persistence": 0}
             _persist_agent_trace_background(
                 request=request,

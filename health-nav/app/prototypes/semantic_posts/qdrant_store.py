@@ -109,6 +109,10 @@ def _ensure_payload_indexes(client: Any, collection: str) -> None:
     datetime_schema = getattr(payload_schema, "DATETIME", "datetime")
 
     index_specs = (
+        ("sourceType", keyword_schema),
+        ("trustLevel", keyword_schema),
+        ("category", keyword_schema),
+        ("allowedAnswerBehavior", keyword_schema),
         ("communityId", keyword_schema),
         ("status", keyword_schema),
         ("visibility", keyword_schema),
@@ -274,6 +278,10 @@ def search_posts(
 
 QDRANT_PAYLOAD_FIELDS = [
     "postId",
+    "sourceType",
+    "trustLevel",
+    "category",
+    "allowedAnswerBehavior",
     "title",
     "excerpt",
     "communityId",

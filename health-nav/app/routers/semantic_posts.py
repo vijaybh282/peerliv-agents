@@ -7,6 +7,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost
+from app.prototypes.trusted_knowledge.models import TrustedKnowledgeChunk
 
 router = APIRouter(prefix="/v1/experimental/posts", tags=["semantic-posts-prototype"])
 
@@ -47,6 +48,29 @@ class SyncPostEventResponse(BaseModel):
     indexed: int | None = None
     deleted: int | None = None
     skipped: int | None = None
+
+
+class TrustedKnowledgeSearchRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=500)
+    top_k: int = Field(default=3, ge=1, le=10)
+    candidate_top_k: int = Field(default=20, ge=1, le=30)
+    categories: list[str] | None = None
+
+
+class TrustedKnowledgeIndexRequest(BaseModel):
+    chunks: list[dict] = Field(default_factory=list)
+    recreate_collection: bool = Field(default=False, alias="recreateCollection")
+
+
+class TrustedKnowledgeIndexResponse(BaseModel):
+    collection: str
+    indexed: int
+    skipped: int
+    vector_size: int = Field(alias="vectorSize")
+
+
+class IndexTrustedKnowledgeRequest(BaseModel):
+    batch_size: int = Field(default=500, ge=1, le=500)
 
 
 def _validate_service_token(token: str | None) -> None:
@@ -143,4 +167,96 @@ async def sync_post_event(
         indexed=result.get("indexed"),
         deleted=result.get("deleted"),
         skipped=result.get("skipped"),
+    )
+
+
+@router.post("/trusted-knowledge/search")
+async def search_trusted_knowledge(
+    request: TrustedKnowledgeSearchRequest,
+    x_service_token: str | None = Header(default=None),
+) -> SemanticPostSearchResponse:
+    _validate_service_token(x_service_token)
+
+    from app.prototypes.trusted_knowledge.service import trusted_search_with_diagnostics
+
+    response = await asyncio.to_thread(
+        trusted_search_with_diagnostics,
+        query=request.query,
+        top_k=request.top_k,
+        candidate_top_k=request.candidate_top_k,
+        categories=request.categories,
+    )
+    return SemanticPostSearchResponse(**response.to_dict())
+
+
+@router.post("/trusted-knowledge/index")
+async def index_trusted_knowledge(
+    request: TrustedKnowledgeIndexRequest,
+    x_service_token: str | None = Header(default=None),
+) -> TrustedKnowledgeIndexResponse:
+    _validate_service_token(x_service_token)
+
+    from app.prototypes.trusted_knowledge.service import (
+        TrustedKnowledgeValidationError,
+        index_trusted_chunks,
+    )
+
+    chunks = [TrustedKnowledgeChunk.from_api(item) for item in request.chunks]
+    try:
+        result = await asyncio.to_thread(
+            index_trusted_chunks,
+            chunks,
+            recreate_collection=request.recreate_collection,
+        )
+    except TrustedKnowledgeValidationError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"error": "trusted_knowledge_validation_failed", "rejected": exc.rejected},
+        ) from exc
+
+    return TrustedKnowledgeIndexResponse(
+        collection=result["collection"],
+        indexed=result["indexed"],
+        skipped=result["skipped"],
+        vectorSize=result["vectorSize"],
+    )
+
+
+@router.post("/trusted-knowledge/index-all")
+async def index_all_trusted_knowledge(
+    request: IndexTrustedKnowledgeRequest,
+    x_service_token: str | None = Header(default=None),
+) -> IndexPostsResponse:
+    _validate_service_token(x_service_token)
+
+    from app.prototypes.trusted_knowledge.internal_api import fetch_indexable_trusted_chunks
+    from app.prototypes.trusted_knowledge.service import index_trusted_chunks
+
+    total_indexed = 0
+    batches = 0
+    offset = 0
+    collection: str | None = None
+
+    while True:
+        chunks = await fetch_indexable_trusted_chunks(limit=request.batch_size, offset=offset)
+        if not chunks:
+            break
+
+        result = await asyncio.to_thread(
+            index_trusted_chunks,
+            chunks,
+            recreate_collection=(batches == 0),
+        )
+        collection = result["collection"]
+        total_indexed += int(result["indexed"])
+        batches += 1
+        offset += len(chunks)
+
+        if len(chunks) < request.batch_size:
+            break
+
+    return IndexPostsResponse(
+        total_indexed=total_indexed,
+        batches=batches,
+        collection=collection or settings.qdrant_trusted_knowledge_collection,
     )

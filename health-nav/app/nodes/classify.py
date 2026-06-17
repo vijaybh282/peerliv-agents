@@ -21,6 +21,7 @@ Classify the user's message into exactly one intent:
 
 - find_community: user wants to know which health community/category fits
 - search_posts: user wants to find discussions, experiences, or posts
+- health_education: user asks for general educational health information, terminology, doctor-routing, appointment preparation, or safe lifestyle context
 - rewrite_post: user wants help rewriting, improving, or clarifying a draft/post
 - crisis_or_safety: user shows self-harm risk, extreme distress, or urgent safety concern
 - unknown: none of the above
@@ -33,7 +34,7 @@ Examples:
 - "Which community should I post this in?" => find_community
 
 Return strict JSON only in this format:
-{"intent":"find_community|search_posts|rewrite_post|crisis_or_safety|unknown"}
+{"intent":"find_community|search_posts|health_education|rewrite_post|crisis_or_safety|unknown"}
 
 User message:
 """
@@ -54,6 +55,23 @@ async def classify_intent(state: AgentState) -> dict:
             "intent": "crisis_or_safety",
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_crisis_override"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
+    if state.safety_metadata.get("redFlagCategory"):
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            "crisis_or_safety",
+            "red_flag_override",
+            0,
+        )
+        return {
+            "intent": "crisis_or_safety",
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_red_flag_override"],
             "tool_usage": state.tool_usage,
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
@@ -110,6 +128,24 @@ async def classify_intent(state: AgentState) -> dict:
             "intent": explicit_intent,
             "use_case": state.use_case,
             "steps": state.steps + ["classify_intent_explicit_task_rule"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
+    educational_intent = _classify_health_education_request(state.request.message)
+    if educational_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            educational_intent,
+            "health_education_rule",
+            round((time.perf_counter() - classification_started_at) * 1000),
+        )
+        return {
+            "intent": educational_intent,
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_health_education_rule"],
             "tool_usage": state.tool_usage,
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
@@ -226,6 +262,7 @@ async def classify_intent(state: AgentState) -> dict:
         allowed = {
             "find_community",
             "search_posts",
+            "health_education",
             "rewrite_post",
             "crisis_or_safety",
             "unknown",
@@ -314,6 +351,21 @@ def _classify_explicit_supported_task(message: str | None) -> str | None:
     ):
         return "rewrite_post"
 
+    return None
+
+
+def _classify_health_education_request(message: str | None) -> str | None:
+    text = re.sub(r"\s+", " ", message or "").strip().lower()
+    if not text:
+        return None
+    if re.search(r"\b(search|find|show)\s+(posts?|discussions?|threads?)\b", text):
+        return None
+    if re.search(
+        r"\b(what is|what are|what does .* mean|why does|why do|when to see|when should .* see|questions? to ask|what to track|how to prepare|doctor mean|hba1c|tsh|t3|t4|pcos|hypothyroidism|anxiety|panic attack|insulin resistance|ovulation|ssri)\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return "health_education"
     return None
 
 

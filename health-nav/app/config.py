@@ -56,7 +56,11 @@ class Settings:
     qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
     qdrant_posts_collection: str = os.getenv(
         "QDRANT_POSTS_COLLECTION",
-        "peerliv_posts_semantic_dev",
+        os.getenv("RAG_PEER_POSTS_COLLECTION", "peerliv_peer_posts"),
+    )
+    qdrant_trusted_knowledge_collection: str = os.getenv(
+        "QDRANT_TRUSTED_KNOWLEDGE_COLLECTION",
+        os.getenv("RAG_TRUSTED_KNOWLEDGE_COLLECTION", "peerliv_trusted_knowledge"),
     )
     qdrant_timeout_seconds: float = float(os.getenv("QDRANT_TIMEOUT_SECONDS", "2.0"))
     search_posts_timeout_seconds: float = float(
@@ -71,6 +75,43 @@ class Settings:
     hybrid_search_qdrant_weight: float = float(
         os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", "1.0")
     )
+
+    rag_mode_default: str = os.getenv("RAG_MODE_DEFAULT", "dual_trusted_peer")
+    rag_peer_posts_enabled: bool = os.getenv("RAG_PEER_POSTS_ENABLED", "true").lower() == "true"
+    rag_peer_posts_top_k: int = int(os.getenv("RAG_PEER_POSTS_TOP_K", "5"))
+    rag_peer_posts_candidate_top_k: int = int(os.getenv("RAG_PEER_POSTS_CANDIDATE_TOP_K", "20"))
+    rag_trusted_knowledge_enabled: bool = (
+        os.getenv("RAG_TRUSTED_KNOWLEDGE_ENABLED", "true").lower() == "true"
+    )
+    rag_trusted_knowledge_top_k: int = int(os.getenv("RAG_TRUSTED_KNOWLEDGE_TOP_K", "3"))
+    rag_trusted_knowledge_candidate_top_k: int = int(
+        os.getenv("RAG_TRUSTED_KNOWLEDGE_CANDIDATE_TOP_K", "20")
+    )
+    rag_trusted_require_approved_review: bool = (
+        os.getenv("RAG_TRUSTED_REQUIRE_APPROVED_REVIEW", "true").lower() == "true"
+    )
+    rag_trusted_enforce_refresh_date: bool = (
+        os.getenv("RAG_TRUSTED_ENFORCE_REFRESH_DATE", "true").lower() == "true"
+    )
+    rag_reranking_mode: str = os.getenv("RAG_RERANKING_MODE", "deterministic")
+    rag_enable_llm_reranker: bool = os.getenv("RAG_ENABLE_LLM_RERANKER", "false").lower() == "true"
+    rag_separate_peer_and_trusted_sections: bool = (
+        os.getenv("RAG_SEPARATE_PEER_AND_TRUSTED_SECTIONS", "true").lower() == "true"
+    )
+    rag_show_sources: bool = os.getenv("RAG_SHOW_SOURCES", "true").lower() == "true"
+    rag_show_why_matched: bool = os.getenv("RAG_SHOW_WHY_MATCHED", "true").lower() == "true"
+    rag_include_safety_note: bool = os.getenv("RAG_INCLUDE_SAFETY_NOTE", "true").lower() == "true"
+    rag_skip_retrieval_on_red_flag: bool = (
+        os.getenv("RAG_SKIP_RETRIEVAL_ON_RED_FLAG", "true").lower() == "true"
+    )
+    rag_prohibit_diagnosis: bool = os.getenv("RAG_PROHIBIT_DIAGNOSIS", "true").lower() == "true"
+    rag_prohibit_dosage_advice: bool = (
+        os.getenv("RAG_PROHIBIT_DOSAGE_ADVICE", "true").lower() == "true"
+    )
+    rag_prohibit_personal_lab_interpretation: bool = (
+        os.getenv("RAG_PROHIBIT_PERSONAL_LAB_INTERPRETATION", "true").lower() == "true"
+    )
+    rag_hard_budget_exceeded: bool = os.getenv("RAG_HARD_BUDGET_EXCEEDED", "false").lower() == "true"
 
 
 settings = Settings()

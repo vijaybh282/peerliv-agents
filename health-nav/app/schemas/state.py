@@ -26,6 +26,8 @@ class AgentState(BaseModel):
     tool_timing_details: list[dict[str, Any]] = Field(default_factory=list)
     llm_calls: list[dict[str, Any]] = Field(default_factory=list)
     search_debug: dict[str, Any] = Field(default_factory=dict)
+    rag_diagnostics: dict[str, Any] = Field(default_factory=dict)
+    safety_metadata: dict[str, Any] = Field(default_factory=dict)
     resolved: bool = False
     resolution_reason: str | None = None
     no_result: bool = False

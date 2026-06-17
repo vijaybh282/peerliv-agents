@@ -22,6 +22,13 @@ from app.prototypes.semantic_posts.qdrant_store import (
     upsert_posts,
 )
 from app.prototypes.semantic_posts.text import build_post_embedding_text, normalize_text
+from app.services.search_topic_map import (
+    DetectedSearchTopic,
+    ResultTopicEvaluation,
+    detect_search_topic,
+    evaluate_result,
+    evaluate_search_quality,
+)
 
 DELETE_EVENTS = {"PostDeleted", "PostModerationStatusChanged"}
 UPSERT_EVENTS = {"PostPublished", "PostUpdated", "PostModerationStatusChanged"}
@@ -50,9 +57,18 @@ class SemanticSearchDiagnostics:
     cache_key_version: str = SEMANTIC_CACHE_VERSION
     fallback_used: bool = False
     fallback_reason: str | None = None
+    excluded_post_ids: tuple[str, ...] = ()
+    excluded_result_count: int = 0
     quality_label: str = "not_evaluated"
+    detected_topic: str | None = None
+    primary_community: str | None = None
+    secondary_topics: tuple[str, ...] = ()
+    expected_terms: tuple[str, ...] = ()
     matched_terms: tuple[str, ...] = ()
     unmatched_expected_terms: tuple[str, ...] = ()
+    quality_score: int = 0
+    quality_reason: str = ""
+    result_evaluations: tuple[dict[str, Any], ...] = ()
     error_type: str | None = None
     query_vector_size: int | None = None
 
@@ -76,9 +92,18 @@ class SemanticSearchDiagnostics:
             "cacheKeyVersion": self.cache_key_version,
             "fallbackUsed": self.fallback_used,
             "fallbackReason": self.fallback_reason,
+            "excludedPostIds": list(self.excluded_post_ids),
+            "excludedResultCount": self.excluded_result_count,
             "qualityLabel": self.quality_label,
+            "detectedTopic": self.detected_topic,
+            "primaryCommunity": self.primary_community,
+            "secondaryTopics": list(self.secondary_topics),
+            "expectedTerms": list(self.expected_terms),
             "matchedTerms": list(self.matched_terms),
             "unmatchedExpectedTerms": list(self.unmatched_expected_terms),
+            "qualityScore": self.quality_score,
+            "qualityReason": self.quality_reason,
+            "resultEvaluations": list(self.result_evaluations),
             "errorType": self.error_type,
             "queryVectorSize": self.query_vector_size,
         }
@@ -193,12 +218,14 @@ def semantic_search_posts(
     top_k: int,
     community_id: str | None = None,
     collection_name: str | None = None,
+    exclude_post_ids: list[str] | None = None,
 ) -> list[SemanticPostResult]:
     return semantic_search_posts_with_diagnostics(
         query=query,
         top_k=top_k,
         community_id=community_id,
         collection_name=collection_name,
+        exclude_post_ids=exclude_post_ids,
     ).items
 
 
@@ -208,8 +235,10 @@ def semantic_search_posts_with_diagnostics(
     top_k: int,
     community_id: str | None = None,
     collection_name: str | None = None,
+    exclude_post_ids: list[str] | None = None,
 ) -> SemanticSearchResponse:
     clean_query = normalize_text(query)
+    excluded_ids = _normalize_excluded_post_ids(exclude_post_ids)
     if not clean_query:
         return SemanticSearchResponse(
             items=[],
@@ -217,7 +246,7 @@ def semantic_search_posts_with_diagnostics(
         )
 
     cache_started_at = time.perf_counter()
-    result_cache_key = _semantic_search_cache_key(clean_query, community_id, top_k)
+    result_cache_key = _semantic_search_cache_key(clean_query, community_id, top_k, excluded_ids)
     cached_response = SEMANTIC_SEARCH_CACHE.get(result_cache_key)
     cache_lookup_ms = round((time.perf_counter() - cache_started_at) * 1000)
     if cached_response is not None:
@@ -291,16 +320,24 @@ def semantic_search_posts_with_diagnostics(
                 cache_key_version=SEMANTIC_CACHE_VERSION,
                 fallback_used=False,
                 fallback_reason=_failure_reason(exc),
+                excluded_post_ids=excluded_ids,
+                excluded_result_count=0,
                 quality_label="no_result",
                 error_type=type(exc).__name__,
                 query_vector_size=len(query_vector),
             ),
         ) from exc
     mapping_started_at = time.perf_counter()
-    ranked_results = _rerank_and_validate(raw_results, clean_query, community_id)
-    results = ranked_results[:top_k]
+    detected_topic = detect_search_topic(clean_query)
+    ranked_results = _rerank_and_validate(raw_results, clean_query, community_id, detected_topic)
+    excluded_set = set(excluded_ids)
+    available_results = [
+        result for result in ranked_results if result.post_id not in excluded_set
+    ]
+    excluded_result_count = len(ranked_results) - len(available_results)
+    results = available_results[:top_k]
     qdrant_result_mapping_ms = round((time.perf_counter() - mapping_started_at) * 1000)
-    matched_terms, unmatched_terms = _term_coverage(results, clean_query)
+    quality = evaluate_search_quality(clean_query, results)
     diagnostics = SemanticSearchDiagnostics(
         embedding_ms=embedding_ms,
         embedding_cache_hit=embedding_cache_hit,
@@ -319,9 +356,20 @@ def semantic_search_posts_with_diagnostics(
         cache_key_version=SEMANTIC_CACHE_VERSION,
         fallback_used=False,
         fallback_reason=None,
-        quality_label=_quality_label(results, matched_terms),
-        matched_terms=tuple(matched_terms),
-        unmatched_expected_terms=tuple(unmatched_terms),
+        excluded_post_ids=excluded_ids,
+        excluded_result_count=excluded_result_count,
+        quality_label=quality.qualityLabel,
+        detected_topic=quality.detectedTopic.primaryTopic if quality.detectedTopic else None,
+        primary_community=quality.detectedTopic.primaryHint.canonicalCommunity
+        if quality.detectedTopic
+        else None,
+        secondary_topics=quality.detectedTopic.secondaryTopics if quality.detectedTopic else (),
+        expected_terms=quality.detectedTopic.expectedTerms if quality.detectedTopic else (),
+        matched_terms=tuple(quality.matchedTerms),
+        unmatched_expected_terms=tuple(quality.unmatchedExpectedTerms),
+        quality_score=quality.qualityScore,
+        quality_reason=quality.qualityReason,
+        result_evaluations=tuple(item.to_dict() for item in quality.resultEvaluations),
         query_vector_size=len(query_vector),
     )
     SEMANTIC_SEARCH_CACHE.set(
@@ -357,106 +405,67 @@ def _semantic_search_cache_key(
     normalized_query: str,
     community_id: str | None,
     top_k: int,
+    exclude_post_ids: tuple[str, ...] = (),
 ) -> str:
     community_key = community_id or "all"
+    excluded_key = sha256_hex("|".join(exclude_post_ids)) if exclude_post_ids else "none"
     return (
         f"semantic-search:v1:{_embedding_model_key()}:"
-        f"{sha256_hex(normalized_query)}:{community_key}:{top_k}:{SEMANTIC_CACHE_VERSION}"
+        f"{sha256_hex(normalized_query)}:{community_key}:{top_k}:{excluded_key}:{SEMANTIC_CACHE_VERSION}"
     )
+
+
+def _normalize_excluded_post_ids(values: list[str] | None) -> tuple[str, ...]:
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for value in values or []:
+        post_id = str(value or "").strip()
+        if not post_id or post_id in seen:
+            continue
+        seen.add(post_id)
+        normalized.append(post_id)
+    return tuple(normalized)
 
 
 def _rerank_and_validate(
     results: Sequence[SemanticPostResult],
     query: str,
     community_id: str | None,
+    detected_topic: DetectedSearchTopic | None,
 ) -> list[SemanticPostResult]:
-    normalized_query = normalize_text(query).lower()
-    terms = [term for term in normalized_query.split() if len(term) >= 3]
-
-    exact_query_phrases = [phrase for phrase in {normalized_query} if len(phrase) >= 4]
-    phrase_aliases = {
-        "hair fall": ["hair loss", "hair shedding", "scalp", "dandruff", "alopecia"],
-        "acne": ["acne", "skincare", "skin", "pimples", "breakouts", "dermatologist"],
-        "sleep": ["sleep", "insomnia", "fatigue", "rest"],
-        "thyroid": ["thyroid", "hypothyroidism", "hashimoto", "tsh", "brain fog", "fatigue"],
-    }
-    for term in list(terms):
-        for alias in phrase_aliases.get(term, []):
-            if alias not in exact_query_phrases:
-                exact_query_phrases.append(alias)
-
     def relevance(result: SemanticPostResult) -> tuple[int, float, int]:
-        searchable = normalize_text(
-            " ".join([result.title, result.excerpt, " ".join(result.tags)])
-        ).lower()
-        community = normalize_text(
-            f"{result.community_id} {result.community_name}"
-        ).lower()
-        matched_terms = sum(1 for term in terms if term in searchable or term in community)
-        title_tag_boost = sum(
-            1
-            for term in terms
-            if term in normalize_text(f"{result.title} {' '.join(result.tags)}").lower()
+        evaluation = evaluate_result(result, detected_topic)
+        community_filter_boost = 2 if community_id and result.community_id == community_id else 0
+        return (
+            evaluation.relevanceScore + community_filter_boost,
+            result.score,
+            len(evaluation.matchedTerms),
         )
-        exact_phrase_boost = sum(
-            2
-            for phrase in exact_query_phrases
-            if phrase in searchable or phrase in community
-        )
-        community_score = 2 if community_id and result.community_id == community_id else 0
-        community_penalty = -2 if community_id and result.community_id != community_id else 0
-        recency_boost = 0
-        created_at = normalize_text(result.created_at)
-        if created_at:
-            recency_boost = 1
-        score = matched_terms * 3 + title_tag_boost * 2 + exact_phrase_boost + community_score + community_penalty + recency_boost
-        return (score, result.score, matched_terms)
 
-    return sorted(results, key=relevance, reverse=True)
+    ranked = sorted(results, key=relevance, reverse=True)
+    return [_with_peer_match_metadata(result, detected_topic) for result in ranked]
 
 
-def _expected_terms(query: str) -> list[str]:
-    normalized = normalize_text(query).lower()
-    terms = [term for term in normalized.split() if len(term) >= 3]
-    expansions = {
-        "hair": ["hair fall", "hair loss", "scalp", "dandruff", "alopecia", "minoxidil", "dermatologist"],
-        "fall": ["hair fall", "hair loss", "scalp", "dandruff", "alopecia", "minoxidil", "dermatologist"],
-        "acne": ["acne", "skincare", "skin", "pimples", "breakouts", "dermatologist"],
-        "sleep": ["sleep", "insomnia", "tired", "fatigue", "rest"],
-    }
-    for term in list(terms):
-        for expansion in expansions.get(term, []):
-            if expansion not in terms:
-                terms.append(expansion)
-    return terms
-
-
-def _term_coverage(
-    results: Sequence[SemanticPostResult],
-    query: str,
-) -> tuple[list[str], list[str]]:
-    expected = _expected_terms(query)
-    haystack = normalize_text(
-        " ".join(
-            " ".join([item.title, item.excerpt, item.community_name, " ".join(item.tags)])
-            for item in results
-        )
-    ).lower()
-    matched = [term for term in expected if term in haystack]
-    unmatched = [term for term in expected if term not in haystack]
-    return matched, unmatched
-
-
-def _quality_label(
-    results: Sequence[SemanticPostResult],
-    matched_terms: Sequence[str],
-) -> str:
-    if not results:
-        return "no_result"
-    if len(matched_terms) >= 2:
-        return "good_result"
-    if not matched_terms:
-        return "false_positive"
-    if (results[0].score if results else 0) < 0.35:
-        return "weak_result"
-    return "good_result"
+def _with_peer_match_metadata(
+    result: SemanticPostResult,
+    detected_topic: DetectedSearchTopic | None,
+) -> SemanticPostResult:
+    evaluation = evaluate_result(result, detected_topic)
+    matched_display = ", ".join(evaluation.matchedTerms[:5]) if evaluation.matchedTerms else "semantic similarity"
+    return replace(
+        result,
+        source_type="peer_post",
+        trust_level="peer_experience",
+        category="peer_post",
+        allowed_answer_behavior="peer_support_only",
+        rerank_score=round(evaluation.relevanceScore + result.score, 4),
+        matched_terms=evaluation.matchedTerms,
+        matched_strong_terms=evaluation.matchedStrongTerms,
+        matched_related_terms=evaluation.matchedRelatedTerms,
+        negative_matches=evaluation.negativeMatches,
+        community_match_type=evaluation.communityMatchType,
+        relevance_score=evaluation.relevanceScore,
+        relevance_label=evaluation.label,
+        relevance_reason=evaluation.reason,
+        why_matched=f"Matched terms: {matched_display}. {evaluation.reason}".strip(),
+    )

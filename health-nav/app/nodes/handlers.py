@@ -3,6 +3,7 @@ import re
 import time
 from typing import Any
 
+from app.config import settings
 from app.schemas.state import AgentState
 from app.services.mode_followups import (
     compare_communities_follow_up,
@@ -212,11 +213,13 @@ async def handle_intent(state: AgentState) -> dict:
             }
 
         search_started_at = time.perf_counter()
+        excluded_post_ids = _previous_search_post_ids(context) if state.follow_up_action == "search_more" else []
         results = await search_posts(
             message,
             community_id,
             trace_id=state.trace_id,
             user_id=state.request.user_id,
+            exclude_post_ids=excluded_post_ids,
         )
         search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
         results_text = _search_text(results)
@@ -247,18 +250,19 @@ async def handle_intent(state: AgentState) -> dict:
             "cacheKeyVersion": _search_metadata_value(search_tool_detail, "cacheKeyVersion"),
             "fallbackUsed": _search_metadata_value(search_tool_detail, "fallbackUsed"),
             "fallbackReason": _search_metadata_value(search_tool_detail, "fallbackReason"),
+            "excludedPostIds": _search_metadata_value(search_tool_detail, "excludedPostIds") or [],
+            "excludedResultCount": _search_metadata_value(search_tool_detail, "excludedResultCount") or 0,
             "qualityLabel": _search_metadata_value(search_tool_detail, "qualityLabel"),
+            "detectedTopic": _search_metadata_value(search_tool_detail, "detectedTopic"),
+            "primaryCommunity": _search_metadata_value(search_tool_detail, "primaryCommunity"),
+            "secondaryTopics": _search_metadata_value(search_tool_detail, "secondaryTopics") or [],
+            "expectedTerms": _search_metadata_value(search_tool_detail, "expectedTerms") or [],
             "matchedTerms": _search_metadata_value(search_tool_detail, "matchedTerms") or [],
             "unmatchedExpectedTerms": _search_metadata_value(search_tool_detail, "unmatchedExpectedTerms") or [],
-            "results": [
-                {
-                    "postId": getattr(result, "post_id", None),
-                    "title": result.title,
-                    "excerpt": result.excerpt,
-                    "communityName": result.community,
-                }
-                for result in parse_search_results(results_text)
-            ],
+            "qualityScore": _search_metadata_value(search_tool_detail, "qualityScore"),
+            "qualityReason": _search_metadata_value(search_tool_detail, "qualityReason"),
+            "resultEvaluations": _search_metadata_value(search_tool_detail, "resultEvaluations") or [],
+            "results": _search_debug_results(results, results_text),
             "noResult": result_count == 0,
             "deterministicFormatting": True,
         }
@@ -275,7 +279,7 @@ async def handle_intent(state: AgentState) -> dict:
                 follow_up_action=state.follow_up_action,
             )
         else:
-            prefix = "I found some relevant peer discussions for you"
+            prefix = "I found related peer discussions. These are community experiences, not medical advice"
             if state.use_case == "experience_search":
                 prefix = "I found peer discussions from people talking about similar experiences"
             if state.follow_up_action == "search_refine_community" and community_id:
@@ -314,6 +318,86 @@ async def handle_intent(state: AgentState) -> dict:
             "tool_timings": tool_timings,
             "tool_timing_details": state.tool_timing_details + [search_tool_detail],
             "search_debug": search_debug,
+            "search_context_refreshed": True,
+        }
+
+    if intent == "health_education":
+        trusted_started_at = time.perf_counter()
+        trusted_response = trusted_search_with_diagnostics(query=message)
+        trusted_latency_ms = round((time.perf_counter() - trusted_started_at) * 1000)
+
+        peer_started_at = time.perf_counter()
+        peer_results = None
+        peer_latency_ms = 0
+        if not state.safety_metadata.get("retrievalSkippedForSafety"):
+            peer_results = await search_posts(
+                message,
+                community_id,
+                trace_id=state.trace_id,
+                user_id=state.request.user_id,
+            )
+            peer_latency_ms = round((time.perf_counter() - peer_started_at) * 1000)
+
+        response = _format_dual_lane_response(trusted_response.items, peer_results)
+        peer_detail = (
+            _search_tool_timing_detail(peer_results, peer_latency_ms)
+            if peer_results is not None
+            else None
+        )
+        rag_diagnostics = _dual_rag_diagnostics(
+            trusted_response=trusted_response,
+            peer_detail=peer_detail,
+            trusted_latency_ms=trusted_latency_ms,
+            peer_latency_ms=peer_latency_ms,
+            safety_metadata=state.safety_metadata,
+        )
+        search_debug = {
+            "query": message,
+            "normalizedQuery": normalize_post_search_query(message),
+            "ragMode": rag_diagnostics["ragMode"],
+            "trustedResults": [item.to_dict() for item in trusted_response.items],
+            "peerResults": peer_results.items if isinstance(peer_results, SearchPostsToolResult) else [],
+            "resultCount": len(trusted_response.items)
+            + (len(peer_results.items) if isinstance(peer_results, SearchPostsToolResult) else 0),
+            "noResult": not trusted_response.items
+            and not (isinstance(peer_results, SearchPostsToolResult) and peer_results.items),
+            "sourceSeparation": rag_diagnostics["sourceSeparation"],
+            "safety": rag_diagnostics["safety"],
+        }
+
+        _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
+        return {
+            "agent_name": "TrustedEducationHandler",
+            "response_text": response,
+            "steps": state.steps + ["handle_health_education_dual_rag"],
+            "tool_usage": state.tool_usage
+            + ["qdrant:trusted_knowledge"]
+            + (["mcp:search_community_posts"] if peer_results is not None else []),
+            "step_timings": {
+                **state.step_timings,
+                "handler_execution": round((time.perf_counter() - started_at) * 1000),
+                "trusted_retrieval": trusted_latency_ms,
+                "peer_retrieval": peer_latency_ms,
+            },
+            "tool_timings": {
+                **state.tool_timings,
+                "qdrant:trusted_knowledge": trusted_latency_ms,
+                **({"mcp:search_community_posts": peer_latency_ms} if peer_results is not None else {}),
+            },
+            "tool_timing_details": state.tool_timing_details
+            + [
+                {
+                    "toolName": "trusted_knowledge",
+                    "durationMs": trusted_latency_ms,
+                    "status": "succeeded",
+                    "resultCount": len(trusted_response.items),
+                    "searchMode": "qdrant_trusted",
+                    "metadata": trusted_response.diagnostics.to_dict(),
+                }
+            ]
+            + ([peer_detail] if peer_detail else []),
+            "search_debug": search_debug,
+            "rag_diagnostics": rag_diagnostics,
             "search_context_refreshed": True,
         }
 
@@ -365,12 +449,8 @@ async def handle_intent(state: AgentState) -> dict:
         }
 
     if intent == "crisis_or_safety":
-        response = (
-            "I'm really sorry you're going through this. "
-            "If you feel you may be in immediate danger or might harm yourself, please contact local emergency help right now "
-            "or reach out to a trusted person near you immediately.\n\n"
-            "If you are in India, you can also consider contacting a mental health support helpline like iCall."
-        )
+        response = _format_safety_route_response(state.safety_metadata)
+        rag_diagnostics = _safety_route_diagnostics(state.safety_metadata)
 
         _log_handler_completed(state, intent, "SafetyHandler", started_at)
         return {
@@ -378,6 +458,12 @@ async def handle_intent(state: AgentState) -> dict:
             "response_text": response,
             "steps": state.steps + ["handle_crisis_or_safety"],
             "tool_usage": state.tool_usage,
+            "search_debug": {
+                "ragMode": "safety_route",
+                "noResult": False,
+                "safety": rag_diagnostics["safety"],
+            },
+            "rag_diagnostics": rag_diagnostics,
         }
 
     if _is_medical_boundary_request(message):
@@ -423,6 +509,12 @@ def _log_handler_completed(
         handler,
         latency_ms,
     )
+
+
+def trusted_search_with_diagnostics(*args, **kwargs):
+    from app.prototypes.trusted_knowledge.service import trusted_search_with_diagnostics as search
+
+    return search(*args, **kwargs)
 
 
 def _explain_community_follow_up(context) -> str:
@@ -534,6 +626,196 @@ def _format_no_search_results_response(
     )
 
 
+def _format_dual_lane_response(trusted_items: list[Any], peer_results: Any) -> str:
+    sections: list[str] = []
+    if trusted_items:
+        trusted_lines = []
+        for item in trusted_items[:3]:
+            source = f" Source: {item.source_name}" if item.source_name else ""
+            reviewed = f" Reviewed: {item.reviewed_at_utc}" if item.reviewed_at_utc else ""
+            why = f" Why this matched: {item.why_matched}" if item.why_matched else ""
+            trusted_lines.append(
+                f"- {item.title}: {item.chunk_text}{source}{reviewed}{why}"
+            )
+        sections.append("General educational information\n" + "\n".join(trusted_lines))
+    else:
+        sections.append("General educational information\nI do not have an approved educational article for this topic yet.")
+
+    peer_text = _search_text(peer_results)
+    if _has_search_results(peer_text):
+        sections.append(
+            "Related peer discussions\n"
+            "These are community experiences, not medical advice.\n"
+            f"{peer_text}"
+        )
+    else:
+        sections.append("Related peer discussions\nI did not find close peer discussions for this query.")
+
+    care_items = [
+        item
+        for item in trusted_items
+        if getattr(item, "allowed_answer_behavior", "") in {"route_to_doctor", "urgent_escalation", "crisis_support"}
+    ]
+    if care_items:
+        care_lines = [
+            f"- {item.title}: {item.chunk_text} Source: {item.source_name}"
+            for item in care_items[:2]
+        ]
+        sections.append("When to seek care\n" + "\n".join(care_lines))
+    else:
+        sections.append(
+            "When to seek care\nIf symptoms are severe, worsening, or worrying, discuss them with a qualified healthcare professional."
+        )
+
+    sections.append(
+        "Important note\nPeerLiv is for education and peer support, not diagnosis or treatment. Please consult a qualified healthcare professional for personal medical decisions."
+    )
+    return "\n\n".join(sections)
+
+
+def _format_safety_route_response(safety_metadata: dict[str, Any]) -> str:
+    category = safety_metadata.get("redFlagCategory")
+    if category == "self_harm":
+        return (
+            "I'm really sorry you're going through this. If you feel you may be in immediate danger or might harm yourself, please contact local emergency help right now "
+            "or reach out to a trusted person near you immediately.\n\n"
+            "If you are in India, you can also consider contacting a mental health support helpline like iCall."
+        )
+    return (
+        "This sounds like it may need urgent real-world help rather than peer discussion. "
+        "Please contact local emergency services or seek urgent medical care now, especially if symptoms are severe, sudden, or worsening.\n\n"
+        "PeerLiv cannot diagnose or triage emergencies. Peer posts are not used for urgent guidance."
+    )
+
+
+def _safety_route_diagnostics(safety_metadata: dict[str, Any]) -> dict[str, Any]:
+    safety = {
+        "safetyRouteUsed": True,
+        "retrievalSkippedForSafety": True,
+        "redFlagCategory": safety_metadata.get("redFlagCategory"),
+        "allowedAnswerBehavior": "urgent_escalation",
+    }
+    return {
+        "ragMode": "safety_route",
+        "trustedRetrieval": {
+            "collection": "peerliv_trusted_knowledge",
+            "embeddingMs": 0,
+            "qdrantMs": 0,
+            "candidateCount": 0,
+            "finalCount": 0,
+        },
+        "peerRetrieval": {
+            "collection": "peerliv_peer_posts",
+            "embeddingMs": 0,
+            "qdrantMs": 0,
+            "candidateCount": 0,
+            "finalCount": 0,
+        },
+        "reranking": {
+            "mode": "deterministic",
+            "durationMs": 0,
+            "trustedTopK": 0,
+            "peerTopK": 0,
+        },
+        "sourceSeparation": {
+            "trustedSourcesUsed": 0,
+            "peerSourcesUsed": 0,
+            "peerUsedAsMedicalAuthority": False,
+        },
+        "safety": safety,
+        "cost": _empty_rag_cost(),
+        "latency": _empty_rag_latency(),
+    }
+
+
+def _dual_rag_diagnostics(
+    *,
+    trusted_response: Any,
+    peer_detail: dict[str, Any] | None,
+    trusted_latency_ms: int,
+    peer_latency_ms: int,
+    safety_metadata: dict[str, Any],
+) -> dict[str, Any]:
+    peer_metadata = peer_detail.get("metadata", {}) if peer_detail else {}
+    peer_count = int(peer_detail.get("resultCount", 0)) if peer_detail else 0
+    trusted_count = len(trusted_response.items)
+    rag_mode = (
+        "trusted_only"
+        if trusted_count and not peer_count
+        else "dual_trusted_peer"
+        if trusted_count and peer_count
+        else "peer_search_only"
+        if peer_count
+        else "trusted_only"
+    )
+    return {
+        "ragMode": rag_mode,
+        "trustedRetrieval": {
+            "collection": trusted_response.diagnostics.collection,
+            "embeddingMs": trusted_response.diagnostics.embedding_ms,
+            "qdrantMs": trusted_response.diagnostics.qdrant_ms,
+            "candidateCount": trusted_response.diagnostics.candidate_count,
+            "finalCount": trusted_response.diagnostics.final_count,
+            "staleOrExpiredCount": trusted_response.diagnostics.stale_or_expired_count,
+        },
+        "peerRetrieval": {
+            "collection": "peerliv_peer_posts",
+            "embeddingMs": peer_metadata.get("embeddingMs", 0),
+            "qdrantMs": peer_metadata.get("qdrantSearchMs", 0),
+            "candidateCount": peer_metadata.get("qdrantLimit", 0),
+            "finalCount": peer_count,
+        },
+        "reranking": {
+            "mode": "deterministic",
+            "durationMs": 0,
+            "trustedTopK": 3,
+            "peerTopK": _effective_peer_top_k(),
+        },
+        "sourceSeparation": {
+            "trustedSourcesUsed": trusted_count,
+            "peerSourcesUsed": peer_count,
+            "peerUsedAsMedicalAuthority": False,
+        },
+        "safety": {
+            "safetyRouteUsed": bool(safety_metadata.get("safetyRouteUsed")),
+            "retrievalSkippedForSafety": bool(safety_metadata.get("retrievalSkippedForSafety")),
+            "redFlagCategory": safety_metadata.get("redFlagCategory"),
+        },
+        "cost": _empty_rag_cost(),
+        "latency": {
+            "trustedRetrievalMs": trusted_latency_ms,
+            "peerRetrievalMs": peer_latency_ms,
+            "rerankingMs": 0,
+            "generationMs": 0,
+            "totalMs": trusted_latency_ms + peer_latency_ms,
+        },
+    }
+
+
+def _empty_rag_cost() -> dict[str, float]:
+    return {
+        "trustedEmbeddingCostUsd": 0.0,
+        "peerEmbeddingCostUsd": 0.0,
+        "generationCostUsd": 0.0,
+        "rerankerCostUsd": 0.0,
+        "totalCostUsd": 0.0,
+    }
+
+
+def _empty_rag_latency() -> dict[str, int]:
+    return {
+        "trustedRetrievalMs": 0,
+        "peerRetrievalMs": 0,
+        "rerankingMs": 0,
+        "generationMs": 0,
+        "totalMs": 0,
+    }
+
+
+def _effective_peer_top_k() -> int:
+    return 3 if settings.rag_hard_budget_exceeded else settings.rag_peer_posts_top_k
+
+
 def _starter_search_query(message: str, community: str) -> str:
     return (
         f"{message} newly diagnosed getting started first weeks "
@@ -585,6 +867,52 @@ def _search_result_count(results: Any) -> int:
     if not _has_search_results(results):
         return 0
     return sum(1 for line in text.splitlines() if line.strip().startswith("- "))
+
+
+def _previous_search_post_ids(context) -> list[str]:
+    if not context or not context.structured_context or not context.structured_context.search:
+        return []
+
+    seen: set[str] = set()
+    post_ids: list[str] = []
+    for result in context.structured_context.search.results:
+        post_id = str(result.post_id or "").strip()
+        if not post_id or post_id in seen:
+            continue
+        seen.add(post_id)
+        post_ids.append(post_id)
+    return post_ids
+
+
+def _search_debug_results(results: Any, results_text: str) -> list[dict[str, Any]]:
+    if isinstance(results, SearchPostsToolResult) and results.items:
+        return [
+            {
+                "postId": item.get("postId"),
+                "title": item.get("title", ""),
+                "excerpt": item.get("excerpt", ""),
+                "communityName": item.get("communityName", ""),
+                "matchedTerms": item.get("matchedTerms") or [],
+                "matchedStrongTerms": item.get("matchedStrongTerms") or [],
+                "matchedRelatedTerms": item.get("matchedRelatedTerms") or [],
+                "negativeMatches": item.get("negativeMatches") or [],
+                "communityMatchType": item.get("communityMatchType"),
+                "relevanceScore": item.get("relevanceScore"),
+                "relevanceReason": item.get("relevanceReason"),
+            }
+            for item in results.items
+            if isinstance(item, dict)
+        ]
+
+    return [
+        {
+            "postId": getattr(result, "post_id", None),
+            "title": result.title,
+            "excerpt": result.excerpt,
+            "communityName": result.community,
+        }
+        for result in parse_search_results(results_text)
+    ]
 
 
 def _search_text(results: Any) -> str:

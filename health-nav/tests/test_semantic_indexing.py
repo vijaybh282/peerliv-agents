@@ -152,6 +152,10 @@ class SemanticIndexingTests(unittest.TestCase):
 
         self.assertEqual(
             [
+                ("test_collection", "sourceType", "keyword"),
+                ("test_collection", "trustLevel", "keyword"),
+                ("test_collection", "category", "keyword"),
+                ("test_collection", "allowedAnswerBehavior", "keyword"),
                 ("test_collection", "communityId", "keyword"),
                 ("test_collection", "status", "keyword"),
                 ("test_collection", "visibility", "keyword"),
@@ -242,6 +246,10 @@ class SemanticIndexingTests(unittest.TestCase):
 
         self.assertEqual(
             [
+                "sourceType",
+                "trustLevel",
+                "category",
+                "allowedAnswerBehavior",
                 "communityId",
                 "status",
                 "visibility",
@@ -283,6 +291,14 @@ class SemanticIndexingTests(unittest.TestCase):
         self.assertTrue(response.diagnostics.sql_hydration_skipped)
         self.assertEqual(1, response.diagnostics.result_count)
         self.assertEqual("20", response.items[0].post_id)
+        self.assertEqual("pcos", response.diagnostics.detected_topic)
+        self.assertEqual("PCOS", response.diagnostics.primary_community)
+        self.assertIn("skin_hair_acne", response.diagnostics.secondary_topics)
+        self.assertEqual("good_result", response.diagnostics.quality_label)
+        self.assertGreaterEqual(response.diagnostics.quality_score, 6)
+        self.assertTrue(response.diagnostics.result_evaluations)
+        self.assertEqual("good_result", response.diagnostics.result_evaluations[0]["label"])
+        self.assertGreaterEqual(response.items[0].relevance_score, 6)
         search.assert_called_once()
 
     def test_hair_fall_query_labels_hair_results_good(self):

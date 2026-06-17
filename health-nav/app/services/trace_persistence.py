@@ -87,6 +87,10 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
         metadata["llmCalls"] = result.llm_calls
     if result.search_debug:
         metadata["searchDebug"] = result.search_debug
+    if result.rag_diagnostics:
+        metadata["ragDiagnostics"] = result.rag_diagnostics
+    if result.safety_metadata:
+        metadata["safety"] = result.safety_metadata
     metadata["agent"] = "health-nav"
     metadata["resolved"] = result.resolved
     metadata["resolutionReason"] = result.resolution_reason

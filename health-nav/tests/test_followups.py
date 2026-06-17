@@ -9,6 +9,7 @@ os.environ["LANGCHAIN_TRACING_V2"] = "false"
 
 from app.graph.workflow import run_workflow
 from app.main import _response_recent_context
+from app.nodes.classify import classify_intent
 from app.schemas.chat import (
     ChatRequest,
     ConversationTurnContext,
@@ -22,6 +23,7 @@ from app.services.mode_followups import (
     suggest_alternative_community,
     summarize_search_follow_up,
 )
+from app.tools.community_tools import SearchPostsToolResult
 
 
 class FollowUpResolutionTests(unittest.TestCase):
@@ -237,6 +239,38 @@ class FollowUpResolutionTests(unittest.TestCase):
             effective_message=message,
             effective_community_id=None,
         )
+
+
+class GuidedModeClassificationTests(unittest.IsolatedAsyncioTestCase):
+    async def test_community_mode_overrides_previous_search_context_for_one_word_condition(self):
+        request = ChatRequest(
+            userId="test-user",
+            message="Find the right community for: acne",
+            mode="find_community",
+            conversationId="test-conversation",
+            recentContext=ConversationTurnContext(
+                traceId="trace-1",
+                conversationId="test-conversation",
+                userMessage="Search posts about acne",
+                assistantResponse="I found peer discussions.",
+                intent="search_posts",
+                agentName="SearchHandler",
+                steps=[],
+                toolUsage=[],
+                startedAtUtc=datetime.now(timezone.utc),
+            ),
+        )
+        state = AgentState(
+            request=request,
+            trace_id="trace-2",
+            effective_message=request.message,
+            effective_community_id=None,
+        )
+
+        result = await classify_intent(state)
+
+        self.assertEqual("find_community", result["intent"])
+        self.assertIn("classify_intent_request_mode", result["steps"])
 
 
 class FollowUpWorkflowMemoryTests(unittest.IsolatedAsyncioTestCase):
@@ -455,6 +489,76 @@ class FollowUpWorkflowMemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("diabetes", args[1])
         self.assertEqual("search_refine_community", result.follow_up_action)
         self.assertTrue(result.search_context_refreshed)
+
+    async def test_search_more_excludes_previous_results_and_carries_deduped_context(self):
+        search_mock = AsyncMock(
+            return_value=SearchPostsToolResult(
+                text="- Breakfast swaps: Oats, eggs, and walks after breakfast. (Diabetes)",
+                items=[
+                    {
+                        "postId": "post-2",
+                        "title": "Breakfast swaps",
+                        "excerpt": "Oats, eggs, and walks after breakfast.",
+                        "communityName": "Diabetes",
+                    }
+                ],
+                timing={
+                    "toolName": "search_community_posts",
+                    "durationMs": 1,
+                    "status": "succeeded",
+                    "resultCount": 1,
+                    "metadata": {
+                        "normalizedQuery": "blood sugar after meals",
+                        "excludedPostIds": ["post-1"],
+                        "excludedResultCount": 1,
+                    },
+                },
+                normalized_query="blood sugar after meals",
+            )
+        )
+        request = ChatRequest(
+            userId="test-user",
+            message="show more like these",
+            conversationId="test-conversation",
+            recentContext=ConversationTurnContext(
+                traceId="trace-1",
+                conversationId="test-conversation",
+                userMessage="Find posts about blood sugar after meals",
+                assistantResponse="I found related peer discussions.",
+                previousIntent="search_posts",
+                intent="search_posts",
+                agentName="SearchHandler",
+                origin="client",
+                structuredContext=StructuredConversationContext(
+                    search=SearchConversationContext(
+                        lastQuery="blood sugar after meals",
+                        communityId=None,
+                        resultCount=1,
+                        results=[
+                            SearchResultContext(
+                                postId="post-1",
+                                title="Meal timing",
+                                excerpt="Dinner timing and glucose readings.",
+                                communityName="Diabetes",
+                            )
+                        ],
+                    )
+                ),
+            ),
+        )
+
+        with patch("app.nodes.handlers.search_posts", search_mock):
+            result = await run_workflow(request, trace_id="trace-2")
+
+        response_context = _response_recent_context(result, datetime.now(timezone.utc))
+        args, kwargs = search_mock.await_args
+
+        self.assertEqual("search_more", result.follow_up_action)
+        self.assertEqual("blood sugar after meals", args[0])
+        self.assertEqual(["post-1"], kwargs["exclude_post_ids"])
+        carried_results = response_context["structuredContext"]["search"]["results"]
+        self.assertEqual(["post-2", "post-1"], [item["postId"] for item in carried_results])
+        self.assertEqual(1, result.search_debug["excludedResultCount"])
 
 
 if __name__ == "__main__":

@@ -51,6 +51,10 @@ class IndexablePost:
     @property
     def payload(self) -> dict[str, Any]:
         return {
+            "sourceType": "peer_post",
+            "trustLevel": "peer_experience",
+            "category": "peer_post",
+            "allowedAnswerBehavior": "peer_support_only",
             "postId": self.post_id,
             "title": self.title,
             "excerpt": self.excerpt,
@@ -88,6 +92,20 @@ class SemanticPostResult:
     status: str
     visibility: str
     score: float
+    source_type: str = "peer_post"
+    trust_level: str = "peer_experience"
+    category: str = "peer_post"
+    allowed_answer_behavior: str = "peer_support_only"
+    rerank_score: float = 0.0
+    matched_terms: tuple[str, ...] = ()
+    matched_strong_terms: tuple[str, ...] = ()
+    matched_related_terms: tuple[str, ...] = ()
+    negative_matches: tuple[str, ...] = ()
+    community_match_type: str = ""
+    relevance_score: int = 0
+    relevance_label: str = ""
+    relevance_reason: str = ""
+    why_matched: str = ""
 
     @classmethod
     def from_qdrant(cls, payload: dict[str, Any], score: float) -> "SemanticPostResult":
@@ -104,6 +122,12 @@ class SemanticPostResult:
             status=str(payload.get("status") or ""),
             visibility=str(payload.get("visibility") or ""),
             score=float(score),
+            source_type=str(payload.get("sourceType") or "peer_post"),
+            trust_level=str(payload.get("trustLevel") or "peer_experience"),
+            category=str(payload.get("category") or "peer_post"),
+            allowed_answer_behavior=str(
+                payload.get("allowedAnswerBehavior") or "peer_support_only"
+            ),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -120,4 +144,18 @@ class SemanticPostResult:
             "visibility": self.visibility,
             "createdAtUtc": self.created_at,
             "score": self.score,
+            "sourceType": self.source_type,
+            "trustLevel": self.trust_level,
+            "category": self.category,
+            "allowedAnswerBehavior": self.allowed_answer_behavior,
+            "rerankScore": self.rerank_score,
+            "matchedTerms": list(self.matched_terms),
+            "matchedStrongTerms": list(self.matched_strong_terms),
+            "matchedRelatedTerms": list(self.matched_related_terms),
+            "negativeMatches": list(self.negative_matches),
+            "communityMatchType": self.community_match_type,
+            "relevanceScore": self.relevance_score,
+            "relevanceLabel": self.relevance_label,
+            "relevanceReason": self.relevance_reason,
+            "whyMatched": self.why_matched,
         }

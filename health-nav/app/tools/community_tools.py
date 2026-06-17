@@ -245,13 +245,14 @@ async def search_posts(
     community_id: Optional[str],
     trace_id: str | None = None,
     user_id: str | None = None,
+    exclude_post_ids: Optional[list[str]] = None,
 ) -> SearchPostsToolResult:
     from app.prototypes.semantic_posts.service import (
         SemanticSearchError,
         semantic_search_posts_with_diagnostics,
     )
-
     normalized_query = normalize_post_search_query(query)
+    excluded_ids = _normalize_post_ids(exclude_post_ids)
     # Cross-community search is the default. Keep the incoming community_id for
     # logging, but do not use it as a semantic filter.
     normalized_community_id = ""
@@ -261,8 +262,9 @@ async def search_posts(
             asyncio.to_thread(
                 semantic_search_posts_with_diagnostics,
                 query=normalized_query,
-                top_k=5,
+                top_k=_effective_peer_top_k(),
                 community_id=None,
+                exclude_post_ids=excluded_ids,
             ),
             timeout=SEARCH_TIMEOUT_SECONDS,
         )
@@ -292,6 +294,8 @@ async def search_posts(
                 community_filter=normalized_community_id,
                 diagnostics={
                     "searchMode": "qdrant_semantic",
+                    "excludedPostIds": excluded_ids,
+                    "excludedResultCount": 0,
                     "fallbackUsed": False,
                     "fallbackReason": "search_posts_timeout",
                     "sqlHydrationMs": 0,
@@ -302,6 +306,8 @@ async def search_posts(
             ),
             diagnostics={
                 "searchMode": "qdrant_semantic",
+                "excludedPostIds": excluded_ids,
+                "excludedResultCount": 0,
                 "fallbackUsed": False,
                 "fallbackReason": "search_posts_timeout",
                 "sqlHydrationMs": 0,
@@ -332,6 +338,8 @@ async def search_posts(
         else:
             diagnostics = {
                 "searchMode": "qdrant_semantic",
+                "excludedPostIds": excluded_ids,
+                "excludedResultCount": 0,
                 "fallbackUsed": False,
                 "fallbackReason": type(exc).__name__,
                 "sqlHydrationMs": 0,
@@ -386,6 +394,22 @@ def _coerce_mapping(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _normalize_post_ids(values: Optional[list[str]]) -> list[str]:
+    normalized: list[str] = []
+    seen: set[str] = set()
+    for value in values or []:
+        post_id = str(value or "").strip()
+        if not post_id or post_id in seen:
+            continue
+        seen.add(post_id)
+        normalized.append(post_id)
+    return normalized
+
+
+def _effective_peer_top_k() -> int:
+    return 3 if settings.rag_hard_budget_exceeded else settings.rag_peer_posts_top_k
+
+
 def _search_tool_timing(
     *,
     duration_ms: int,
@@ -425,12 +449,25 @@ def _search_tool_timing(
         "cacheKeyVersion": diagnostics.get("cacheKeyVersion"),
         "fallbackUsed": diagnostics.get("fallbackUsed"),
         "fallbackReason": diagnostics.get("fallbackReason"),
+        "excludedPostIds": diagnostics.get("excludedPostIds"),
+        "excludedResultCount": diagnostics.get("excludedResultCount"),
         "qualityLabel": diagnostics.get("qualityLabel"),
+        "detectedTopic": diagnostics.get("detectedTopic"),
+        "primaryCommunity": diagnostics.get("primaryCommunity"),
+        "secondaryTopics": diagnostics.get("secondaryTopics"),
+        "expectedTerms": diagnostics.get("expectedTerms"),
         "matchedTerms": diagnostics.get("matchedTerms"),
         "unmatchedExpectedTerms": diagnostics.get("unmatchedExpectedTerms"),
+        "qualityScore": diagnostics.get("qualityScore"),
+        "qualityReason": diagnostics.get("qualityReason"),
+        "resultEvaluations": diagnostics.get("resultEvaluations"),
         "errorType": diagnostics.get("errorType"),
         "queryVectorSize": diagnostics.get("queryVectorSize"),
         "searchMode": diagnostics.get("searchMode"),
+        "ragMode": diagnostics.get("ragMode"),
+        "sourceType": "peer_post",
+        "trustLevel": "peer_experience",
+        "allowedAnswerBehavior": "peer_support_only",
     }
     return {
         "toolName": SEARCH_TOOL_NAME,
@@ -500,7 +537,9 @@ def _format_search_results(items: list[dict[str, Any]]) -> str:
         excerpt = item.get("excerpt", "")
         community = item.get("communityName", "")
         source = item.get("source", "")
+        why_matched = item.get("whyMatched", "")
         source_tag = f" [{source}]" if show_source and source else ""
-        lines.append(f"- {title}: {excerpt} ({community}){source_tag}")
+        why = f" Why this matched: {why_matched}" if why_matched else ""
+        lines.append(f"- {title}: {excerpt} ({community}){source_tag}{why}")
 
     return "\n".join(lines)
