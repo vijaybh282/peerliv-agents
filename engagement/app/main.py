@@ -1,7 +1,3 @@
-import asyncio
-import logging
-from contextlib import asynccontextmanager, suppress
-
 from fastapi import FastAPI
 from pydantic import BaseModel
 
@@ -10,34 +6,10 @@ from app.services.langsmith_tracing import configure_langsmith_environment
 
 configure_langsmith_environment(settings)
 
-from app.graph.workflow import run_engagement_workflow
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from run_job import run_once
 
 
-async def _scheduler():
-    while True:
-        await asyncio.sleep(6 * 3600)
-        try:
-            result = await run_engagement_workflow()
-            logger.info("Engagement run completed %s", result)
-        except Exception as exc:
-            logger.warning("Engagement run failed will retry error=%s", exc)
-
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    task = asyncio.create_task(_scheduler())
-    try:
-        yield
-    finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
-
-
-app = FastAPI(title="PeerLiv Engagement Agent", lifespan=lifespan)
+app = FastAPI(title="PeerLiv Engagement Agent")
 
 
 class MemberProfileUpsertRequest(BaseModel):
@@ -52,7 +24,7 @@ async def health():
 
 @app.post("/v1/engagement/run")
 async def trigger_run():
-    return await run_engagement_workflow()
+    return await run_once(trigger_source="manual")
 
 
 @app.post("/v1/member-profiles/upsert")
