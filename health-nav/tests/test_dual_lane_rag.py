@@ -13,6 +13,10 @@ from app.prototypes.trusted_knowledge.service import (
     effective_peer_top_k,
     index_trusted_chunks,
 )
+from app.prototypes.trusted_knowledge.semantic_cache import (
+    SemanticCacheLookup,
+    is_cacheable as is_semantic_response_cacheable,
+)
 from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
 from app.tools.community_tools import SearchPostsToolResult
@@ -69,6 +73,18 @@ class DualLaneRagFlowTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual("health_education", result["intent"])
         self.assertIn("classify_intent_health_education_rule", result["steps"])
+
+    async def test_medication_decision_query_does_not_route_to_health_education(self) -> None:
+        state = AgentState(
+            request=ChatRequest(userId="user-123", message="My HbA1c is 9.2. Should I start medicine?"),
+            trace_id="trace-123",
+        )
+
+        result = await classify_intent(state)
+
+        self.assertEqual("unknown", result["intent"])
+        self.assertIn("classify_intent_rule_safety_boundary", result["steps"])
+        self.assertNotIn("classify_intent_health_education_rule", result["steps"])
 
     async def test_search_mode_educational_query_skips_trusted_content(self) -> None:
         request = ChatRequest(
@@ -221,6 +237,117 @@ class DualLaneRagFlowTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(safety["safety_metadata"]["retrievalSkippedForSafety"])
         finally:
             settings.rag_hard_budget_exceeded = original
+
+
+class SemanticResponseCacheTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self) -> None:
+        self.original_enabled = settings.semantic_response_cache_enabled
+        settings.semantic_response_cache_enabled = True
+
+    def tearDown(self) -> None:
+        settings.semantic_response_cache_enabled = self.original_enabled
+
+    def test_cacheable_gate_is_allowlist_and_excludes_personal_context(self) -> None:
+        cacheable = AgentState(
+            request=ChatRequest(userId="user-123", message="What is HbA1c?"),
+            trace_id="trace-123",
+            intent="health_education",
+            steps=["classify_intent_health_education_rule"],
+        )
+        personalized = AgentState(
+            request=ChatRequest(userId="user-123", message="What does my HbA1c mean?"),
+            trace_id="trace-123",
+            intent="health_education",
+            steps=["classify_intent_health_education_rule"],
+        )
+        peer = AgentState(
+            request=ChatRequest(userId="user-123", message="Search posts about HbA1c"),
+            trace_id="trace-123",
+            intent="search_posts",
+            steps=["classify_intent_simple_search_rule"],
+        )
+        crisis = AgentState(
+            request=ChatRequest(userId="user-123", message="What is HbA1c?"),
+            trace_id="trace-123",
+            intent="health_education",
+            crisis=True,
+            steps=["classify_intent_health_education_rule"],
+        )
+
+        self.assertTrue(is_semantic_response_cacheable(cacheable))
+        self.assertFalse(is_semantic_response_cacheable(personalized))
+        self.assertFalse(is_semantic_response_cacheable(peer))
+        self.assertFalse(is_semantic_response_cacheable(crisis))
+
+    async def test_cache_hit_returns_cached_trusted_response_and_skips_retrieval(self) -> None:
+        state = AgentState(
+            request=ChatRequest(userId="user-123", message="What is HbA1c?"),
+            trace_id="trace-123",
+            intent="health_education",
+            steps=["classify_intent_health_education_rule"],
+        )
+
+        with (
+            patch(
+                "app.nodes.handlers.lookup_cached_response",
+                return_value=SemanticCacheLookup(
+                    hit=True,
+                    response="General educational information\nCached HbA1c answer.",
+                    similarity=0.98,
+                    lookup_ms=3,
+                ),
+            ),
+            patch(
+                "app.nodes.handlers.trusted_search_with_diagnostics",
+                side_effect=AssertionError("trusted retrieval should be skipped on cache hit"),
+            ),
+            patch(
+                "app.nodes.handlers.search_posts",
+                new=AsyncMock(side_effect=AssertionError("peer retrieval must not run on cache hit")),
+            ),
+        ):
+            result = await handle_intent(state)
+
+        self.assertEqual("TrustedEducationHandler", result["agent_name"])
+        self.assertIn("Cached HbA1c answer", result["response_text"])
+        self.assertIn("semantic_response_cache_hit", result["steps"])
+        self.assertEqual("trusted_only", result["rag_diagnostics"]["ragMode"])
+        self.assertEqual(0, result["rag_diagnostics"]["sourceSeparation"]["peerSourcesUsed"])
+
+    async def test_cache_miss_writes_trusted_only_response_without_peer_posts(self) -> None:
+        state = AgentState(
+            request=ChatRequest(userId="user-123", message="What is HbA1c?"),
+            trace_id="trace-123",
+            intent="health_education",
+            steps=["classify_intent_health_education_rule"],
+        )
+        trusted = TrustedKnowledgeSearchResponse(
+            items=[_trusted_result()],
+            diagnostics=TrustedKnowledgeDiagnostics(
+                embedding_ms=4,
+                qdrant_ms=8,
+                candidate_count=1,
+                final_count=1,
+                categories=("terminology",),
+            ),
+        )
+
+        with (
+            patch("app.nodes.handlers.lookup_cached_response", return_value=SemanticCacheLookup(hit=False)),
+            patch("app.nodes.handlers.trusted_search_with_diagnostics", return_value=trusted),
+            patch("app.nodes.handlers.write_cached_response") as write_cache,
+            patch(
+                "app.nodes.handlers.search_posts",
+                new=AsyncMock(side_effect=AssertionError("cacheable trusted lane must not include peer results")),
+            ),
+        ):
+            result = await handle_intent(state)
+
+        write_cache.assert_called_once()
+        self.assertIn("semantic_response_cache_write", result["steps"])
+        self.assertEqual("trusted_only", result["rag_diagnostics"]["ragMode"])
+        self.assertEqual(0, result["rag_diagnostics"]["sourceSeparation"]["peerSourcesUsed"])
+        self.assertIn("I did not find close peer discussions", result["response_text"])
 
 
 def _trusted_chunk(

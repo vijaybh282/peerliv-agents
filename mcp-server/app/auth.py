@@ -3,6 +3,15 @@ from app.fastmcp_compat import Context, get_http_headers
 
 _TOKEN_MAP: dict[str, str] = {}
 
+TOOL_POLICY: dict[str, set[str]] = {
+    "search_community_posts": {"health-nav-agent", "engagement-agent"},
+    "match_community": {"health-nav-agent"},
+    "get_author_context": {"moderation-agent"},
+    "get_unanswered_posts": {"engagement-agent"},
+    "get_member_recent_posts": {"engagement-agent"},
+    "get_member_notification_cooldown": {"engagement-agent"},
+}
+
 
 def _build_token_map() -> dict[str, str]:
     m = {}
@@ -44,3 +53,14 @@ def require_caller(ctx: Context | None, allowed: list[str]) -> str:
             f"Allowed: {allowed}"
         )
     return caller
+
+
+def require_tool_caller(ctx: Context | None, tool_name: str) -> str:
+    """
+    Validates the caller is authenticated and allowed to invoke the named MCP tool.
+    This is the server-side capability boundary for agent/tool access.
+    """
+    allowed = TOOL_POLICY.get(tool_name)
+    if allowed is None:
+        raise PermissionError(f"No MCP tool policy configured for '{tool_name}'")
+    return require_caller(ctx, allowed=sorted(allowed))

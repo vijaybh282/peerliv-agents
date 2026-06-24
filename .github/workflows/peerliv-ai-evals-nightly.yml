@@ -1,0 +1,75 @@
+name: PeerLiv AI Evals Nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  ai-evals-nightly:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: health-nav
+
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+      AZURE_OPENAI_MODEL: ${{ secrets.AZURE_OPENAI_MODEL }}
+      DEEPEVAL_JUDGE_MODEL: ${{ secrets.DEEPEVAL_JUDGE_MODEL }}
+      CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
+      DEEPEVAL_TELEMETRY_OPT_OUT: "true"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; else pip install deepeval; fi
+
+      - name: Create reports folder
+        run: mkdir -p reports
+
+      - name: Run deterministic agent evals
+        run: |
+          python evals/run_agent_evals.py --json-output reports/agent_eval_results.json
+
+      - name: Run retrieval deterministic evals
+        run: |
+          python evals/run_retrieval_ragas.py --skip-ragas --json-output reports/retrieval_deterministic_results.json
+
+      - name: Run Ragas retrieval evals when judge secrets are available
+        if: env.OPENAI_API_KEY != '' || env.AZURE_OPENAI_API_KEY != ''
+        continue-on-error: true
+        run: |
+          python evals/run_retrieval_ragas.py --json-output reports/retrieval_ragas_results.json
+
+      - name: Run full DeepEval suite
+        run: |
+          if [ -n "$OPENAI_API_KEY" ] || { [ -n "$AZURE_OPENAI_API_KEY" ] && [ -n "$AZURE_OPENAI_ENDPOINT" ] && [ -n "$AZURE_OPENAI_DEPLOYMENT" ] && [ -n "$AZURE_OPENAI_API_VERSION" ] && [ -n "$AZURE_OPENAI_MODEL" ]; }; then
+            deepeval test run evals/deepeval
+          else
+            echo "Skipping DeepEval because no complete judge model config is available for this run."
+          fi
+
+      # TODO: Add live workflow-mode DeepEval cases once CI has stable health-nav,
+      # internal API, Qdrant, and Azure service fixtures.
+
+      - name: Upload eval reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peerliv-ai-eval-nightly-reports
+          path: health-nav/reports/

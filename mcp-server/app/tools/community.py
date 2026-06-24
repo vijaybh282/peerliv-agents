@@ -3,7 +3,7 @@ import logging
 import time
 from app.fastmcp_compat import Context
 from app.config import settings
-from app.auth import require_caller
+from app.auth import require_tool_caller
 from app.services.langsmith_tracing import (
     add_current_run_metadata,
     safe_trace_fields,
@@ -27,7 +27,6 @@ _COMMUNITY_ALIASES = {
     "skincare": "acne-skin",
 }
 
-_ALL_AGENTS = ["health-nav-agent", "moderation-agent", "engagement-agent"]
 _HTTP_CLIENT: httpx.AsyncClient | None = None
 
 
@@ -88,7 +87,7 @@ async def search_community_posts(
     """
     Search peer community posts by semantic similarity to a query.
     Finds relevant posts even when exact words don't match.
-    Available to all agents.
+    RESTRICTED: health-nav-agent and engagement-agent only.
 
     Args:
         query: What to search for — use natural language
@@ -100,7 +99,7 @@ async def search_community_posts(
     # Tenant-aware: validate community_id is a known community
     _validate_community_id(community_id)
 
-    caller = require_caller(ctx, allowed=_ALL_AGENTS)
+    caller = require_tool_caller(ctx, "search_community_posts")
     add_current_run_metadata({"caller": caller})
     logger.info(
         "search_community_posts caller=%s community_id=%s query_length=%d",
@@ -208,12 +207,12 @@ async def match_community(
     """
     Find the most relevant community for a user message or health condition.
     Returns community name and slug.
-    Available to all agents.
+    RESTRICTED: health-nav-agent only.
 
     Args:
         message: User message or condition description
     """
-    caller = require_caller(ctx, allowed=_ALL_AGENTS)
+    caller = require_tool_caller(ctx, "match_community")
     add_current_run_metadata({"caller": caller})
     logger.info("match_community caller=%s message_length=%d", caller, len(message))
 

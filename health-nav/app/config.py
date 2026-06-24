@@ -113,5 +113,20 @@ class Settings:
     )
     rag_hard_budget_exceeded: bool = os.getenv("RAG_HARD_BUDGET_EXCEEDED", "false").lower() == "true"
 
+    semantic_response_cache_enabled: bool = (
+        os.getenv("SEMANTIC_RESPONSE_CACHE_ENABLED", "false").lower() == "true"
+    )
+    qdrant_semantic_cache_collection: str = os.getenv(
+        "QDRANT_SEMANTIC_CACHE_COLLECTION",
+        "peerliv-semantic-cache",
+    )
+    semantic_response_cache_threshold: float = float(
+        os.getenv("SEMANTIC_RESPONSE_CACHE_THRESHOLD", "0.97")
+    )
+    semantic_response_cache_ttl_seconds: int = int(
+        os.getenv("SEMANTIC_RESPONSE_CACHE_TTL_SECONDS", str(7 * 24 * 60 * 60))
+    )
+    trusted_kb_version: str = os.getenv("TRUSTED_KB_VERSION", "dev")
+
 
 settings = Settings()

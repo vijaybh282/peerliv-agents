@@ -16,6 +16,7 @@ ALLOWED_TOOL = {
     "trusted_retrieval",
     "peer_retrieval",
     "reranking",
+    "semantic_response_cache",
 }
 ALLOWED_SEARCH_MODE = {
     "qdrant_semantic",
@@ -25,7 +26,12 @@ ALLOWED_SEARCH_MODE = {
     "dual_trusted_peer",
 }
 ALLOWED_SEARCH_STATUS = {"ok", "error", "fallback"}
-ALLOWED_CACHE_TYPE = {"embedding", "search_result"}
+ALLOWED_CACHE_TYPE = {
+    "embedding",
+    "search_result",
+    "semantic_response_trusted_education",
+    "semantic_response_generic_faq",
+}
 ALLOWED_CACHE_RESULT = {"hit", "miss"}
 ALLOWED_TOKEN_TYPE = {"input", "output"}
 
@@ -125,6 +131,16 @@ SEARCH_CACHE = Counter(
     "Health-nav cache checks by bounded cache type and result.",
     ("agent", "cache_type", "result"),
 )
+CACHE_COST_SAVED = Counter(
+    "peerliv_cache_cost_saved_usd_total",
+    "Estimated LLM cost avoided by cache hits.",
+    ("agent", "cache_type"),
+)
+CACHE_LATENCY_SAVED = Counter(
+    "peerliv_cache_latency_saved_seconds_total",
+    "Estimated latency avoided by cache hits.",
+    ("agent", "cache_type"),
+)
 
 _FALLBACK_METRICS = [
     AGENT_REQ,
@@ -137,6 +153,8 @@ _FALLBACK_METRICS = [
     TOOL_LATENCY,
     SEARCH_REQUESTS,
     SEARCH_CACHE,
+    CACHE_COST_SAVED,
+    CACHE_LATENCY_SAVED,
 ]
 
 
@@ -206,9 +224,11 @@ def _record_rag_diagnostics(rag: dict[str, Any]) -> None:
     trusted = rag.get("trustedRetrieval") if isinstance(rag.get("trustedRetrieval"), dict) else {}
     peer = rag.get("peerRetrieval") if isinstance(rag.get("peerRetrieval"), dict) else {}
     reranking = rag.get("reranking") if isinstance(rag.get("reranking"), dict) else {}
+    semantic_cache = rag.get("semanticCache") if isinstance(rag.get("semanticCache"), dict) else {}
     _observe_ms(trusted.get("qdrantMs"), "trusted_retrieval")
     _observe_ms(peer.get("qdrantMs"), "peer_retrieval")
     _observe_ms(reranking.get("durationMs"), "reranking")
+    _record_semantic_cache(semantic_cache, rag)
 
 
 def _record_llm_call(call: dict[str, Any]) -> None:
@@ -243,6 +263,7 @@ def _tool_label(tool_name: str) -> str | None:
         "search_community_posts": "mcp_search",
         "search_posts": "mcp_search",
         "trusted_knowledge": "trusted_retrieval",
+        "semantic_response_cache": "semantic_response_cache",
     }
     candidate = mapping.get(normalized, normalized)
     return candidate if candidate in ALLOWED_TOOL else None
@@ -269,6 +290,25 @@ def _record_cache(cache_type: str, hit: Any) -> None:
         return
     result = "hit" if bool(hit) else "miss"
     SEARCH_CACHE.labels(AGENT, cache_type, result).inc()
+
+
+def _record_semantic_cache(cache: dict[str, Any], rag: dict[str, Any]) -> None:
+    if not cache:
+        return
+    scope = str(cache.get("scope") or "").strip()
+    cache_type = f"semantic_response_{scope}"
+    _record_cache(cache_type, cache.get("hit"))
+    if not bool(cache.get("hit")):
+        return
+
+    cost = rag.get("cost") if isinstance(rag.get("cost"), dict) else {}
+    latency = rag.get("latency") if isinstance(rag.get("latency"), dict) else {}
+    saved_cost = _float_value(cost.get("semanticCacheCostSavedUsd"))
+    saved_latency_ms = _int_value(latency.get("semanticCacheLatencySavedMs"))
+    if saved_cost > 0:
+        CACHE_COST_SAVED.labels(AGENT, cache_type).inc(saved_cost)
+    if saved_latency_ms > 0:
+        CACHE_LATENCY_SAVED.labels(AGENT, cache_type).inc(_seconds(saved_latency_ms))
 
 
 def _model_label(call: dict[str, Any]) -> str:

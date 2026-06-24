@@ -16,3 +16,4 @@ gunicorn
 qdrant-client
 prometheus-client
 prometheus-fastapi-instrumentator
+deepeval==4.0.5

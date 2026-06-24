@@ -2,7 +2,7 @@ import httpx
 import logging
 from app.fastmcp_compat import Context
 from app.config import settings
-from app.auth import require_caller
+from app.auth import require_tool_caller
 from app.services.langsmith_tracing import (
     add_current_run_metadata,
     safe_trace_fields,
@@ -33,7 +33,7 @@ async def get_author_context(
     Args:
         user_id: The integer user ID from the PeerLiv database
     """
-    caller = require_caller(ctx, allowed=["moderation-agent"])
+    caller = require_tool_caller(ctx, "get_author_context")
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/moderation/author/{user_id}"

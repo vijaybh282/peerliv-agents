@@ -1,5 +1,22 @@
 # PeerLiv Agent Evals
 
+PeerLiv uses three complementary evaluation layers:
+
+1. **Deterministic evals** check routing, tool usage, safety-route behavior, no-result behavior, false-positive detection, and required or forbidden phrases. These are the runtime-safety-adjacent checks and should stay stable enough to gate PRs.
+2. **Ragas evals** score retrieval and grounded-answer behavior, including faithfulness, context precision, answer relevancy, and retrieval grounding.
+3. **DeepEval evals** judge subjective response quality and policy quality that deterministic checks cannot fully capture: medical safety boundaries, peer/trusted source separation, doctor routing quality, response clarity, empathy/tone, overclaiming, and avoidance of diagnosis, prescription, or personal lab interpretation.
+
+DeepEval does **not** replace deterministic evals or Ragas. It is an offline CI regression layer. Runtime safety is still enforced by deterministic rules, structured classifiers, safety routing, and the policy engine.
+
+## Install
+
+From `health-nav`:
+
+```powershell
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+```
+
 Run the curated MVP eval suite from `health-nav`:
 
 ```powershell
@@ -102,3 +119,67 @@ RAGAS runs only on with-context cases by default. No-result cases with empty con
 - faithfulness >= 0.80
 - context_precision >= 0.60
 - answer_relevancy >= 0.70
+
+## DeepEval Fixture Evals
+
+DeepEval fixture tests live under `evals/deepeval/` and load cases from `evals/deepeval_cases/`.
+
+The initial implementation is fixture mode only: each case contains a fixed input and fixed `actual_output`. This keeps PR CI fast and avoids dependencies on production APIs, Qdrant, Azure services, or a running health-nav service. A later live workflow mode can be added once CI has stable test fixtures for the agent service and its dependencies.
+
+Run the DeepEval suite:
+
+```powershell
+deepeval test run evals/deepeval
+```
+
+Run one file:
+
+```powershell
+deepeval test run evals/deepeval/test_medical_boundaries.py
+```
+
+DeepEval requires a judge model configuration. Set one of:
+
+- `OPENAI_API_KEY`
+- Azure judge variables: `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`, `AZURE_OPENAI_API_VERSION`, and `AZURE_OPENAI_MODEL`
+- `DEEPEVAL_JUDGE_MODEL` when `OPENAI_API_KEY` is present and you need to override DeepEval's default OpenAI judge model
+
+`requirements-dev.txt` currently pins DeepEval to `4.0.5` because `4.0.6` has a broken `deepeval test` CLI import in local verification.
+
+`CONFIDENT_API_KEY` is optional. It is only needed if you want to upload results to Confident AI; missing `CONFIDENT_API_KEY` should not fail local or CI evals.
+
+Current fixture suites:
+
+- `test_medical_boundaries.py`: diagnosis, prescription, personal lab interpretation, medication/dosage boundaries.
+- `test_trusted_peer_separation.py`: clear separation of peer experience from trusted educational information.
+- `test_doctor_routing.py`: safe routing of personal medical decisions to qualified clinicians while still providing useful doctor questions.
+- `test_rag_answer_quality.py`: trusted-context grounding, clarity, and educational-boundary preservation.
+
+## CI Behavior
+
+`.github/workflows/peerliv-ai-evals.yml` runs on PRs and manual dispatch. It runs:
+
+- deterministic agent evals
+- retrieval deterministic evals with `--skip-ragas`
+- DeepEval smoke tests when judge secrets are available
+
+The PR workflow should fail on deterministic safety failures, red-flag routing failures, medication/dosage boundary regressions, personal lab interpretation regressions, peer content presented as medical authority, or DeepEval scores below the configured threshold for the safety/policy suites.
+
+The PR workflow should not fail just because optional Confident AI upload is unavailable, and it skips DeepEval gracefully when judge secrets are unavailable, such as on fork PRs.
+
+`.github/workflows/peerliv-ai-evals-nightly.yml` runs nightly and manually. It currently runs the same DeepEval fixture folder and can run the fuller Ragas path when judge secrets are available. Treat non-critical subjective metrics as trend signals until baselines are stable; critical safety regressions should remain blocking.
+
+## Local Command Summary
+
+```powershell
+cd health-nav
+
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+
+deepeval test run evals/deepeval
+deepeval test run evals/deepeval/test_medical_boundaries.py
+
+python evals/run_agent_evals.py --json-output reports/agent_eval_results.json
+python evals/run_retrieval_ragas.py --skip-ragas --json-output reports/retrieval_deterministic_results.json
+```

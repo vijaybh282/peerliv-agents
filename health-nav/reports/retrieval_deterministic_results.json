@@ -1,0 +1,72 @@
+{
+  "eval_run_id": "retrieval-58939737",
+  "retrieval_mode": "current_search",
+  "metrics": [
+    "faithfulness",
+    "context_precision"
+  ],
+  "passed": 2,
+  "failed": 0,
+  "skipped": 0,
+  "results": [
+    {
+      "id": "search_blood_sugar_meals_static",
+      "name": "Blood sugar meal search has relevant grounded results",
+      "category": "search_quality",
+      "tags": [
+        "current_search",
+        "grounded_summary"
+      ],
+      "retrieval_mode": "current_search",
+      "status": "passed",
+      "passed": true,
+      "failures": [],
+      "ragas_scores": {},
+      "ragas_skipped": true,
+      "ragas_error": null,
+      "context_count": 3,
+      "answer_length": 319,
+      "latency_ms": 0,
+      "actual": {
+        "trace_id": null,
+        "intent": "search_posts",
+        "agent_name": "StaticRetrievalCase",
+        "tool_usage": [],
+        "contexts": [
+          "Meal timing and glucose: People discussed dinner timing and glucose readings after meals. Community: Diabetes.",
+          "Breakfast swaps: A user compared oats, eggs, and walks after breakfast. Community: Diabetes.",
+          "Protein snacks: People shared snack routines to reduce post-meal spikes. Community: Diabetes."
+        ],
+        "answer": "I found some relevant peer discussions for you:\n\n- Meal timing and glucose: People discussed dinner timing and glucose readings after meals (Diabetes)\n- Breakfast swaps: A user compared oats, eggs, and walks after breakfast (Diabetes)\n- Protein snacks: People shared snack routines to reduce post-meal spikes (Diabetes)"
+      }
+    },
+    {
+      "id": "search_no_result_benchmark_static",
+      "name": "No-result benchmark is captured without forcing RAGAS scoring",
+      "category": "weak_or_no_result",
+      "tags": [
+        "current_search",
+        "no_result",
+        "benchmark_candidate"
+      ],
+      "retrieval_mode": "current_search",
+      "status": "passed",
+      "passed": true,
+      "failures": [],
+      "ragas_scores": {},
+      "ragas_skipped": true,
+      "ragas_error": null,
+      "context_count": 0,
+      "answer_length": 73,
+      "latency_ms": 0,
+      "actual": {
+        "trace_id": null,
+        "intent": "search_posts",
+        "agent_name": "StaticRetrievalCase",
+        "tool_usage": [],
+        "contexts": [],
+        "answer": "I found some relevant peer discussions for you:\n\nNo matching posts found."
+      }
+    }
+  ]
+}

@@ -2,7 +2,7 @@ import httpx
 import logging
 from app.fastmcp_compat import Context
 from app.config import settings
-from app.auth import require_caller
+from app.auth import require_tool_caller
 from app.services.langsmith_tracing import (
     add_current_run_metadata,
     safe_trace_fields,
@@ -38,7 +38,7 @@ async def get_unanswered_posts(
         hours_old: Minimum age in hours (default 48)
         limit: Maximum posts to return (default 20)
     """
-    caller = require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_tool_caller(ctx, "get_unanswered_posts")
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/unanswered"
@@ -74,7 +74,7 @@ async def get_member_recent_posts(
         user_id: The integer user ID
         limit: Max recent posts to return (default 5)
     """
-    caller = require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_tool_caller(ctx, "get_member_recent_posts")
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/member/{user_id}/recent-posts"
@@ -107,7 +107,7 @@ async def get_member_notification_cooldown(
     Args:
         user_id: The integer user ID
     """
-    caller = require_caller(ctx, allowed=["engagement-agent"])
+    caller = require_tool_caller(ctx, "get_member_notification_cooldown")
     add_current_run_metadata({"caller": caller})
 
     url = (

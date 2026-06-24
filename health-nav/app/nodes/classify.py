@@ -132,6 +132,24 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
+    rule_intent = _classify_deterministic_safety_boundary(state.request.message)
+    if rule_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            rule_intent,
+            "rule_safety_boundary",
+            0,
+        )
+        return {
+            "intent": rule_intent,
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_rule_safety_boundary"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
     educational_intent = _classify_health_education_request(state.request.message)
     if educational_intent:
         logger.info(
@@ -191,24 +209,6 @@ async def classify_intent(state: AgentState) -> dict:
             "follow_up_action": "missing_search_memory",
             "follow_up_resolved_from_memory": False,
             "steps": state.steps + ["detect_follow_up_missing_memory"],
-            "tool_usage": state.tool_usage,
-            "step_timings": _with_classification_timing(state, classification_started_at),
-        }
-
-    rule_intent = _classify_deterministic_safety_boundary(state.request.message)
-    if rule_intent:
-        logger.info(
-            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
-            state.trace_id,
-            state.request.user_id,
-            rule_intent,
-            "rule_safety_boundary",
-            0,
-        )
-        return {
-            "intent": rule_intent,
-            "use_case": state.use_case,
-            "steps": state.steps + ["classify_intent_rule_safety_boundary"],
             "tool_usage": state.tool_usage,
             "step_timings": _with_classification_timing(state, classification_started_at),
         }

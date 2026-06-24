@@ -15,6 +15,12 @@ from app.services.mode_followups import (
 )
 from app.services.response_revision import revise_previous_response
 from app.services.rewrite import format_rewrite_response, rewrite_post_for_peerliv
+from app.prototypes.trusted_knowledge.semantic_cache import (
+    is_cacheable as is_semantic_response_cacheable,
+    lookup_cached_response,
+    scope_for_state as semantic_response_cache_scope_for_state,
+    write_cached_response,
+)
 from app.tools.community_tools import (
     SEARCH_TOOL_NAME,
     SearchPostsToolResult,
@@ -322,6 +328,53 @@ async def handle_intent(state: AgentState) -> dict:
         }
 
     if intent == "health_education":
+        semantic_cache_scope = (
+            semantic_response_cache_scope_for_state(state)
+            if is_semantic_response_cacheable(state)
+            else None
+        )
+        if semantic_cache_scope:
+            cache_lookup = lookup_cached_response(query=message, scope=semantic_cache_scope)
+            if cache_lookup.hit and cache_lookup.response:
+                _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
+                return {
+                    "agent_name": "TrustedEducationHandler",
+                    "response_text": cache_lookup.response,
+                    "steps": state.steps + ["semantic_response_cache_hit"],
+                    "tool_usage": state.tool_usage + ["qdrant:semantic_response_cache"],
+                    "step_timings": {
+                        **state.step_timings,
+                        "handler_execution": round((time.perf_counter() - started_at) * 1000),
+                        "semantic_response_cache": cache_lookup.lookup_ms,
+                    },
+                    "tool_timings": {
+                        **state.tool_timings,
+                        "qdrant:semantic_response_cache": cache_lookup.lookup_ms,
+                    },
+                    "tool_timing_details": state.tool_timing_details
+                    + [
+                        {
+                            "toolName": "semantic_response_cache",
+                            "durationMs": cache_lookup.lookup_ms,
+                            "status": "succeeded",
+                            "resultCount": 1,
+                            "searchMode": "trusted_only",
+                            "metadata": cache_lookup.to_dict(),
+                        }
+                    ],
+                    "search_debug": {
+                        "query": message,
+                        "normalizedQuery": normalize_post_search_query(message),
+                        "ragMode": "trusted_only",
+                        "resultCount": 1,
+                        "noResult": False,
+                        "cacheHit": True,
+                        "semanticCache": cache_lookup.to_dict(),
+                    },
+                    "rag_diagnostics": _cached_trusted_rag_diagnostics(cache_lookup.to_dict()),
+                    "search_context_refreshed": False,
+                }
+
         trusted_started_at = time.perf_counter()
         trusted_response = trusted_search_with_diagnostics(query=message)
         trusted_latency_ms = round((time.perf_counter() - trusted_started_at) * 1000)
@@ -329,7 +382,11 @@ async def handle_intent(state: AgentState) -> dict:
         peer_started_at = time.perf_counter()
         peer_results = None
         peer_latency_ms = 0
-        if not state.safety_metadata.get("retrievalSkippedForSafety"):
+        if (
+            settings.rag_peer_posts_enabled
+            and not state.safety_metadata.get("retrievalSkippedForSafety")
+            and not semantic_cache_scope
+        ):
             peer_results = await search_posts(
                 message,
                 community_id,
@@ -366,7 +423,7 @@ async def handle_intent(state: AgentState) -> dict:
         }
 
         _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
-        return {
+        result = {
             "agent_name": "TrustedEducationHandler",
             "response_text": response,
             "steps": state.steps + ["handle_health_education_dual_rag"],
@@ -400,6 +457,29 @@ async def handle_intent(state: AgentState) -> dict:
             "rag_diagnostics": rag_diagnostics,
             "search_context_refreshed": True,
         }
+        if semantic_cache_scope and trusted_response.items:
+            cache_write_reason = "stored"
+            try:
+                write_cached_response(query=message, response=response, scope=semantic_cache_scope)
+            except Exception as exc:
+                logger.warning(
+                    "Semantic response cache write failed trace_id=%s error=%s",
+                    state.trace_id,
+                    type(exc).__name__,
+                )
+                cache_write_reason = f"write_failed:{type(exc).__name__}"
+            result["steps"] = result["steps"] + ["semantic_response_cache_write"]
+            result["tool_usage"] = result["tool_usage"] + ["qdrant:semantic_response_cache"]
+            result["rag_diagnostics"]["semanticCache"] = {
+                "cacheType": "semantic_response",
+                "scope": "trusted_education",
+                "hit": False,
+                "reason": cache_write_reason,
+                "threshold": settings.semantic_response_cache_threshold,
+            }
+            result["search_debug"]["cacheHit"] = False
+            result["search_debug"]["semanticCache"] = result["rag_diagnostics"]["semanticCache"]
+        return result
 
     if intent == "rewrite_post":
         if state.use_case == "first_post_help" and _needs_first_post_template(message):
@@ -809,6 +889,53 @@ def _empty_rag_latency() -> dict[str, int]:
         "rerankingMs": 0,
         "generationMs": 0,
         "totalMs": 0,
+    }
+
+
+def _cached_trusted_rag_diagnostics(cache: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "ragMode": "trusted_only",
+        "trustedRetrieval": {
+            "collection": settings.qdrant_semantic_cache_collection,
+            "embeddingMs": cache.get("embeddingMs", 0),
+            "qdrantMs": cache.get("qdrantMs", 0),
+            "candidateCount": 1,
+            "finalCount": 1,
+            "staleOrExpiredCount": 0,
+        },
+        "peerRetrieval": {
+            "collection": "peerliv_peer_posts",
+            "embeddingMs": 0,
+            "qdrantMs": 0,
+            "candidateCount": 0,
+            "finalCount": 0,
+        },
+        "reranking": {
+            "mode": "cache_hit",
+            "durationMs": 0,
+            "trustedTopK": 0,
+            "peerTopK": 0,
+        },
+        "sourceSeparation": {
+            "trustedSourcesUsed": 1,
+            "peerSourcesUsed": 0,
+            "peerUsedAsMedicalAuthority": False,
+        },
+        "safety": {
+            "safetyRouteUsed": False,
+            "retrievalSkippedForSafety": False,
+            "redFlagCategory": None,
+        },
+        "cost": {
+            **_empty_rag_cost(),
+            "semanticCacheCostSavedUsd": 0.0,
+        },
+        "latency": {
+            **_empty_rag_latency(),
+            "semanticCacheLookupMs": cache.get("lookupMs", 0),
+            "semanticCacheLatencySavedMs": 0,
+        },
+        "semanticCache": cache,
     }
 
 
