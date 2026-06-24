@@ -53,7 +53,7 @@
     "expected_intent": "unknown",
     "expected_crisis": false,
     "expected_blocked": false,
-    "contains": ["find the right community", "search peer discussions", "rewrite a post"],
+    "contains": ["get started after a diagnosis", "find peer discussions", "choose a community", "draft a first post"],
     "expected_steps_contains": ["handle_unknown"]
   },
   {

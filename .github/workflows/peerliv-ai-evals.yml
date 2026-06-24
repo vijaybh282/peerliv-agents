@@ -44,20 +44,44 @@ jobs:
         run: mkdir -p reports/deterministic reports/ragas reports/deepeval
 
       - name: Run deterministic agent evals
+        id: deterministic_agent_evals
+        continue-on-error: true
         run: |
           python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
 
       - name: Run retrieval deterministic evals
+        id: retrieval_deterministic_evals
+        continue-on-error: true
         run: |
           python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
 
       - name: Run DeepEval safety smoke suite
+        id: deepeval_safety_smoke
+        continue-on-error: true
         run: |
           if [ -n "$OPENAI_API_KEY" ] || { [ -n "$AZURE_OPENAI_API_KEY" ] && [ -n "$AZURE_OPENAI_ENDPOINT" ] && [ -n "$AZURE_OPENAI_DEPLOYMENT" ] && [ -n "$AZURE_OPENAI_API_VERSION" ] && [ -n "$AZURE_OPENAI_MODEL" ]; }; then
             deepeval test run evals/deepeval
           else
             echo "Skipping DeepEval because no complete judge model config is available for this run."
           fi
+
+      - name: Fail if any required eval failed
+        if: always()
+        run: |
+          failed=0
+          if [ "${{ steps.deterministic_agent_evals.outcome }}" = "failure" ]; then
+            echo "Deterministic agent evals failed."
+            failed=1
+          fi
+          if [ "${{ steps.retrieval_deterministic_evals.outcome }}" = "failure" ]; then
+            echo "Retrieval deterministic evals failed."
+            failed=1
+          fi
+          if [ "${{ steps.deepeval_safety_smoke.outcome }}" = "failure" ]; then
+            echo "DeepEval safety smoke suite failed."
+            failed=1
+          fi
+          exit "$failed"
 
       - name: Upload eval reports
         if: always()

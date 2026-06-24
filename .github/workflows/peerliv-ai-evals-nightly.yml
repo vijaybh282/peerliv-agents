@@ -43,20 +43,27 @@ jobs:
         run: mkdir -p reports/deterministic reports/ragas reports/deepeval
 
       - name: Run deterministic agent evals
+        id: deterministic_agent_evals
+        continue-on-error: true
         run: |
           python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
 
       - name: Run retrieval deterministic evals
+        id: retrieval_deterministic_evals
+        continue-on-error: true
         run: |
           python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
 
       - name: Run Ragas retrieval evals when judge secrets are available
+        id: ragas_retrieval_evals
         if: env.OPENAI_API_KEY != '' || env.AZURE_OPENAI_API_KEY != ''
         continue-on-error: true
         run: |
           python evals/ragas/run_retrieval_ragas.py --json-output reports/ragas/retrieval_ragas_results.json
 
       - name: Run full DeepEval suite
+        id: deepeval_full_suite
+        continue-on-error: true
         run: |
           if [ -n "$OPENAI_API_KEY" ] || { [ -n "$AZURE_OPENAI_API_KEY" ] && [ -n "$AZURE_OPENAI_ENDPOINT" ] && [ -n "$AZURE_OPENAI_DEPLOYMENT" ] && [ -n "$AZURE_OPENAI_API_VERSION" ] && [ -n "$AZURE_OPENAI_MODEL" ]; }; then
             deepeval test run evals/deepeval
@@ -66,6 +73,24 @@ jobs:
 
       # TODO: Add live workflow-mode DeepEval cases once CI has stable health-nav,
       # internal API, Qdrant, and Azure service fixtures.
+
+      - name: Fail if any required eval failed
+        if: always()
+        run: |
+          failed=0
+          if [ "${{ steps.deterministic_agent_evals.outcome }}" = "failure" ]; then
+            echo "Deterministic agent evals failed."
+            failed=1
+          fi
+          if [ "${{ steps.retrieval_deterministic_evals.outcome }}" = "failure" ]; then
+            echo "Retrieval deterministic evals failed."
+            failed=1
+          fi
+          if [ "${{ steps.deepeval_full_suite.outcome }}" = "failure" ]; then
+            echo "DeepEval full suite failed."
+            failed=1
+          fi
+          exit "$failed"
 
       - name: Upload eval reports
         if: always()
