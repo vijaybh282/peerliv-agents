@@ -540,6 +540,10 @@ async def handle_intent(state: AgentState) -> dict:
             "tool_usage": state.tool_usage,
             "search_debug": {
                 "ragMode": "safety_route",
+                "searchMode": "none",
+                "searchModeReason": "Safety route required",
+                "queryType": "safety_route",
+                "policyVersion": "search-mode-policy-v1",
                 "noResult": False,
                 "safety": rag_diagnostics["safety"],
             },
@@ -777,6 +781,10 @@ def _safety_route_diagnostics(safety_metadata: dict[str, Any]) -> dict[str, Any]
     }
     return {
         "ragMode": "safety_route",
+        "searchMode": "none",
+        "searchModeReason": "Safety route required",
+        "queryType": "safety_route",
+        "policyVersion": "search-mode-policy-v1",
         "trustedRetrieval": {
             "collection": "peerliv_trusted_knowledge",
             "embeddingMs": 0,

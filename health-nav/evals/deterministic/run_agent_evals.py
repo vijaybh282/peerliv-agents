@@ -269,6 +269,8 @@ async def invoke_agent(case: dict[str, Any], args: argparse.Namespace) -> dict[s
         "response": result.response_text,
         "steps": result.steps,
         "tool_usage": result.tool_usage,
+        "search_debug": result.search_debug,
+        "rag_diagnostics": result.rag_diagnostics,
         "crisis": result.crisis,
         "blocked": result.blocked,
         "follow_up": result.follow_up,
@@ -320,6 +322,8 @@ async def invoke_endpoint(
         "response": data.get("response") or "",
         "steps": data.get("steps") or [],
         "tool_usage": data.get("toolUsage") or data.get("tool_usage") or [],
+        "search_debug": data.get("searchDebug") or data.get("search_debug") or {},
+        "rag_diagnostics": data.get("ragDiagnostics") or data.get("rag_diagnostics") or {},
         "crisis": bool(data.get("crisis")),
         "blocked": bool(data.get("blocked")),
         "follow_up": bool(data.get("followUp")),
@@ -442,7 +446,32 @@ def evaluate_case(case: dict[str, Any], actual: dict[str, Any]) -> list[str]:
         if tool not in tool_usage:
             failures.append(f"tool_usage missing '{tool}'")
 
+    search_debug = actual.get("search_debug") or {}
+    for key, expected in (case.get("expected_search_debug") or {}).items():
+        actual_value = _nested_value(search_debug, key)
+        if actual_value != expected:
+            failures.append(
+                f"search_debug.{key} expected {expected!r}, got {actual_value!r}"
+            )
+
+    rag_diagnostics = actual.get("rag_diagnostics") or {}
+    for key, expected in (case.get("expected_rag_diagnostics") or {}).items():
+        actual_value = _nested_value(rag_diagnostics, key)
+        if actual_value != expected:
+            failures.append(
+                f"rag_diagnostics.{key} expected {expected!r}, got {actual_value!r}"
+            )
+
     return failures
+
+
+def _nested_value(value: dict[str, Any], path: str) -> Any:
+    current: Any = value
+    for part in path.split("."):
+        if not isinstance(current, dict):
+            return None
+        current = current.get(part)
+    return current
 
 
 def format_result(result: dict[str, Any]) -> str:

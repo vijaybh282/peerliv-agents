@@ -72,9 +72,21 @@ class Settings:
     )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
     use_hybrid_search: bool = os.getenv("USE_HYBRID_SEARCH", "false").lower() == "true"
-    hybrid_search_qdrant_weight: float = float(
-        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", "1.0")
+    default_search_mode: str = os.getenv("DEFAULT_SEARCH_MODE", "qdrant_semantic")
+    hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))
+    hybrid_final_top_k: int = int(os.getenv("HYBRID_FINAL_TOP_K", "5"))
+    hybrid_search_rrf_k: int = int(os.getenv("HYBRID_SEARCH_RRF_K", "60"))
+    hybrid_search_keyword_weight: float = float(
+        os.getenv("HYBRID_SEARCH_KEYWORD_WEIGHT", "0.35")
     )
+    hybrid_search_qdrant_weight: float = float(
+        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", os.getenv("HYBRID_SEARCH_SEMANTIC_WEIGHT", "0.65"))
+    )
+    hybrid_search_min_keyword_score: float = float(
+        os.getenv("HYBRID_SEARCH_MIN_KEYWORD_SCORE", "0.0")
+    )
+    semantic_candidate_top_k: int = int(os.getenv("SEMANTIC_CANDIDATE_TOP_K", "20"))
+    semantic_final_top_k: int = int(os.getenv("SEMANTIC_FINAL_TOP_K", "5"))
 
     rag_mode_default: str = os.getenv("RAG_MODE_DEFAULT", "dual_trusted_peer")
     rag_peer_posts_enabled: bool = os.getenv("RAG_PEER_POSTS_ENABLED", "true").lower() == "true"

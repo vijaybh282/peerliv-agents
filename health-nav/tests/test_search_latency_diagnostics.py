@@ -4,6 +4,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from app.nodes.classify import classify_intent
 from app.nodes.handlers import handle_intent
 from app.nodes.safety import safety_check
+from app.config import settings
 from app.prototypes.semantic_posts import qdrant_store
 from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
@@ -21,10 +22,24 @@ from app.tools.community_tools import SearchPostsToolResult, normalize_post_sear
 
 class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self) -> None:
+        self.original_use_hybrid_search = settings.use_hybrid_search
+        self.original_hybrid_candidate_top_k = settings.hybrid_candidate_top_k
+        self.original_hybrid_final_top_k = settings.hybrid_final_top_k
+        self.original_semantic_final_top_k = settings.semantic_final_top_k
+        self.original_hybrid_keyword_weight = settings.hybrid_search_keyword_weight
+        self.original_hybrid_qdrant_weight = settings.hybrid_search_qdrant_weight
         clear_semantic_search_caches()
         clear_embedding_llm_cache()
         qdrant_store.create_client.cache_clear()
         qdrant_store.get_collection_vector_size.cache_clear()
+
+    def tearDown(self) -> None:
+        settings.use_hybrid_search = self.original_use_hybrid_search
+        settings.hybrid_candidate_top_k = self.original_hybrid_candidate_top_k
+        settings.hybrid_final_top_k = self.original_hybrid_final_top_k
+        settings.semantic_final_top_k = self.original_semantic_final_top_k
+        settings.hybrid_search_keyword_weight = self.original_hybrid_keyword_weight
+        settings.hybrid_search_qdrant_weight = self.original_hybrid_qdrant_weight
 
     async def test_search_posts_about_hba1c_uses_fast_path(self) -> None:
         state = AgentState(
@@ -110,6 +125,7 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(1, result["tool_timing_details"][0]["resultCount"])
 
     async def test_search_posts_uses_qdrant_and_does_not_call_sql_api_on_success(self) -> None:
+        settings.use_hybrid_search = False
         qdrant_response = SemanticSearchResponse(
             items=[
                 SemanticPostResult(
@@ -151,8 +167,101 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         sql_search.assert_not_called()
         self.assertEqual(1, len(result.items))
         self.assertEqual("qdrant_semantic", result.timing["metadata"]["searchMode"])
+        self.assertEqual("broad_topic_lookup", result.timing["metadata"]["queryType"])
         self.assertTrue(result.timing["metadata"]["sqlHydrationSkipped"])
         self.assertFalse(result.timing["metadata"]["fallbackUsed"])
+
+    async def test_search_posts_uses_hybrid_for_broad_query_when_enabled(self) -> None:
+        settings.use_hybrid_search = True
+        settings.hybrid_candidate_top_k = 3
+        settings.hybrid_final_top_k = 5
+        qdrant_response = SemanticSearchResponse(
+            items=[
+                SemanticPostResult(
+                    post_id="20",
+                    title="PCOS meals",
+                    excerpt="People discussed diet changes and insulin resistance.",
+                    community_id="pcos",
+                    community_name="PCOS",
+                    category_id=2,
+                    category_name="PCOS",
+                    tags=["diet", "pcos"],
+                    created_at="2026-06-01T00:00:00Z",
+                    status="published",
+                    visibility="public",
+                    score=0.91,
+                )
+            ],
+            diagnostics=SemanticSearchDiagnostics(
+                search_mode="qdrant_semantic",
+                qdrant_search_ms=10,
+                result_count=1,
+                quality_label="good_result",
+            ),
+        )
+        keyword_results = [
+            {
+                "postId": "21",
+                "title": "Diet for PCOS",
+                "excerpt": "A peer shared food and meal routines.",
+                "communityId": "pcos",
+                "communityName": "PCOS",
+                "status": "published",
+                "visibility": "public",
+                "moderationStatus": "approved",
+            },
+            {
+                "postId": "22",
+                "title": "Private PCOS post",
+                "excerpt": "Should not be returned.",
+                "communityId": "pcos",
+                "communityName": "PCOS",
+                "visibility": "private",
+            },
+        ]
+
+        with (
+            patch(
+                "app.prototypes.semantic_posts.service.semantic_search_posts_with_diagnostics",
+                return_value=qdrant_response,
+            ) as semantic_search,
+            patch(
+                "app.prototypes.semantic_posts.internal_api.fetch_current_search",
+                new=AsyncMock(return_value=keyword_results),
+            ) as keyword_search,
+        ):
+            result = await search_posts("Search diets for PCOS", "pcos", trace_id="trace-1")
+
+        semantic_search.assert_called_once()
+        keyword_search.assert_awaited_once()
+        self.assertEqual("hybrid", result.timing["metadata"]["searchMode"])
+        self.assertEqual("broad_topic_lookup", result.timing["metadata"]["queryType"])
+        self.assertEqual("diets for pcos", result.timing["metadata"]["normalizedQuery"])
+        self.assertEqual(2, len(result.items))
+        self.assertNotIn("22", {item["postId"] for item in result.items})
+        self.assertEqual(1, result.timing["metadata"]["hybrid"]["semanticCandidateCount"])
+        self.assertEqual(1, result.timing["metadata"]["hybrid"]["keywordCandidateCount"])
+
+    async def test_search_posts_keeps_lived_experience_semantic_even_when_hybrid_enabled(self) -> None:
+        settings.use_hybrid_search = True
+        qdrant_response = SemanticSearchResponse(
+            items=[],
+            diagnostics=SemanticSearchDiagnostics(result_count=0),
+        )
+
+        with (
+            patch(
+                "app.prototypes.semantic_posts.service.semantic_search_posts_with_diagnostics",
+                return_value=qdrant_response,
+            ) as semantic_search,
+            patch("app.prototypes.semantic_posts.internal_api.fetch_current_search") as keyword_search,
+        ):
+            result = await search_posts("people felt the same after metformin?", "diabetes")
+
+        semantic_search.assert_called_once()
+        keyword_search.assert_not_called()
+        self.assertEqual("qdrant_semantic", result.timing["metadata"]["searchMode"])
+        self.assertEqual("lived_experience_lookup", result.timing["metadata"]["queryType"])
 
     async def test_search_result_cache_skips_embedding_and_qdrant_on_repeat(self) -> None:
         qdrant_response = SemanticSearchResponse(
@@ -239,6 +348,7 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(second.diagnostics.embedding_cache_lookup_ms, 0)
 
     async def test_search_posts_searches_across_communities(self) -> None:
+        settings.use_hybrid_search = False
         qdrant_response = SemanticSearchResponse(
             items=[],
             diagnostics=SemanticSearchDiagnostics(
@@ -259,13 +369,10 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(semantic_search.call_args.kwargs["community_id"])
 
-    async def test_search_query_normalization_expands_symptom_terms(self) -> None:
+    async def test_search_query_normalization_removes_search_prefix(self) -> None:
         normalized = normalize_post_search_query("Search posts about hair fall")
 
-        self.assertIn("hair fall", normalized)
-        self.assertIn("hair loss", normalized)
-        self.assertIn("hair shedding", normalized)
-        self.assertIn("scalp", normalized)
+        self.assertEqual("hair fall", normalized)
 
     async def test_reranker_promotes_relevant_result_over_unrelated_result(self) -> None:
         sleep_result = SemanticPostResult(

@@ -11,6 +11,13 @@ from app.services.langsmith_tracing import (
     summarize_text_output,
     traceable,
 )
+from app.services.search_mode_policy import (
+    SearchConfig,
+    SearchMode,
+    SearchModeDecision,
+    choose_search_mode,
+    normalize_search_query,
+)
 from shared.mcp_client import call_mcp_tool
 
 logger = logging.getLogger(__name__)
@@ -157,6 +164,11 @@ def normalize_community_id(community_id: Optional[str]) -> str:
 
 def normalize_post_search_query(message: str) -> str:
     """Extract useful search terms from conversational search requests."""
+    return normalize_search_query(message)
+
+
+def _legacy_expand_post_search_query(message: str) -> str:
+    """Expand conversational search terms for older benchmark utilities."""
     original = message or ""
     lowered = original.lower()
     cleaned = _SEARCH_COMMAND_RE.sub(" ", lowered).replace("-", " ")
@@ -247,30 +259,40 @@ async def search_posts(
     user_id: str | None = None,
     exclude_post_ids: Optional[list[str]] = None,
 ) -> SearchPostsToolResult:
-    from app.prototypes.semantic_posts.service import (
-        SemanticSearchError,
-        semantic_search_posts_with_diagnostics,
+    from app.prototypes.semantic_posts.service import SemanticSearchError
+
+    decision = choose_search_mode(
+        query=query,
+        intent="search_posts",
+        safety_classification={},
+        config=_search_config(),
     )
-    normalized_query = normalize_post_search_query(query)
+    normalized_query = decision.normalizedQuery
     excluded_ids = _normalize_post_ids(exclude_post_ids)
     # Cross-community search is the default. Keep the incoming community_id for
     # logging, but do not use it as a semantic filter.
     normalized_community_id = ""
     started_at = time.perf_counter()
     try:
-        semantic_response = await asyncio.wait_for(
-            asyncio.to_thread(
-                semantic_search_posts_with_diagnostics,
-                query=normalized_query,
-                top_k=_effective_peer_top_k(),
+        if decision.searchMode == SearchMode.NONE:
+            items = []
+            diagnostics = _search_mode_diagnostics(decision)
+            status = "safety_route" if decision.queryType == "safety_route" else "skipped"
+        elif decision.searchMode == SearchMode.HYBRID:
+            items, diagnostics, status = await _run_hybrid_post_search(
+                normalized_query=normalized_query,
                 community_id=None,
-                exclude_post_ids=excluded_ids,
-            ),
-            timeout=SEARCH_TIMEOUT_SECONDS,
-        )
-        items = [item.to_dict() for item in semantic_response.items]
-        diagnostics = semantic_response.diagnostics.to_dict()
-        status = "succeeded"
+                trace_id=trace_id,
+                excluded_ids=excluded_ids,
+                decision=decision,
+            )
+        else:
+            items, diagnostics, status = await _run_semantic_post_search(
+                normalized_query=normalized_query,
+                community_id=None,
+                excluded_ids=excluded_ids,
+                decision=decision,
+            )
     except (asyncio.TimeoutError, TimeoutError):
         latency_ms = round((time.perf_counter() - started_at) * 1000)
         logger.warning(
@@ -293,7 +315,13 @@ async def search_posts(
                 normalized_query=normalized_query,
                 community_filter=normalized_community_id,
                 diagnostics={
-                    "searchMode": "qdrant_semantic",
+                    "searchMode": decision.searchMode,
+                    "searchModeReason": decision.reason,
+                    "queryType": decision.queryType,
+                    "normalizedQuery": normalized_query,
+                    "policyVersion": decision.policyVersion,
+                    "hybridEnabled": decision.hybridEnabled,
+                    "semanticEnabled": decision.semanticEnabled,
                     "excludedPostIds": excluded_ids,
                     "excludedResultCount": 0,
                     "fallbackUsed": False,
@@ -305,7 +333,13 @@ async def search_posts(
                 },
             ),
             diagnostics={
-                "searchMode": "qdrant_semantic",
+                "searchMode": decision.searchMode,
+                "searchModeReason": decision.reason,
+                "queryType": decision.queryType,
+                "normalizedQuery": normalized_query,
+                "policyVersion": decision.policyVersion,
+                "hybridEnabled": decision.hybridEnabled,
+                "semanticEnabled": decision.semanticEnabled,
                 "excludedPostIds": excluded_ids,
                 "excludedResultCount": 0,
                 "fallbackUsed": False,
@@ -335,9 +369,16 @@ async def search_posts(
         items = []
         if isinstance(exc, SemanticSearchError):
             diagnostics = exc.diagnostics.to_dict()
+            diagnostics.update(_search_mode_diagnostics(decision))
         else:
             diagnostics = {
-                "searchMode": "qdrant_semantic",
+                "searchMode": decision.searchMode,
+                "searchModeReason": decision.reason,
+                "queryType": decision.queryType,
+                "normalizedQuery": normalized_query,
+                "policyVersion": decision.policyVersion,
+                "hybridEnabled": decision.hybridEnabled,
+                "semanticEnabled": decision.semanticEnabled,
                 "excludedPostIds": excluded_ids,
                 "excludedResultCount": 0,
                 "fallbackUsed": False,
@@ -410,6 +451,196 @@ def _effective_peer_top_k() -> int:
     return 3 if settings.rag_hard_budget_exceeded else settings.rag_peer_posts_top_k
 
 
+def _effective_semantic_top_k() -> int:
+    if settings.rag_hard_budget_exceeded:
+        return 3
+    return settings.semantic_final_top_k or _effective_peer_top_k()
+
+
+def _effective_hybrid_final_top_k() -> int:
+    if settings.rag_hard_budget_exceeded:
+        return 3
+    return settings.hybrid_final_top_k or _effective_peer_top_k()
+
+
+def _search_config() -> SearchConfig:
+    return SearchConfig(
+        use_hybrid_search=settings.use_hybrid_search,
+        default_search_mode=settings.default_search_mode,
+        semantic_enabled=settings.rag_peer_posts_enabled,
+    )
+
+
+async def _run_semantic_post_search(
+    *,
+    normalized_query: str,
+    community_id: str | None,
+    excluded_ids: list[str],
+    decision: SearchModeDecision,
+) -> tuple[list[dict[str, Any]], dict[str, Any], str]:
+    from app.prototypes.semantic_posts.service import semantic_search_posts_with_diagnostics
+
+    semantic_response = await asyncio.wait_for(
+        asyncio.to_thread(
+            semantic_search_posts_with_diagnostics,
+            query=normalized_query,
+            top_k=_effective_semantic_top_k(),
+            community_id=community_id,
+            exclude_post_ids=excluded_ids,
+        ),
+        timeout=SEARCH_TIMEOUT_SECONDS,
+    )
+    items = [item.to_dict() for item in semantic_response.items]
+    diagnostics = semantic_response.diagnostics.to_dict()
+    diagnostics.update(_search_mode_diagnostics(decision))
+    return items, diagnostics, "succeeded"
+
+
+async def _run_hybrid_post_search(
+    *,
+    normalized_query: str,
+    community_id: str | None,
+    trace_id: str | None,
+    excluded_ids: list[str],
+    decision: SearchModeDecision,
+) -> tuple[list[dict[str, Any]], dict[str, Any], str]:
+    from app.prototypes.semantic_posts.hybrid import hybrid_merge_results
+    from app.prototypes.semantic_posts.internal_api import fetch_current_search
+    from app.prototypes.semantic_posts.service import semantic_search_posts_with_diagnostics
+    from app.services.search_topic_map import evaluate_search_quality
+
+    hybrid_started_at = time.perf_counter()
+    candidate_top_k = max(settings.hybrid_candidate_top_k, _effective_hybrid_final_top_k())
+
+    semantic_started_at = time.perf_counter()
+    semantic_response = await asyncio.wait_for(
+        asyncio.to_thread(
+            semantic_search_posts_with_diagnostics,
+            query=normalized_query,
+            top_k=candidate_top_k,
+            community_id=community_id,
+            exclude_post_ids=excluded_ids,
+        ),
+        timeout=SEARCH_TIMEOUT_SECONDS,
+    )
+    semantic_ms = round((time.perf_counter() - semantic_started_at) * 1000)
+    semantic_items = [
+        item.to_dict()
+        for item in semantic_response.items
+        if _is_visible_peer_post(item.to_dict())
+    ]
+
+    keyword_started_at = time.perf_counter()
+    try:
+        keyword_items = await fetch_current_search(
+            query=normalized_query,
+            limit=candidate_top_k,
+            community_id=community_id,
+            trace_id=trace_id,
+        )
+        keyword_status = "ok"
+        fallback_used = False
+        fallback_reason = None
+    except Exception as exc:
+        keyword_items = []
+        keyword_status = "error"
+        fallback_used = True
+        fallback_reason = f"keyword_search_{type(exc).__name__}"
+        logger.warning(
+            "Hybrid keyword search failed; continuing with semantic candidates trace_id=%s error_type=%s error=%s",
+            trace_id,
+            type(exc).__name__,
+            exc,
+        )
+    keyword_ms = round((time.perf_counter() - keyword_started_at) * 1000)
+    keyword_items = [
+        item
+        for item in keyword_items
+        if _is_visible_peer_post(item) and _keyword_score(item) >= settings.hybrid_search_min_keyword_score
+    ]
+
+    fusion_started_at = time.perf_counter()
+    merged = hybrid_merge_results(
+        current_results=keyword_items,
+        qdrant_results=semantic_items,
+        limit=_effective_hybrid_final_top_k(),
+        rrf_k=settings.hybrid_search_rrf_k,
+        current_weight=settings.hybrid_search_keyword_weight,
+        qdrant_weight=settings.hybrid_search_qdrant_weight,
+    )
+    fusion_ms = round((time.perf_counter() - fusion_started_at) * 1000)
+    excluded_set = set(excluded_ids)
+    items = [item for item in merged if str(item.get("postId") or "") not in excluded_set]
+
+    quality = evaluate_search_quality(normalized_query, items)
+    semantic_diagnostics = semantic_response.diagnostics.to_dict()
+    diagnostics = {
+        **semantic_diagnostics,
+        **_search_mode_diagnostics(decision),
+        "searchMode": SearchMode.HYBRID,
+        "fallbackUsed": fallback_used,
+        "fallbackReason": fallback_reason,
+        "resultCount": len(items),
+        "qualityLabel": quality.qualityLabel,
+        "qualityScore": quality.qualityScore,
+        "qualityReason": (
+            f"Hybrid selected because query is {decision.queryType}; {quality.qualityReason}"
+        ).strip(),
+        "matchedTerms": list(quality.matchedTerms),
+        "unmatchedExpectedTerms": list(quality.unmatchedExpectedTerms),
+        "resultEvaluations": [item.to_dict() for item in quality.resultEvaluations],
+        "hybrid": {
+            "semanticCandidateCount": len(semantic_items),
+            "keywordCandidateCount": len(keyword_items),
+            "dedupedCandidateCount": len({str(item.get("postId") or "") for item in [*semantic_items, *keyword_items] if item.get("postId")}),
+            "finalCount": len(items),
+            "fusionMethod": "rrf",
+            "semanticMs": semantic_ms,
+            "keywordMs": keyword_ms,
+            "fusionMs": fusion_ms,
+            "totalMs": round((time.perf_counter() - hybrid_started_at) * 1000),
+            "keywordStatus": keyword_status,
+            "rrfK": settings.hybrid_search_rrf_k,
+            "semanticWeight": settings.hybrid_search_qdrant_weight,
+            "keywordWeight": settings.hybrid_search_keyword_weight,
+        },
+    }
+    return items, diagnostics, "fallback" if fallback_used else "succeeded"
+
+
+def _search_mode_diagnostics(decision: SearchModeDecision) -> dict[str, Any]:
+    return {
+        "searchMode": decision.searchMode,
+        "searchModeReason": decision.reason,
+        "queryType": decision.queryType,
+        "normalizedQuery": decision.normalizedQuery,
+        "policyVersion": decision.policyVersion,
+        "hybridEnabled": decision.hybridEnabled,
+        "semanticEnabled": decision.semanticEnabled,
+    }
+
+
+def _is_visible_peer_post(item: dict[str, Any]) -> bool:
+    status = str(item.get("status") or "published").lower()
+    visibility = str(item.get("visibility") or "public").lower()
+    moderation = str(item.get("moderationStatus") or item.get("moderation_status") or "approved").lower()
+    is_deleted = bool(item.get("isDeleted") or item.get("is_deleted") or False)
+    return (
+        status == "published"
+        and visibility == "public"
+        and moderation == "approved"
+        and not is_deleted
+    )
+
+
+def _keyword_score(item: dict[str, Any]) -> float:
+    value = item.get("keywordScore") or item.get("score") or 1.0
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return 1.0
+
+
 def _search_tool_timing(
     *,
     duration_ms: int,
@@ -449,6 +680,12 @@ def _search_tool_timing(
         "cacheKeyVersion": diagnostics.get("cacheKeyVersion"),
         "fallbackUsed": diagnostics.get("fallbackUsed"),
         "fallbackReason": diagnostics.get("fallbackReason"),
+        "searchModeReason": diagnostics.get("searchModeReason"),
+        "queryType": diagnostics.get("queryType"),
+        "policyVersion": diagnostics.get("policyVersion"),
+        "hybridEnabled": diagnostics.get("hybridEnabled"),
+        "semanticEnabled": diagnostics.get("semanticEnabled"),
+        "hybrid": diagnostics.get("hybrid"),
         "excludedPostIds": diagnostics.get("excludedPostIds"),
         "excludedResultCount": diagnostics.get("excludedResultCount"),
         "qualityLabel": diagnostics.get("qualityLabel"),

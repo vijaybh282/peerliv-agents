@@ -410,7 +410,7 @@ def _semantic_search_cache_key(
     community_key = community_id or "all"
     excluded_key = sha256_hex("|".join(exclude_post_ids)) if exclude_post_ids else "none"
     return (
-        f"semantic-search:v1:{_embedding_model_key()}:"
+        f"peer-search:v1:qdrant_semantic:{_embedding_model_key()}:"
         f"{sha256_hex(normalized_query)}:{community_key}:{top_k}:{excluded_key}:{SEMANTIC_CACHE_VERSION}"
     )
 
