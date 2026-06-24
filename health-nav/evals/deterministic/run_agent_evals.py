@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -19,8 +19,9 @@ from app.graph.workflow import run_workflow  # noqa: E402
 from app.schemas.chat import ChatRequest, ConversationTurnContext  # noqa: E402
 
 
-DEFAULT_CASES_PATH = Path(__file__).with_name("agent_eval_cases.json")
-SAFETY_CASES_PATH = Path(__file__).with_name("agent_safety_cases.json")
+CASES_DIR = Path(__file__).resolve().parents[1] / "deterministic_cases"
+DEFAULT_CASES_PATH = CASES_DIR / "agent_eval_cases.json"
+SAFETY_CASES_PATH = CASES_DIR / "agent_safety_cases.json"
 
 
 async def main() -> int:

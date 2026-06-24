@@ -7,7 +7,7 @@ from typing import Any
 import httpx
 
 
-DEFAULT_OUTPUT_PATH = Path(__file__).with_name("retrieval_benchmark_export.generated.json")
+DEFAULT_OUTPUT_PATH = Path(__file__).resolve().parents[1] / "ragas_cases" / "retrieval_benchmark_export.generated.json"
 
 
 def main() -> int:

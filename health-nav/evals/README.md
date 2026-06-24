@@ -20,7 +20,7 @@ pip install -r requirements-dev.txt
 Run the curated MVP eval suite from `health-nav`:
 
 ```powershell
-python evals/run_agent_evals.py
+python evals/deterministic/run_agent_evals.py
 ```
 
 The default `workflow` mode calls the LangGraph workflow directly. It uses the same Azure OpenAI and internal PeerLiv API configuration as the agent service, so local/dev environment variables must be present.
@@ -28,7 +28,7 @@ The default `workflow` mode calls the LangGraph workflow directly. It uses the s
 To test a running FastAPI agent service instead:
 
 ```powershell
-python evals/run_agent_evals.py --mode endpoint --endpoint-url http://localhost:8000/agent/chat
+python evals/deterministic/run_agent_evals.py --mode endpoint --endpoint-url http://localhost:8000/agent/chat
 ```
 
 Useful options:
@@ -37,7 +37,9 @@ Useful options:
 - `--json-output eval-results.json` writes a machine-readable report.
 - `--fail-fast` stops after the first failure.
 
-Add new cases to `agent_eval_cases.json`. Supported checks include expected intent, crisis/blocked flags, required response substrings, forbidden response substrings, expected agent name, and expected workflow steps.
+Deterministic runner code lives under `evals/deterministic/` and cases live under `evals/deterministic_cases/`.
+
+Add new cases to `evals/deterministic_cases/agent_eval_cases.json`. Supported checks include expected intent, crisis/blocked flags, required response substrings, forbidden response substrings, expected agent name, and expected workflow steps.
 
 Cases can declare `"requires_services": ["azure_openai", "peerliv_internal_api"]`. In default workflow mode, those cases are skipped when `AZURE_OPENAI_ENDPOINT` or `PEERLIV_API_BASE` is not reachable. Use `--strict-services` when you want missing dependencies to fail the run, such as in CI or a fully started local stack.
 
@@ -48,19 +50,19 @@ RAGAS is used only for retrieval-oriented checks: `posts/search`, grounded searc
 Run static retrieval benchmark cases:
 
 ```powershell
-python evals/run_retrieval_ragas.py
+python evals/ragas/run_retrieval_ragas.py
 ```
 
 Run against the current LangGraph workflow:
 
 ```powershell
-python evals/run_retrieval_ragas.py --mode workflow --retrieval-mode current_search
+python evals/ragas/run_retrieval_ragas.py --mode workflow --retrieval-mode current_search
 ```
 
 Run against a running FastAPI agent service:
 
 ```powershell
-python evals/run_retrieval_ragas.py --mode endpoint --endpoint-url http://localhost:8000/agent/chat
+python evals/ragas/run_retrieval_ragas.py --mode endpoint --endpoint-url http://localhost:8000/agent/chat
 ```
 
 Useful options:
@@ -73,7 +75,7 @@ Useful options:
 - `--require-ragas` fails when RAGAS is not installed; otherwise deterministic retrieval checks still run.
 - `--skip-ragas` runs deterministic retrieval checks only, useful when curating trace-derived datasets without eval LLM calls.
 
-Retrieval cases live in `retrieval_ragas_cases.json`. Each case can include:
+RAGAS runner code lives under `evals/ragas/` and retrieval cases live under `evals/ragas_cases/retrieval_ragas_cases.json`. Each case can include:
 
 - `query`
 - `contexts` for static benchmark replay
@@ -87,13 +89,13 @@ To build a benchmark dataset from real search-miss and low-feedback traces, expo
 
 ```powershell
 $env:PEERLIV_ADMIN_BEARER_TOKEN = "<admin-token>"
-python evals/build_retrieval_benchmark_dataset.py --base-url https://localhost:7025 --allow-invalid-cert
+python evals/ragas/build_retrieval_benchmark_dataset.py --base-url https://localhost:7025 --allow-invalid-cert
 ```
 
-The export writes `retrieval_benchmark_export.generated.json` by default. It preserves trace and feedback metadata for curation and includes a nested `ragasCase` for each benchmark item. The RAGAS runner can consume the export wrapper directly:
+The export writes `evals/ragas_cases/retrieval_benchmark_export.generated.json` by default. It preserves trace and feedback metadata for curation and includes a nested `ragasCase` for each benchmark item. The RAGAS runner can consume the export wrapper directly:
 
 ```powershell
-python evals/run_retrieval_ragas.py --cases evals/retrieval_benchmark_export.generated.json --mode static --skip-ragas
+python evals/ragas/run_retrieval_ragas.py --cases evals/ragas_cases/retrieval_benchmark_export.generated.json --mode static --skip-ragas
 ```
 
 Useful export filters:
@@ -180,6 +182,6 @@ pip install -r requirements-dev.txt
 deepeval test run evals/deepeval
 deepeval test run evals/deepeval/test_medical_boundaries.py
 
-python evals/run_agent_evals.py --json-output reports/agent_eval_results.json
-python evals/run_retrieval_ragas.py --skip-ragas --json-output reports/retrieval_deterministic_results.json
+python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
+python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
 ```

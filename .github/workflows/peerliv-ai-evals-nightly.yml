@@ -39,22 +39,22 @@ jobs:
           pip install -r requirements.txt
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; else pip install deepeval; fi
 
-      - name: Create reports folder
-        run: mkdir -p reports
+      - name: Create reports folders
+        run: mkdir -p reports/deterministic reports/ragas reports/deepeval
 
       - name: Run deterministic agent evals
         run: |
-          python evals/run_agent_evals.py --json-output reports/agent_eval_results.json
+          python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
 
       - name: Run retrieval deterministic evals
         run: |
-          python evals/run_retrieval_ragas.py --skip-ragas --json-output reports/retrieval_deterministic_results.json
+          python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
 
       - name: Run Ragas retrieval evals when judge secrets are available
         if: env.OPENAI_API_KEY != '' || env.AZURE_OPENAI_API_KEY != ''
         continue-on-error: true
         run: |
-          python evals/run_retrieval_ragas.py --json-output reports/retrieval_ragas_results.json
+          python evals/ragas/run_retrieval_ragas.py --json-output reports/ragas/retrieval_ragas_results.json
 
       - name: Run full DeepEval suite
         run: |

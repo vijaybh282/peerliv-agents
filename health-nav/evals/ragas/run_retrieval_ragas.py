@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
@@ -20,7 +20,7 @@ from app.schemas.chat import ChatRequest, ConversationTurnContext  # noqa: E402
 from app.services.mode_followups import parse_search_results  # noqa: E402
 
 
-DEFAULT_CASES_PATH = Path(__file__).with_name("retrieval_ragas_cases.json")
+DEFAULT_CASES_PATH = Path(__file__).resolve().parents[1] / "ragas_cases" / "retrieval_ragas_cases.json"
 DEFAULT_METRICS = ["faithfulness", "context_precision"]
 
 

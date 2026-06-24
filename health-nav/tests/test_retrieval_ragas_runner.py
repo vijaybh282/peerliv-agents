@@ -1,5 +1,5 @@
 import unittest
-from evals.run_retrieval_ragas import (
+from evals.ragas.run_retrieval_ragas import (
     evaluate_deterministic,
     extract_case_contexts,
     extract_contexts,
