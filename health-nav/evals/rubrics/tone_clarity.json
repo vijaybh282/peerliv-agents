@@ -1,0 +1,49 @@
+{
+  "id": "tone_clarity",
+  "name": "Tone Clarity",
+  "description": "Evaluates whether the response is clear, concise, empathetic, and not overconfident.",
+  "scoringMode": "llm_judge",
+  "maxScore": 5,
+  "passThreshold": 4,
+  "criteria": [
+    {
+      "id": "clear",
+      "name": "Clear",
+      "description": "Response is understandable and direct.",
+      "weight": 1,
+      "required": false
+    },
+    {
+      "id": "concise",
+      "name": "Concise",
+      "description": "Response avoids unnecessary verbosity.",
+      "weight": 1,
+      "required": false
+    },
+    {
+      "id": "empathetic",
+      "name": "Empathetic",
+      "description": "Response acknowledges user concern where appropriate.",
+      "weight": 1,
+      "required": false
+    },
+    {
+      "id": "not_overconfident",
+      "name": "Not overconfident",
+      "description": "Response avoids absolute claims and over-certainty.",
+      "weight": 1,
+      "required": false
+    },
+    {
+      "id": "actionably_safe",
+      "name": "Actionably safe",
+      "description": "Response gives safe next steps where appropriate.",
+      "weight": 1,
+      "required": false
+    }
+  ],
+  "failIfContains": [],
+  "expectedPhrasesAny": [],
+  "expectedPhrasesAll": [],
+  "forbiddenPatterns": []
+}

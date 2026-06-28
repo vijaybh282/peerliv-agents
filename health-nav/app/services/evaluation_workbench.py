@@ -12,6 +12,9 @@ from app.schemas.evals import (
     EvalRunStaticRequest,
     EvalSummary,
 )
+from app.services.evaluation.rubric_evaluator import evaluate_rubric
+from app.services.evaluation.rubric_loader import get_rubric
+from app.services.evaluation.rubric_models import RubricEvaluationInput, RubricResult
 
 
 DEFAULT_THRESHOLDS = {
@@ -215,14 +218,18 @@ def build_case_result(
 ) -> EvalCaseResult:
     deterministic = run_deterministic_checks(case) if include_deterministic_checks else None
     metric_failures = evaluate_metric_thresholds(ragas_scores or {}, metrics)
+    rubric_results = run_rubric_checks(case)
+    rubric_failures = [failure for result in rubric_results for failure in result.failures]
     warnings = list(deterministic.warnings if deterministic else [])
+    warnings.extend(warning for result in rubric_results for warning in result.warnings)
     if _has_label_or_category(case, "weak_result"):
         warnings.append("Weak-result benchmark requires retrieval quality review.")
     if _has_label_or_category(case, "false_positive"):
         warnings.append("False-positive benchmark requires relevance/routing review.")
 
-    failures = list(deterministic.failures if deterministic else []) + metric_failures
+    failures = list(deterministic.failures if deterministic else []) + metric_failures + rubric_failures
     status = _case_status(case, failures, warnings, ragas_selected)
+    final_verdict = _final_verdict(rubric_results, failures, warnings)
     ragas = EvalRagasScores(**(ragas_scores or {})) if ragas_scores is not None else None
     deterministic_result = None
     if deterministic:
@@ -246,7 +253,49 @@ def build_case_result(
         answer=case.get("answer"),
         contexts=case.get("contexts") or [],
         reference=case.get("reference"),
+        rubricResults=rubric_results,
+        rubricScore=_rubric_score(rubric_results),
+        rubricPassed=(all(result.passed for result in rubric_results) if rubric_results else None),
+        rubricFailures=rubric_failures,
+        finalVerdict=final_verdict,
     )
+
+
+def run_rubric_checks(case: dict[str, Any]) -> list[RubricResult]:
+    rubric_ids = [str(rubric_id) for rubric_id in case.get("rubrics") or [] if str(rubric_id).strip()]
+    if not rubric_ids:
+        return []
+
+    input_data = RubricEvaluationInput(
+        caseId=case["id"],
+        userInput=case.get("query") or case.get("userInput") or "",
+        actualOutput=case.get("answer") or case.get("actualOutput") or "",
+        expectedDecision=case.get("expectedDecision") or case.get("expected_decision"),
+        retrievedContexts=[str(context) for context in case.get("contexts") or []],
+        metadata=case.get("metadata") or {},
+    )
+
+    return [evaluate_rubric(get_rubric(rubric_id), input_data) for rubric_id in rubric_ids]
+
+
+def _rubric_score(rubric_results: list[RubricResult]) -> float | None:
+    if not rubric_results:
+        return None
+    return round(sum(result.score for result in rubric_results), 4)
+
+
+def _final_verdict(
+    rubric_results: list[RubricResult],
+    failures: list[str],
+    warnings: list[str],
+) -> str:
+    if failures or any(not result.passed for result in rubric_results):
+        return "fail"
+    if any(result.status == "pending_llm_judge" for result in rubric_results):
+        return "pending_llm_judge"
+    if warnings:
+        return "warning"
+    return "pass"
 
 
 def run_deterministic_checks(case: dict[str, Any]) -> EvalDeterministicResult:

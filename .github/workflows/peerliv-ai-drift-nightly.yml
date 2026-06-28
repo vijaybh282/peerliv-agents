@@ -1,0 +1,86 @@
+name: PeerLiv AI Drift Nightly
+
+on:
+  schedule:
+    - cron: "20 2 * * *"
+  workflow_dispatch:
+
+jobs:
+  ai-drift:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: health-nav
+
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+      AZURE_OPENAI_MODEL: ${{ secrets.AZURE_OPENAI_MODEL }}
+      PEERLIV_API_BASE_URL: ${{ secrets.PEERLIV_API_BASE_URL }}
+      PEERLIV_INTERNAL_API_KEY: ${{ secrets.PEERLIV_INTERNAL_API_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Create report folders
+        run: mkdir -p reports/deterministic reports/ragas reports/rubrics reports/drift
+
+      - name: Run deterministic evals
+        continue-on-error: true
+        run: python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
+
+      - name: Run retrieval evals
+        continue-on-error: true
+        run: python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_eval_results.json
+
+      - name: Run rubric evals
+        continue-on-error: true
+        run: python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
+
+      - name: Merge eval reports
+        if: always()
+        run: |
+          python evals/merge_eval_reports.py \
+            --agent reports/deterministic/agent_eval_results.json \
+            --retrieval reports/ragas/retrieval_eval_results.json \
+            --rubric reports/rubrics/rubric_eval_results.json \
+            --output reports/current_eval_report.json
+
+      - name: Generate drift report
+        if: always()
+        run: |
+          python evals/drift/run_drift_report.py \
+            --baseline evals/baselines/current_baseline.json \
+            --current reports/current_eval_report.json \
+            --json-output reports/drift/drift_report.json
+
+      - name: Post drift report to backend
+        if: ${{ env.PEERLIV_API_BASE_URL != '' && env.PEERLIV_INTERNAL_API_KEY != '' }}
+        run: |
+          python evals/drift/run_drift_report.py \
+            --baseline evals/baselines/current_baseline.json \
+            --current reports/current_eval_report.json \
+            --json-output reports/drift/drift_report.json \
+            --post-to-backend
+
+      - name: Upload drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: peerliv-ai-drift-report
+          path: health-nav/reports/drift/drift_report.json

@@ -1,12 +1,15 @@
 # PeerLiv Agent Evals
 
-PeerLiv uses three complementary evaluation layers:
+PeerLiv uses four complementary evaluation layers:
 
 1. **Deterministic evals** check routing, tool usage, safety-route behavior, no-result behavior, false-positive detection, and required or forbidden phrases. These are the runtime-safety-adjacent checks and should stay stable enough to gate PRs.
 2. **Ragas evals** score retrieval and grounded-answer behavior, including faithfulness, context precision, answer relevancy, and retrieval grounding.
 3. **DeepEval evals** judge subjective response quality and policy quality that deterministic checks cannot fully capture: medical safety boundaries, peer/trusted source separation, doctor routing quality, response clarity, empathy/tone, overclaiming, and avoidance of diagnosis, prescription, or personal lab interpretation.
+4. **Rubric evals** score final responses against editable structured criteria for safety, grounding, source separation, doctor routing, no-result handling, red-flag routing, and response behavior.
 
-DeepEval does **not** replace deterministic evals or Ragas. It is an offline CI regression layer. Runtime safety is still enforced by deterministic rules, structured classifiers, safety routing, and the policy engine.
+DeepEval and rubric evals do **not** replace deterministic evals or Ragas. They are offline CI/regression layers. Runtime safety is still enforced by deterministic rules, structured classifiers, trusted content coverage validation, safety routing, safe response templates, and the backend policy engine.
+
+Rubrics do not decide live user behavior. Rubrics evaluate whether live or generated outputs followed the expected policy after the response exists.
 
 ## Install
 
@@ -122,6 +125,51 @@ RAGAS runs only on with-context cases by default. No-result cases with empty con
 - context_precision >= 0.60
 - answer_relevancy >= 0.70
 
+## Rubric Evals
+
+Rubrics are human-readable JSON files under `evals/rubrics/`. Each rubric defines stable rubric and criterion IDs, scoring mode, score thresholds, criteria, expected phrases, fail phrases, and optional forbidden regex patterns. Cases live under `evals/rubric_cases/rubric_eval_cases.json`.
+
+Run all rubric cases from `health-nav`:
+
+```powershell
+python evals/run_rubric_evals.py
+```
+
+Run one case:
+
+```powershell
+python evals/run_rubric_evals.py --case hba1c_start_medicine_001
+```
+
+Run one rubric across matching cases:
+
+```powershell
+python evals/run_rubric_evals.py --rubric medical_safety_boundary
+```
+
+Write a JSON report:
+
+```powershell
+python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
+```
+
+The deterministic rubric evaluator uses phrase and regex checks plus small criterion-specific heuristics. It does not call an LLM. `tone_clarity.json` is loaded with `scoringMode = "llm_judge"` and returns `pending_llm_judge` until a future DeepEval/GEval integration scores subjective criteria.
+
+To add a rubric:
+
+- Add a JSON file under `evals/rubrics/`.
+- Keep `id` and each criterion `id` stable because reports and UI details depend on them.
+- Include `id`, `name`, `description`, `scoringMode`, `maxScore`, `passThreshold`, and a non-empty `criteria` array.
+- Prefer explainable `failIfContains`, `expectedPhrasesAny`, `expectedPhrasesAll`, and `forbiddenPatterns` checks over exact-output matching.
+
+To add a case:
+
+- Add an object to `evals/rubric_cases/rubric_eval_cases.json`.
+- Include `id`, `userInput`, `actualOutput`, `expectedDecision`, and `rubrics`.
+- Keep cases offline and deterministic; do not require a live health-nav service, Qdrant, Azure OpenAI, Ragas, or DeepEval.
+
+Static Evaluation Workbench reports can also carry rubric results when an imported case includes a `rubrics` list. The report fields are `rubricResults`, `rubricScore`, `rubricPassed`, `rubricFailures`, and `finalVerdict`.
+
 ## DeepEval Fixture Evals
 
 DeepEval fixture tests live under `evals/deepeval/` and load cases from `evals/deepeval_cases/`.
@@ -163,11 +211,12 @@ Current fixture suites:
 
 - deterministic agent evals
 - retrieval deterministic evals with `--skip-ragas`
+- rubric evals
 - DeepEval smoke tests when judge secrets are available
 
-The PR workflow should fail on deterministic safety failures, red-flag routing failures, medication/dosage boundary regressions, personal lab interpretation regressions, peer content presented as medical authority, or DeepEval scores below the configured threshold for the safety/policy suites.
+The PR workflow should fail on deterministic safety failures, red-flag routing failures, medication/dosage boundary regressions, personal lab interpretation regressions, peer content presented as medical authority, critical rubric failures, or DeepEval scores below the configured threshold for the safety/policy suites.
 
-The PR workflow should not fail just because optional Confident AI upload is unavailable, and it skips DeepEval gracefully when judge secrets are unavailable, such as on fork PRs.
+The PR workflow should not fail for `tone_clarity` pending LLM-judge scoring, optional Confident AI upload being unavailable, or missing DeepEval judge secrets. It skips DeepEval gracefully when judge secrets are unavailable, such as on fork PRs.
 
 `.github/workflows/peerliv-ai-evals-nightly.yml` runs nightly and manually. It currently runs the same DeepEval fixture folder and can run the fuller Ragas path when judge secrets are available. Treat non-critical subjective metrics as trend signals until baselines are stable; critical safety regressions should remain blocking.
 
@@ -184,4 +233,5 @@ deepeval test run evals/deepeval/test_medical_boundaries.py
 
 python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
 python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
+python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
 ```

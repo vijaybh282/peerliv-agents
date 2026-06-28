@@ -4,6 +4,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from app.services.evaluation.rubric_models import RubricResult
+
 
 class EvalImportPreviewRequest(BaseModel):
     file_name: str = Field(alias="fileName")
@@ -69,6 +71,14 @@ class EvalCaseResult(BaseModel):
     answer: str | None = None
     contexts: list[str] | None = None
     reference: str | None = None
+    rubric_results: list[RubricResult] = Field(default_factory=list, alias="rubricResults")
+    rubric_score: float | None = Field(default=None, alias="rubricScore")
+    rubric_passed: bool | None = Field(default=None, alias="rubricPassed")
+    rubric_failures: list[str] = Field(default_factory=list, alias="rubricFailures")
+    final_verdict: Literal["pass", "fail", "warning", "pending_llm_judge"] | None = Field(
+        default=None,
+        alias="finalVerdict",
+    )
 
     model_config = {"populate_by_name": True}
 

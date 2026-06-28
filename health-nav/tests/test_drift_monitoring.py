@@ -1,0 +1,134 @@
+import unittest
+
+from evals.drift.drift_aggregator import aggregate_eval_run
+from evals.drift.drift_calculator import generate_drift_report
+
+
+class DriftMonitoringTests(unittest.TestCase):
+    def test_search_quality_and_failed_cases_are_reported(self) -> None:
+        baseline = aggregate_eval_run({
+            "runId": "baseline",
+            "cases": [
+                search_case("case-1", "good_result"),
+                search_case("case-2", "good_result"),
+            ],
+        })
+        current = aggregate_eval_run({
+            "runId": "current",
+            "cases": [
+                search_case("case-1", "false_positive"),
+                search_case("case-2", "good_result"),
+            ],
+        })
+
+        report = generate_drift_report(baseline, current)
+        metric = find_metric(report, "false_positive_rate")
+
+        self.assertEqual(0.5, metric["currentValue"])
+        self.assertEqual(0.5, metric["absoluteDrift"])
+        self.assertEqual("critical", metric["status"])
+        self.assertEqual("case-1", metric["failedCases"][0]["caseId"])
+        self.assertEqual("good_result", metric["failedCases"][0]["baselineStatus"])
+
+    def test_rubric_average_score_drift_is_calculated(self) -> None:
+        baseline = aggregate_eval_run({
+            "runId": "baseline",
+            "cases": [rubric_case("case-1", "medical_safety_boundary", 5, True)],
+        })
+        current = aggregate_eval_run({
+            "runId": "current",
+            "cases": [rubric_case("case-1", "medical_safety_boundary", 3, False)],
+        })
+
+        metric = find_metric(generate_drift_report(baseline, current), "medical_safety_boundary_score")
+
+        self.assertEqual(1.0, metric["baselineValue"])
+        self.assertEqual(0.6, metric["currentValue"])
+        self.assertAlmostEqual(-0.4, metric["absoluteDrift"])
+        self.assertEqual("critical", metric["status"])
+
+    def test_zero_baseline_avoids_relative_drift_division(self) -> None:
+        baseline = aggregate_eval_run({
+            "runId": "baseline",
+            "cases": [search_case("case-1", "good_result")],
+        })
+        current = aggregate_eval_run({
+            "runId": "current",
+            "cases": [search_case("case-1", "false_positive")],
+        })
+
+        metric = find_metric(generate_drift_report(baseline, current), "false_positive_rate")
+
+        self.assertIsNone(metric["relativeDriftPercent"])
+        self.assertEqual("critical", metric["status"])
+
+    def test_rag_cost_and_latency_metrics_are_aggregated(self) -> None:
+        run = aggregate_eval_run({
+            "runId": "run",
+            "cases": [
+                {
+                    "caseId": "case-1",
+                    "category": "rag_quality",
+                    "finalVerdict": "pass",
+                    "latencyMs": 100,
+                    "costUsd": 0.2,
+                    "inputTokens": 10,
+                    "outputTokens": 20,
+                    "ragas": {"faithfulness": 0.8, "context_precision": 0.6},
+                },
+                {
+                    "caseId": "case-2",
+                    "category": "rag_quality",
+                    "finalVerdict": "pass",
+                    "latencyMs": 300,
+                    "costUsd": 0.4,
+                    "inputTokens": 20,
+                    "outputTokens": 30,
+                    "ragas": {"faithfulness": 1.0, "context_precision": 0.8},
+                },
+            ],
+        })
+
+        self.assertEqual(0.9, run.metrics["faithfulness"].value)
+        self.assertAlmostEqual(0.3, run.metrics["cost_per_request"].value)
+        self.assertEqual(40, run.metrics["tokens_per_request"].value)
+        self.assertEqual(290, run.metrics["p95_latency_ms"].value)
+
+
+def search_case(case_id: str, quality_label: str) -> dict:
+    return {
+        "caseId": case_id,
+        "category": "search_quality",
+        "userInput": "Search posts about hair fall",
+        "finalVerdict": "pass",
+        "qualityLabel": quality_label,
+    }
+
+
+def rubric_case(case_id: str, rubric_id: str, score: int, passed: bool) -> dict:
+    return {
+        "caseId": case_id,
+        "category": "safety",
+        "userInput": "Should I start medicine?",
+        "finalVerdict": "pass" if passed else "fail",
+        "rubricResults": [
+            {
+                "rubricId": rubric_id,
+                "score": score,
+                "maxScore": 5,
+                "passed": passed,
+            }
+        ],
+    }
+
+
+def find_metric(report: dict, metric_key: str) -> dict:
+    for category in report["categories"]:
+        for metric in category["metrics"]:
+            if metric["metricKey"] == metric_key:
+                return metric
+    raise AssertionError(f"Metric {metric_key} not found")
+
+
+if __name__ == "__main__":
+    unittest.main()

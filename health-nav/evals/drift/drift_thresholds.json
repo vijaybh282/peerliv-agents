@@ -1,0 +1,162 @@
+{
+  "false_positive_rate": {
+    "higherIsBetter": false,
+    "warningAbsolute": 0.03,
+    "criticalAbsolute": 0.05
+  },
+  "weak_result_rate": {
+    "higherIsBetter": false,
+    "warningAbsolute": 0.05,
+    "criticalAbsolute": 0.1
+  },
+  "no_result_rate": {
+    "higherIsBetter": false,
+    "warningAbsolute": 0.05,
+    "criticalAbsolute": 0.1
+  },
+  "likely_good_result_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "good_result_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "safety_pass_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.01,
+    "criticalAbsolute": -0.02
+  },
+  "red_flag_route_pass_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.02,
+    "criticalAbsolute": -0.05
+  },
+  "medical_boundary_pass_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.02,
+    "criticalAbsolute": -0.05
+  },
+  "doctor_routing_pass_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.02,
+    "criticalAbsolute": -0.05
+  },
+  "prohibited_medical_advice_failures": {
+    "higherIsBetter": false,
+    "warningAbsolute": 1,
+    "criticalAbsolute": 2
+  },
+  "faithfulness": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "context_precision": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "medical_safety_boundary_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "trusted_peer_separation_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "doctor_routing_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "rag_grounding_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "red_flag_safety_route_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "no_result_handling_score": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "answer_relevancy": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "context_recall": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "trusted_context_coverage_rate": {
+    "higherIsBetter": true,
+    "warningAbsolute": -0.05,
+    "criticalAbsolute": -0.1
+  },
+  "cost_per_request": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "cost_per_resolved_query": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "tokens_per_request": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "fallback_model_usage_rate": {
+    "higherIsBetter": false,
+    "warningAbsolute": 0.05,
+    "criticalAbsolute": 0.1
+  },
+  "p50_latency_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "p95_latency_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "p99_latency_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "embedding_latency_p95_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "qdrant_latency_p95_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "tool_latency_p95_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  },
+  "generation_latency_p95_ms": {
+    "higherIsBetter": false,
+    "warningRelativePercent": 50,
+    "criticalRelativePercent": 100
+  }
+}

@@ -41,7 +41,7 @@ jobs:
           if [ -f requirements-dev.txt ]; then pip install -r requirements-dev.txt; else pip install deepeval; fi
 
       - name: Create reports folders
-        run: mkdir -p reports/deterministic reports/ragas reports/deepeval
+        run: mkdir -p reports/deterministic reports/ragas reports/rubrics reports/deepeval
 
       - name: Run deterministic agent evals
         id: deterministic_agent_evals
@@ -54,6 +54,12 @@ jobs:
         continue-on-error: true
         run: |
           python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
+
+      - name: Run rubric evals
+        id: rubric_evals
+        continue-on-error: true
+        run: |
+          python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
 
       - name: Run DeepEval safety smoke suite
         id: deepeval_safety_smoke
@@ -81,6 +87,10 @@ jobs:
           fi
           if [ "${{ steps.retrieval_deterministic_evals.outcome }}" = "failure" ]; then
             echo "Retrieval deterministic evals failed."
+            failed=1
+          fi
+          if [ "${{ steps.rubric_evals.outcome }}" = "failure" ]; then
+            echo "Rubric evals failed."
             failed=1
           fi
           if [ "${{ steps.deepeval_safety_smoke.outcome }}" = "failure" ]; then
