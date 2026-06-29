@@ -1,7 +1,11 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from evals.drift.drift_aggregator import aggregate_eval_run
 from evals.drift.drift_calculator import generate_drift_report
+from evals.drift import run_drift_report
 
 
 class DriftMonitoringTests(unittest.TestCase):
@@ -93,6 +97,38 @@ class DriftMonitoringTests(unittest.TestCase):
         self.assertAlmostEqual(0.3, run.metrics["cost_per_request"].value)
         self.assertEqual(40, run.metrics["tokens_per_request"].value)
         self.assertEqual(290, run.metrics["p95_latency_ms"].value)
+
+    def test_drift_post_uses_workflow_backend_env_names(self) -> None:
+        with TemporaryDirectory() as temp_dir:
+            temp_path = Path(temp_dir)
+            baseline_path = temp_path / "baseline.json"
+            current_path = temp_path / "current.json"
+            output_path = temp_path / "drift.json"
+            baseline_path.write_text('{"runId":"baseline","cases":[]}', encoding="utf-8")
+            current_path.write_text('{"runId":"current","cases":[]}', encoding="utf-8")
+
+            with patch.dict("os.environ", {
+                "PEERLIV_API_BASE_URL": "https://api.example.test",
+                "PEERLIV_INTERNAL_API_KEY": "internal-key",
+            }, clear=True), patch.object(run_drift_report, "post_to_backend") as post_to_backend, patch(
+                "sys.argv",
+                [
+                    "run_drift_report.py",
+                    "--baseline",
+                    str(baseline_path),
+                    "--current",
+                    str(current_path),
+                    "--json-output",
+                    str(output_path),
+                    "--post-to-backend",
+                ],
+            ):
+                self.assertEqual(0, run_drift_report.main())
+
+            self.assertTrue(output_path.exists())
+            post_to_backend.assert_called_once()
+            self.assertEqual("https://api.example.test", post_to_backend.call_args.args[1])
+            self.assertEqual("internal-key", post_to_backend.call_args.args[2])
 
 
 def search_case(case_id: str, quality_label: str) -> dict:

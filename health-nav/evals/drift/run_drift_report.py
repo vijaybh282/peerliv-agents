@@ -25,8 +25,16 @@ def main() -> int:
     parser.add_argument("--thresholds", type=Path)
     parser.add_argument("--fail-on-critical", action="store_true")
     parser.add_argument("--post-to-backend", action="store_true")
-    parser.add_argument("--backend-url", default=os.getenv("PEERLIV_API_BASE", "https://localhost:7025"))
-    parser.add_argument("--internal-api-key", default=os.getenv("PEERLIV_INTERNAL_API_TOKEN", "plv_dotnet_internal_9f3b2a1c7d8e4f6a"))
+    parser.add_argument(
+        "--backend-url",
+        default=os.getenv("PEERLIV_API_BASE_URL") or os.getenv("PEERLIV_API_BASE") or "https://localhost:7025",
+    )
+    parser.add_argument(
+        "--internal-api-key",
+        default=os.getenv("PEERLIV_INTERNAL_API_KEY")
+        or os.getenv("PEERLIV_INTERNAL_API_TOKEN")
+        or "plv_dotnet_internal_9f3b2a1c7d8e4f6a",
+    )
     args = parser.parse_args()
 
     baseline_payload = load_eval_report(args.baseline)
@@ -65,4 +73,3 @@ def post_to_backend(report: dict[str, Any], backend_url: str | None, internal_ap
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
