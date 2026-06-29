@@ -55,6 +55,39 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("intent_classification", result["step_timings"])
         get_llm.assert_not_called()
 
+    async def test_find_posts_from_people_uses_search_fast_path(self) -> None:
+        state = AgentState(
+            request=ChatRequest(
+                userId="user-123",
+                message="Find posts from people managing blood sugar spikes after meals",
+            ),
+            trace_id="trace-123",
+        )
+
+        with patch("app.nodes.classify.get_llm") as get_llm:
+            result = await classify_intent(state)
+
+        self.assertEqual("search_posts", result["intent"])
+        self.assertIn("classify_intent_simple_search_rule", result["steps"])
+        self.assertNotEqual("missing_search_memory", result.get("follow_up_action"))
+        get_llm.assert_not_called()
+
+    async def test_community_question_with_condition_uses_community_fast_path(self) -> None:
+        state = AgentState(
+            request=ChatRequest(
+                userId="user-123",
+                message="Which PeerLiv community should I join for PCOS and irregular periods?",
+            ),
+            trace_id="trace-123",
+        )
+
+        with patch("app.nodes.classify.get_llm") as get_llm:
+            result = await classify_intent(state)
+
+        self.assertEqual("find_community", result["intent"])
+        self.assertIn("classify_intent_explicit_task_rule", result["steps"])
+        get_llm.assert_not_called()
+
     async def test_simple_search_does_not_call_llm_formatter(self) -> None:
         state = AgentState(
             request=ChatRequest(userId="user-123", message="search posts about hba1c"),

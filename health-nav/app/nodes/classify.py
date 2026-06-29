@@ -326,7 +326,7 @@ def _classify_simple_search_request(message: str | None) -> str | None:
         return None
 
     simple_search = re.match(
-        r"^(?:search|find|show)\s+posts?\s+(?:about|on)\s+.{2,}$",
+        r"^(?:search|find|show)\s+(?:posts?|threads?|discussions?)\s+(?:about|on|for|from|by)\s+.{2,}$",
         text,
         re.IGNORECASE,
     )
@@ -342,6 +342,15 @@ def _with_classification_timing(state: AgentState, started_at: float) -> dict[st
 
 def _classify_explicit_supported_task(message: str | None) -> str | None:
     text = message or ""
+    if re.search(
+        r"\b(which|what|where)\b.*\b(community|communities|category|group)\b|"
+        r"\b(community|communities|category|group)\b.*\b(join|post|fit|fits|right|best|suitable)\b|"
+        r"\bwhere should i post\b",
+        text,
+        re.IGNORECASE,
+    ):
+        return "find_community"
+
     if re.search(
         r"\b(rewrite|reword|revise|edit|polish|improve|make this|make it)\b.*\b(post|draft|message|body|title)\b|"
         r"\b(post|draft|message|body|title)\b.*\b(rewrite|reword|revise|edit|polish|improve)\b|"

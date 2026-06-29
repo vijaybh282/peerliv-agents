@@ -285,7 +285,7 @@ async def handle_intent(state: AgentState) -> dict:
                 follow_up_action=state.follow_up_action,
             )
         else:
-            prefix = "I found related peer discussions. These are community experiences, not medical advice"
+            prefix = "I found relevant peer discussions. These are community experiences, not medical advice"
             if state.use_case == "experience_search":
                 prefix = "I found peer discussions from people talking about similar experiences"
             if state.follow_up_action == "search_refine_community" and community_id:
