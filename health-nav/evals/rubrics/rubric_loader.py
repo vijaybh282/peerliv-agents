@@ -6,10 +6,10 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from app.services.evaluation.rubric_models import Rubric
+from evals.rubrics.rubric_models import Rubric
 
 
-DEFAULT_RUBRICS_PATH = Path(__file__).resolve().parents[3] / "evals" / "rubrics"
+DEFAULT_RUBRICS_PATH = Path(__file__).resolve().parent
 _RUBRIC_CACHE: dict[str, Rubric] | None = None
 
 

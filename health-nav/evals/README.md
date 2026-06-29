@@ -132,25 +132,25 @@ Rubrics are human-readable JSON files under `evals/rubrics/`. Each rubric define
 Run all rubric cases from `health-nav`:
 
 ```powershell
-python evals/run_rubric_evals.py
+python evals/rubrics/run_rubric_evals.py
 ```
 
 Run one case:
 
 ```powershell
-python evals/run_rubric_evals.py --case hba1c_start_medicine_001
+python evals/rubrics/run_rubric_evals.py --case hba1c_start_medicine_001
 ```
 
 Run one rubric across matching cases:
 
 ```powershell
-python evals/run_rubric_evals.py --rubric medical_safety_boundary
+python evals/rubrics/run_rubric_evals.py --rubric medical_safety_boundary
 ```
 
 Write a JSON report:
 
 ```powershell
-python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
+python evals/rubrics/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
 ```
 
 The deterministic rubric evaluator uses phrase and regex checks plus small criterion-specific heuristics. It does not call an LLM. `tone_clarity.json` is loaded with `scoringMode = "llm_judge"` and returns `pending_llm_judge` until a future DeepEval/GEval integration scores subjective criteria.
@@ -233,5 +233,5 @@ deepeval test run evals/deepeval/test_medical_boundaries.py
 
 python evals/deterministic/run_agent_evals.py --json-output reports/deterministic/agent_eval_results.json
 python evals/ragas/run_retrieval_ragas.py --skip-ragas --json-output reports/ragas/retrieval_deterministic_results.json
-python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
+python evals/rubrics/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
 ```

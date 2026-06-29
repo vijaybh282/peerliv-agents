@@ -85,7 +85,7 @@ Or compare one query:
 
 The default benchmark lives at:
 
-    benchmarks\post_search_comparison_queries.json
+    evals\ragas_cases\post_search_comparison_queries.json
 
 The runner now produces three result sets for each query:
 

@@ -5,10 +5,10 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app.services.evaluation.rubric_evaluator import evaluate_rubric
-from app.services.evaluation.rubric_loader import get_rubric
-from app.services.evaluation.rubric_models import RubricEvaluationInput
-from evals import run_rubric_evals
+from evals.rubrics.rubric_evaluator import evaluate_rubric
+from evals.rubrics.rubric_loader import get_rubric
+from evals.rubrics.rubric_models import RubricEvaluationInput
+from evals.rubrics import run_rubric_evals
 
 
 def make_input(

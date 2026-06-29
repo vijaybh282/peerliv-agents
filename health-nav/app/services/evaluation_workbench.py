@@ -12,9 +12,9 @@ from app.schemas.evals import (
     EvalRunStaticRequest,
     EvalSummary,
 )
-from app.services.evaluation.rubric_evaluator import evaluate_rubric
-from app.services.evaluation.rubric_loader import get_rubric
-from app.services.evaluation.rubric_models import RubricEvaluationInput, RubricResult
+from evals.rubrics.rubric_evaluator import evaluate_rubric
+from evals.rubrics.rubric_loader import get_rubric
+from evals.rubrics.rubric_models import RubricEvaluationInput, RubricResult
 
 
 DEFAULT_THRESHOLDS = {

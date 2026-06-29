@@ -4,7 +4,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from app.services.evaluation.rubric_models import RubricResult
+from evals.rubrics.rubric_models import RubricResult
 
 
 class EvalImportPreviewRequest(BaseModel):

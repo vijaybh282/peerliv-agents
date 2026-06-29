@@ -19,7 +19,7 @@ from app.prototypes.semantic_posts.hybrid import hybrid_merge_results
 from app.prototypes.semantic_posts.internal_api import fetch_current_search
 from app.prototypes.semantic_posts.service import semantic_search_posts
 
-DEFAULT_BENCHMARK_FILE = ROOT / "benchmarks" / "post_search_comparison_queries.json"
+DEFAULT_BENCHMARK_FILE = ROOT / "evals" / "ragas_cases" / "post_search_comparison_queries.json"
 DEFAULT_QUERIES = [
     "blood sugar and diet",
     "sleep issues",

@@ -6,17 +6,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from app.services.evaluation.rubric_evaluator import evaluate_rubric  # noqa: E402
-from app.services.evaluation.rubric_loader import load_rubrics  # noqa: E402
-from app.services.evaluation.rubric_models import RubricEvaluationInput  # noqa: E402
+from evals.rubrics.rubric_evaluator import evaluate_rubric  # noqa: E402
+from evals.rubrics.rubric_loader import load_rubrics  # noqa: E402
+from evals.rubrics.rubric_models import RubricEvaluationInput  # noqa: E402
 
 
-DEFAULT_RUBRICS_PATH = Path(__file__).resolve().parent / "rubrics"
-DEFAULT_CASES_PATH = Path(__file__).resolve().parent / "rubric_cases" / "rubric_eval_cases.json"
+DEFAULT_RUBRICS_PATH = Path(__file__).resolve().parent
+DEFAULT_CASES_PATH = Path(__file__).resolve().parents[1] / "rubric_cases" / "rubric_eval_cases.json"
 
 
 def main() -> int:

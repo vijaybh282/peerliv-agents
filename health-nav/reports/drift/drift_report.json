@@ -1,10 +1,10 @@
 {
-  "driftRunId": "drift_0934cca4a9bb",
+  "driftRunId": "drift_619f7c02fad4",
   "baselineRunId": "baseline_seed_2026_06_27",
   "currentRunId": "merged_6fcc54fe",
   "baselineLabel": "Seed baseline - replace after approved eval run",
   "currentLabel": "merged_6fcc54fe",
-  "generatedAtUtc": "2026-06-28T18:22:51Z",
+  "generatedAtUtc": "2026-06-29T06:26:53Z",
   "overallStatus": "critical",
   "summary": {
     "totalMetrics": 34,

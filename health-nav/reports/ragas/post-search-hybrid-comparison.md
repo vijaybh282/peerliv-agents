@@ -2,7 +2,7 @@
 
 - Run ID: `post-search-compare-3f16bc39`
 - Generated: `2026-04-21T15:42:11.613964+00:00`
-- Benchmark: `benchmarks/post_search_comparison_queries.json`
+- Benchmark: `evals/ragas_cases/post_search_comparison_queries.json`
 - API base: `http://localhost:5169`
 - Qdrant collection: `peerliv_posts_semantic_dev`
 - Top K: `5`

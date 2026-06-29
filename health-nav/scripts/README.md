@@ -104,7 +104,7 @@ Use this for retrieval tuning, benchmark comparisons, and generating report arti
 
 Useful options:
 
-- `--benchmark-file benchmarks\post_search_comparison_queries.json` sets the case file. This is the default.
+- `--benchmark-file evals\ragas_cases\post_search_comparison_queries.json` sets the case file. This is the default.
 - `--query <text>` can be repeated and overrides the benchmark file.
 - `--community-id <id-or-slug>` applies one community/category to every case.
 - `--top-k 5` sets final result count.

@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.services.evaluation.rubric_loader import RubricLoadError, load_rubrics, validate_rubric
+from evals.rubrics.rubric_loader import RubricLoadError, load_rubrics, validate_rubric
 
 
 class RubricLoaderTests(unittest.TestCase):

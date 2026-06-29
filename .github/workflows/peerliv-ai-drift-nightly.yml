@@ -1,13 +1,17 @@
-name: PeerLiv AI Drift Nightly
+name: PeerLiv AI Drift
 
 on:
+  push:
+    branches: [ dev ]
   schedule:
     - cron: "20 2 * * *"
   workflow_dispatch:
 
 jobs:
   ai-drift:
+    if: github.event_name != 'schedule' || github.ref_name == 'main'
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'main' || 'dev' }}
 
     defaults:
       run:
@@ -50,12 +54,12 @@ jobs:
 
       - name: Run rubric evals
         continue-on-error: true
-        run: python evals/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
+        run: python evals/rubrics/run_rubric_evals.py --json-output reports/rubrics/rubric_eval_results.json
 
       - name: Merge eval reports
         if: always()
         run: |
-          python evals/merge_eval_reports.py \
+          python evals/drift/merge_eval_reports.py \
             --agent reports/deterministic/agent_eval_results.json \
             --retrieval reports/ragas/retrieval_eval_results.json \
             --rubric reports/rubrics/rubric_eval_results.json \
@@ -65,7 +69,7 @@ jobs:
         if: always()
         run: |
           python evals/drift/run_drift_report.py \
-            --baseline evals/baselines/current_baseline.json \
+            --baseline evals/drift/baselines/current_baseline.json \
             --current reports/current_eval_report.json \
             --json-output reports/drift/drift_report.json
 
@@ -73,7 +77,7 @@ jobs:
         if: ${{ env.PEERLIV_API_BASE_URL != '' && env.PEERLIV_INTERNAL_API_KEY != '' }}
         run: |
           python evals/drift/run_drift_report.py \
-            --baseline evals/baselines/current_baseline.json \
+            --baseline evals/drift/baselines/current_baseline.json \
             --current reports/current_eval_report.json \
             --json-output reports/drift/drift_report.json \
             --post-to-backend

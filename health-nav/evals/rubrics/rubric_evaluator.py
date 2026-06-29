@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Callable
 
-from app.services.evaluation.rubric_models import (
+from evals.rubrics.rubric_models import (
     CriterionResult,
     Rubric,
     RubricEvaluationInput,
