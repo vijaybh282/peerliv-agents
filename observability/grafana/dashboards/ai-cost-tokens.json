@@ -17,7 +17,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
         {
-          "expr": "sum by (agent) (rate(peerliv_llm_cost_usd_total[1h]))",
+          "expr": "sum by (agent) (rate(peerliv_llm_cost_usd_total[1h])) or vector(0)",
           "legendFormat": "{{agent}}"
         }
       ]
@@ -30,7 +30,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
         {
-          "expr": "sum by (agent, type) (rate(peerliv_llm_tokens_total[5m]))",
+          "expr": "sum by (agent, type) (rate(peerliv_llm_tokens_total[5m])) or vector(0)",
           "legendFormat": "{{agent}} {{type}}"
         }
       ]
@@ -43,7 +43,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (model) (rate(peerliv_llm_cost_usd_total[1h]))",
+          "expr": "sum by (model) (rate(peerliv_llm_cost_usd_total[1h])) or vector(0)",
           "legendFormat": "{{model}}"
         }
       ]
@@ -56,7 +56,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (agent, model) (rate(peerliv_llm_errors_total[5m]))",
+          "expr": "sum by (agent, model) (rate(peerliv_llm_errors_total[5m])) or vector(0)",
           "legendFormat": "{{agent}} {{model}}"
         }
       ]

@@ -31,8 +31,8 @@
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
       "targets": [
         {
-          "expr": "sum by (route) (rate(http_requests_received_total[5m]))",
-          "legendFormat": "{{route}}"
+          "expr": "sum by (job, handler, status) (rate(http_requests_total[5m]))",
+          "legendFormat": "{{job}} {{handler}} {{status}}"
         }
       ]
     },
@@ -44,8 +44,8 @@
       "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (route, le) (rate(peerliv_gateway_request_duration_seconds_bucket[5m])))",
-          "legendFormat": "{{route}}"
+          "expr": "histogram_quantile(0.95, sum by (job, handler, le) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{job}} {{handler}}"
         }
       ]
     },
@@ -57,7 +57,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (decision) (rate(peerliv_moderation_decisions_total[5m]))",
+          "expr": "sum by (decision) (rate(peerliv_moderation_decisions_total[5m])) or vector(0)",
           "legendFormat": "{{decision}}"
         }
       ]
@@ -70,7 +70,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (status) (rate(peerliv_ai_cost_rollup_ingest_total[5m]))",
+          "expr": "sum by (status) (rate(peerliv_ai_cost_rollup_ingest_total[5m])) or vector(0)",
           "legendFormat": "{{status}}"
         }
       ]
