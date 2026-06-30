@@ -200,6 +200,84 @@ class CostMonitoringTests(unittest.TestCase):
 
         self.assertTrue(usage.missing_usage)
 
+    def test_build_rollup_payload_skips_empty_root_state_runs(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "root-state",
+                        "run_type": "chain",
+                        "outputs": {
+                            "agent_name": "",
+                            "prompt_tokens": 0,
+                            "completion_tokens": 0,
+                            "llm_calls": [],
+                            "response_text": "",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(currency="USD", pricing_version="test", rates=())
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        self.assertEqual([], payload["items"])
+
+    def test_build_rollup_payload_reads_persisted_llm_calls(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "root-final",
+                        "run_type": "chain",
+                        "outputs": {
+                            "traceMetadata": {
+                                "llmCalls": [
+                                    {
+                                        "provider": "azure_openai",
+                                        "model": "gpt-test",
+                                        "deployment": "gpt-test-dev",
+                                        "promptTokens": 1000,
+                                        "completionTokens": 500,
+                                    }
+                                ]
+                            }
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-test",
+                    deployment="gpt-test-dev",
+                    input_per_1m_tokens=Decimal("1.00"),
+                    output_per_1m_tokens=Decimal("2.00"),
+                ),
+            ),
+        )
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        item = payload["items"][0]
+        self.assertEqual("gpt-test", item["model"])
+        self.assertEqual(1000, item["inputTokens"])
+        self.assertEqual(500, item["outputTokens"])
+        self.assertEqual(0.002, item["costUsd"])
+
     def test_build_rollup_payload_groups_by_day_agent_and_model(self) -> None:
         class FakeClient:
             def list_runs(self, project_name, start_time=None, end_time=None):

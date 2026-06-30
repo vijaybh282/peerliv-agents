@@ -86,6 +86,22 @@ def extract_run_usage(run: Any) -> ExtractedRunUsage:
     )
 
 
+def extract_run_usages(run: Any) -> list[ExtractedRunUsage]:
+    llm_calls = _find_llm_calls(run)
+    if llm_calls:
+        usages: list[ExtractedRunUsage] = []
+        run_id = str(getattr(run, "id", "") or _dict_get(run, "id") or "")
+        for index, call in enumerate(llm_calls):
+            if not isinstance(call, dict):
+                continue
+            usage = extract_run_usage({"id": f"{run_id}:llm:{index}", "metadata": call})
+            if not usage.missing_usage or usage.model or usage.deployment:
+                usages.append(usage)
+        return usages
+
+    return [extract_run_usage(run)]
+
+
 def token_usage_from_run(run: Any) -> TokenUsage:
     extracted = extract_run_usage(run)
     return TokenUsage(
@@ -128,6 +144,11 @@ def _find_first(value: Any, keys: tuple[str, ...]) -> Any:
         if found is not None:
             return found
     return None
+
+
+def _find_llm_calls(run: Any) -> list[Any]:
+    value = _find_first(run, ("llmCalls", "llm_calls"))
+    return value if isinstance(value, list) else []
 
 
 def _walk(value: Any, keys: tuple[str, ...]) -> Any:

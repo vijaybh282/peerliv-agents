@@ -14,7 +14,7 @@ import httpx
 
 from .budgets import check_budget
 from .calc import cost_for_usage
-from .langsmith_usage import extract_run_usage
+from .langsmith_usage import ExtractedRunUsage, extract_run_usages
 from .pricing import load_pricing, normalize_model, normalize_provider
 from .resolution import RESOLUTION_DEFINITIONS, cost_per_resolved
 
@@ -87,59 +87,59 @@ def build_rollup_payload(
         resolution_bucket = ResolutionBucket(agent=agent)
         for run in runs:
             _add_resolution_signal(resolution_bucket, run)
-            usage = extract_run_usage(run)
-            if _is_resolution_only_root_run(run, usage):
-                continue
+            for usage in extract_run_usages(run):
+                if _should_skip_usage_run(run, usage):
+                    continue
 
-            normalized = normalize_model(
-                usage.model,
-                deployment=usage.deployment,
-                deployment_map=pricing.model_deployment_map or {},
-            )
-            usage_model = normalized.normalized_model
-            usage_provider = normalized.provider or normalize_provider(usage.provider)
-            usage_deployment = normalized.deployment
+                normalized = normalize_model(
+                    usage.model,
+                    deployment=usage.deployment,
+                    deployment_map=pricing.model_deployment_map or {},
+                )
+                usage_model = normalized.normalized_model
+                usage_provider = normalized.provider or normalize_provider(usage.provider)
+                usage_deployment = normalized.deployment
 
-            key = (agent, usage_provider, usage_model, usage_deployment)
-            bucket = buckets.setdefault(
-                key,
-                RollupBucket(
-                    agent=agent,
-                    provider=usage_provider,
-                    model=usage_model,
-                    deployment=usage_deployment,
-                    raw_providers=set(),
-                    raw_models=set(),
-                ),
-            )
-            bucket.raw_providers.add(usage.provider or "unknown")
-            bucket.raw_models.add(usage.model or "unknown")
-            bucket.run_count += 1
-            if usage.missing_usage:
-                bucket.missing_usage_count += 1
-                continue
+                key = (agent, usage_provider, usage_model, usage_deployment)
+                bucket = buckets.setdefault(
+                    key,
+                    RollupBucket(
+                        agent=agent,
+                        provider=usage_provider,
+                        model=usage_model,
+                        deployment=usage_deployment,
+                        raw_providers=set(),
+                        raw_models=set(),
+                    ),
+                )
+                bucket.raw_providers.add(usage.provider or "unknown")
+                bucket.raw_models.add(usage.model or "unknown")
+                bucket.run_count += 1
+                if usage.missing_usage:
+                    bucket.missing_usage_count += 1
+                    continue
 
-            bucket.input_tokens += usage.input_tokens
-            bucket.output_tokens += usage.output_tokens
-            bucket.total_tokens += usage.total_tokens
-            cost = cost_for_usage(
-                usage.provider,
-                usage.model,
-                usage_deployment,
-                usage.input_tokens,
-                usage.output_tokens,
-                pricing,
-            )
-            bucket.cost_usd += cost.total_cost_usd
-            if cost.pricing_missing:
-                bucket.unpriced_run_count += 1
-                bucket.unpriced_input_tokens += usage.input_tokens
-                bucket.unpriced_output_tokens += usage.output_tokens
-                bucket.unpriced_total_tokens += usage.total_tokens
-                if usage_model == "unknown":
-                    bucket.missing_model_count += 1
-                else:
-                    bucket.missing_pricing_count += 1
+                bucket.input_tokens += usage.input_tokens
+                bucket.output_tokens += usage.output_tokens
+                bucket.total_tokens += usage.total_tokens
+                cost = cost_for_usage(
+                    usage.provider,
+                    usage.model,
+                    usage_deployment,
+                    usage.input_tokens,
+                    usage.output_tokens,
+                    pricing,
+                )
+                bucket.cost_usd += cost.total_cost_usd
+                if cost.pricing_missing:
+                    bucket.unpriced_run_count += 1
+                    bucket.unpriced_input_tokens += usage.input_tokens
+                    bucket.unpriced_output_tokens += usage.output_tokens
+                    bucket.unpriced_total_tokens += usage.total_tokens
+                    if usage_model == "unknown":
+                        bucket.missing_model_count += 1
+                    else:
+                        bucket.missing_pricing_count += 1
 
         if resolution_bucket.resolved_count or resolution_bucket.unresolved_count:
             resolved_counts[agent] = resolution_bucket
@@ -155,6 +155,14 @@ def build_rollup_payload(
         "resolutionItems": resolution_items,
         "items": items,
     }
+
+
+def _should_skip_usage_run(run: Any, usage: ExtractedRunUsage) -> bool:
+    if _is_resolution_only_root_run(run, usage):
+        return True
+    if usage.missing_usage and _is_missing_model(usage.model) and not usage.deployment:
+        return True
+    return False
 
 
 def build_rollup_payloads(
