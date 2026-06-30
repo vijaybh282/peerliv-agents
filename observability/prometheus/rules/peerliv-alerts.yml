@@ -1,0 +1,43 @@
+# Starter alert thresholds. Tune these after PeerLiv has baseline local and production traffic.
+groups:
+  - name: peerliv-observability
+    rules:
+      - alert: PeerLivServiceDown
+        expr: up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: PeerLiv service is down
+
+      - alert: HealthNavHighP95Latency
+        expr: histogram_quantile(0.95, sum by (agent, le) (rate(peerliv_agent_request_duration_seconds_bucket{agent="health-nav"}[5m]))) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: Health-nav p95 latency is high
+
+      - alert: PeerLivAgentErrorRateHigh
+        expr: sum(rate(peerliv_agent_requests_total{status="error"}[5m])) / sum(rate(peerliv_agent_requests_total[5m])) > 0.05
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerLiv agent error rate is high
+
+      - alert: PeerLivNoResultSpike
+        expr: sum(rate(peerliv_no_result_total[15m])) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerLiv no-result rate has spiked
+
+      - alert: PeerLivLLMCostSpike
+        expr: sum(rate(peerliv_llm_cost_usd_total[1h])) > 1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: PeerLiv LLM cost rate is high

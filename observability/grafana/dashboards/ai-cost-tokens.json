@@ -1,0 +1,65 @@
+{
+  "uid": "peerliv-ai-cost-tokens",
+  "title": "PeerLiv AI Cost & Tokens",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "20s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "LLM cost rate by agent",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (agent) (rate(peerliv_llm_cost_usd_total[1h]))",
+          "legendFormat": "{{agent}}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "LLM token rate by agent and type",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (agent, type) (rate(peerliv_llm_tokens_total[5m]))",
+          "legendFormat": "{{agent}} {{type}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "LLM cost by model",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (model) (rate(peerliv_llm_cost_usd_total[1h]))",
+          "legendFormat": "{{model}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "LLM errors by agent/model",
+      "datasource": "Prometheus",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (agent, model) (rate(peerliv_llm_errors_total[5m]))",
+          "legendFormat": "{{agent}} {{model}}"
+        }
+      ]
+    }
+  ]
+}
