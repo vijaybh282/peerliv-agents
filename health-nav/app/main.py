@@ -32,6 +32,7 @@ from app.metrics.registry import (
     record_agent_success,
 )
 from app.routers.evals import router as evals_router
+from app.routers.cost_rollups import router as cost_rollups_router
 from app.routers.semantic_posts import router as semantic_posts_router
 from app.services.logging_context import (
     bind_log_context,
@@ -102,6 +103,7 @@ async def _incremental_indexer() -> None:
 app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
 app.include_router(semantic_posts_router)
 app.include_router(evals_router)
+app.include_router(cost_rollups_router)
 
 try:
     from prometheus_fastapi_instrumentator import Instrumentator
