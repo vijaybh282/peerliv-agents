@@ -4,6 +4,7 @@ WORKDIR /app
 
 # Install shared package first
 COPY shared /shared
+COPY config /config
 RUN pip install --no-cache-dir -e /shared
 
 # Install agent dependencies
