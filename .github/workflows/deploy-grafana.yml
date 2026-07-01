@@ -1,0 +1,67 @@
+name: Deploy peerliv-grafana
+
+on:
+  push:
+    branches: [dev]
+    paths:
+      - 'observability/grafana/**'
+  workflow_dispatch:
+
+env:
+  ACR_NAME: peerlivregistry
+  CONTAINER_APP: peerliv-grafana
+  RESOURCE_GROUP: hc-dev-rg
+  PROMETHEUS_URL: http://peerliv-prometheus.internal.happycliff-03373c5d.eastus.azurecontainerapps.io:9090
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Login to ACR
+        run: az acr login --name ${{ env.ACR_NAME }}
+
+      - name: Build and push image
+        run: |
+          IMAGE=${{ env.ACR_NAME }}.azurecr.io/peerliv-grafana:${{ github.sha }}
+          LATEST=${{ env.ACR_NAME }}.azurecr.io/peerliv-grafana:latest
+
+          docker build \
+            -f observability/grafana/Dockerfile \
+            -t $IMAGE \
+            -t $LATEST \
+            .
+
+          docker push $IMAGE
+          docker push $LATEST
+
+      - name: Deploy to Container App
+        run: |
+          az containerapp update \
+            --name ${{ env.CONTAINER_APP }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-grafana:${{ github.sha }} \
+            --set-env-vars PROMETHEUS_URL=${{ env.PROMETHEUS_URL }}
+
+      - name: Verify deployment
+        run: |
+          STATUS=$(az containerapp show \
+            --name ${{ env.CONTAINER_APP }} \
+            --resource-group ${{ env.RESOURCE_GROUP }} \
+            --query properties.runningStatus \
+            --output tsv)
+          echo "Deployment status: $STATUS"
+          [ "$STATUS" = "Running" ] || exit 1
