@@ -26,7 +26,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "Gateway request rate",
-      "description": "Placeholder for .NET gateway request metrics. If the actual .NET HTTP metric name differs,  update this panel only.",
+      "description": "Placeholder for .NET gateway request metrics. If the actual .NET HTTP metric name differs,   update this panel only.",
       "datasource": "Prometheus",
       "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
       "targets": [
