@@ -12,12 +12,12 @@
     {
       "id": 1,
       "type": "timeseries",
-      "title": "LLM cost rate by agent",
+      "title": "LLM cost by agent",
       "datasource": "Prometheus",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
         {
-          "expr": "sum by (agent) (rate(peerliv_llm_cost_usd_total[1h])) or vector(0)",
+          "expr": "sum by (agent) (increase(peerliv_llm_cost_usd_total[$__range])) or vector(0)",
           "legendFormat": "{{agent}}"
         }
       ]
@@ -25,12 +25,12 @@
     {
       "id": 2,
       "type": "timeseries",
-      "title": "LLM token rate by agent and type",
+      "title": "LLM tokens by agent and type",
       "datasource": "Prometheus",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
         {
-          "expr": "sum by (agent, type) (rate(peerliv_llm_tokens_total[5m])) or vector(0)",
+          "expr": "sum by (agent, type) (increase(peerliv_llm_tokens_total[$__range])) or vector(0)",
           "legendFormat": "{{agent}} {{type}}"
         }
       ]
@@ -43,7 +43,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (model) (rate(peerliv_llm_cost_usd_total[1h])) or vector(0)",
+          "expr": "sum by (model) (increase(peerliv_llm_cost_usd_total[$__range])) or vector(0)",
           "legendFormat": "{{model}}"
         }
       ]
@@ -56,7 +56,7 @@
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
         {
-          "expr": "sum by (agent, model) (rate(peerliv_llm_errors_total[5m])) or vector(0)",
+          "expr": "sum by (agent, model) (increase(peerliv_llm_errors_total[$__range])) or vector(0)",
           "legendFormat": "{{agent}} {{model}}"
         }
       ]
