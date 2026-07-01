@@ -242,6 +242,7 @@ class CostMonitoringTests(unittest.TestCase):
                                         "provider": "azure_openai",
                                         "model": "gpt-test",
                                         "deployment": "gpt-test-dev",
+                                        "purpose": "rewrite",
                                         "promptTokens": 1000,
                                         "completionTokens": 500,
                                     }
@@ -274,9 +275,114 @@ class CostMonitoringTests(unittest.TestCase):
 
         item = payload["items"][0]
         self.assertEqual("gpt-test", item["model"])
+        self.assertEqual("rewrite", item["purpose"])
         self.assertEqual(1000, item["inputTokens"])
         self.assertEqual(500, item["outputTokens"])
         self.assertEqual(0.002, item["costUsd"])
+
+    def test_build_rollup_payload_excludes_tool_only_langsmith_runs(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "tool-run",
+                        "run_type": "tool",
+                        "usage_metadata": {"input_tokens": 1000, "output_tokens": 500},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-test",
+                        },
+                    },
+                    {
+                        "id": "llm-run",
+                        "run_type": "llm",
+                        "usage_metadata": {"input_tokens": 2000, "output_tokens": 250},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-test",
+                            "purpose": "intent_classification",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-test",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("1.00"),
+                    output_per_1m_tokens=Decimal("2.00"),
+                ),
+            ),
+        )
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        self.assertEqual(1, len(payload["items"]))
+        item = payload["items"][0]
+        self.assertEqual("intent_classification", item["purpose"])
+        self.assertEqual(2000, item["inputTokens"])
+        self.assertEqual(250, item["outputTokens"])
+
+    def test_build_rollup_payload_groups_same_model_by_purpose(self) -> None:
+        class FakeClient:
+            def list_runs(self, project_name, start_time=None, end_time=None):
+                return [
+                    {
+                        "id": "classify",
+                        "run_type": "llm",
+                        "usage_metadata": {"input_tokens": 1000, "output_tokens": 100},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-test",
+                            "purpose": "intent_classification",
+                        },
+                    },
+                    {
+                        "id": "rewrite",
+                        "run_type": "llm",
+                        "usage_metadata": {"input_tokens": 2000, "output_tokens": 500},
+                        "metadata": {
+                            "provider": "azure_openai",
+                            "model": "gpt-test",
+                            "purpose": "rewrite",
+                        },
+                    },
+                ]
+
+        pricing = PricingConfig(
+            currency="USD",
+            pricing_version="test",
+            rates=(
+                ModelRate(
+                    provider="azure_openai",
+                    model="gpt-test",
+                    deployment=None,
+                    input_per_1m_tokens=Decimal("1.00"),
+                    output_per_1m_tokens=Decimal("2.00"),
+                ),
+            ),
+        )
+
+        with patch("shared.cost.rollup.load_pricing", return_value=pricing):
+            payload = build_rollup_payload(
+                date(2026, 6, 5),
+                client=FakeClient(),
+                project_to_agent={"peerliv-chat-agent-dev": "health-nav"},
+            )
+
+        purposes = {item["purpose"]: item for item in payload["items"]}
+        self.assertEqual({"intent_classification", "rewrite"}, set(purposes))
+        self.assertEqual(1100, purposes["intent_classification"]["totalTokens"])
+        self.assertEqual(2500, purposes["rewrite"]["totalTokens"])
 
     def test_build_rollup_payload_groups_by_day_agent_and_model(self) -> None:
         class FakeClient:
@@ -286,6 +392,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-1",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1000, "output_tokens": 500},
                         "metadata": {
                             "provider": "azure_openai",
@@ -295,6 +402,7 @@ class CostMonitoringTests(unittest.TestCase):
                     },
                     {
                         "id": "run-2",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 2000, "output_tokens": 250},
                         "metadata": {
                             "provider": "azure_openai",
@@ -304,6 +412,7 @@ class CostMonitoringTests(unittest.TestCase):
                     },
                     {
                         "id": "run-missing",
+                        "run_type": "llm",
                         "metadata": {
                             "provider": "azure_openai",
                             "model": "gpt-test",
@@ -350,6 +459,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-unknown",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 10_000_000, "output_tokens": 9_700_000},
                         "metadata": {
                             "provider": "azure_openai",
@@ -388,6 +498,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-unpriced",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1000, "output_tokens": 500},
                         "metadata": {
                             "provider": "azure_openai",
@@ -417,6 +528,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-priced",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1_000_000, "output_tokens": 1_000_000},
                         "metadata": {
                             "provider": "azure",
@@ -461,6 +573,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-deployment",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1_000_000, "output_tokens": 0},
                         "metadata": {
                             "provider": "azure",
@@ -507,11 +620,13 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": "run-versioned",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1000, "output_tokens": 500},
                         "metadata": {"provider": "azure", "model": "gpt-4.1-mini-2025-04-14"},
                     },
                     {
                         "id": "run-canonical",
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 2000, "output_tokens": 250},
                         "metadata": {"provider": "azure_openai", "model": "gpt-4.1-mini"},
                     },
@@ -561,6 +676,7 @@ class CostMonitoringTests(unittest.TestCase):
                     },
                     {
                         "id": "child-llm",
+                        "run_type": "llm",
                         "parent_run_id": "root-resolved",
                         "usage_metadata": {"input_tokens": 1_000_000, "output_tokens": 0},
                         "metadata": {
@@ -623,6 +739,7 @@ class CostMonitoringTests(unittest.TestCase):
                 return [
                     {
                         "id": project_name,
+                        "run_type": "llm",
                         "usage_metadata": {"input_tokens": 1, "output_tokens": 1},
                         "metadata": {"model": "gpt-test"},
                     }

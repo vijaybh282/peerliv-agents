@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from dataclasses import dataclass
+from dataclasses import replace
 from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
 import json
@@ -34,6 +35,7 @@ class RollupBucket:
     provider: str
     model: str
     deployment: str | None
+    purpose: str
     raw_providers: set[str]
     raw_models: set[str]
     run_count: int = 0
@@ -65,7 +67,7 @@ def build_rollup_payload(
     agent: str | None = None,
 ) -> dict[str, Any]:
     pricing = load_pricing()
-    buckets: dict[tuple[str, str, str, str | None], RollupBucket] = {}
+    buckets: dict[tuple[str, str, str, str | None, str], RollupBucket] = {}
     resolved_counts: dict[str, ResolutionBucket] = {}
     client = client or _langsmith_client()
     agent_filter = _normalize_agent(agent)
@@ -84,62 +86,68 @@ def build_rollup_payload(
                 ) from exc
             raise
 
+        runs = list(runs)
         resolution_bucket = ResolutionBucket(agent=agent)
+        usage_candidates: list[tuple[Any, ExtractedRunUsage]] = []
         for run in runs:
             _add_resolution_signal(resolution_bucket, run)
             for usage in extract_run_usages(run):
-                if _should_skip_usage_run(run, usage):
-                    continue
+                usage_candidates.append((run, usage))
 
-                normalized = normalize_model(
-                    usage.model,
-                    deployment=usage.deployment,
-                    deployment_map=pricing.model_deployment_map or {},
-                )
-                usage_model = normalized.normalized_model
-                usage_provider = normalized.provider or normalize_provider(usage.provider)
-                usage_deployment = normalized.deployment
+        for run, usage in _coalesce_usage_candidates(usage_candidates):
+            if _should_skip_usage_run(run, usage):
+                continue
 
-                key = (agent, usage_provider, usage_model, usage_deployment)
-                bucket = buckets.setdefault(
-                    key,
-                    RollupBucket(
-                        agent=agent,
-                        provider=usage_provider,
-                        model=usage_model,
-                        deployment=usage_deployment,
-                        raw_providers=set(),
-                        raw_models=set(),
-                    ),
-                )
-                bucket.raw_providers.add(usage.provider or "unknown")
-                bucket.raw_models.add(usage.model or "unknown")
-                bucket.run_count += 1
-                if usage.missing_usage:
-                    bucket.missing_usage_count += 1
-                    continue
+            normalized = normalize_model(
+                usage.model,
+                deployment=usage.deployment,
+                deployment_map=pricing.model_deployment_map or {},
+            )
+            usage_model = normalized.normalized_model
+            usage_provider = normalized.provider or normalize_provider(usage.provider)
+            usage_deployment = normalized.deployment
 
-                bucket.input_tokens += usage.input_tokens
-                bucket.output_tokens += usage.output_tokens
-                bucket.total_tokens += usage.total_tokens
-                cost = cost_for_usage(
-                    usage.provider,
-                    usage.model,
-                    usage_deployment,
-                    usage.input_tokens,
-                    usage.output_tokens,
-                    pricing,
-                )
-                bucket.cost_usd += cost.total_cost_usd
-                if cost.pricing_missing:
-                    bucket.unpriced_run_count += 1
-                    bucket.unpriced_input_tokens += usage.input_tokens
-                    bucket.unpriced_output_tokens += usage.output_tokens
-                    bucket.unpriced_total_tokens += usage.total_tokens
-                    if usage_model == "unknown":
-                        bucket.missing_model_count += 1
-                    else:
-                        bucket.missing_pricing_count += 1
+            key = (agent, usage_provider, usage_model, usage_deployment, usage.purpose)
+            bucket = buckets.setdefault(
+                key,
+                RollupBucket(
+                    agent=agent,
+                    provider=usage_provider,
+                    model=usage_model,
+                    deployment=usage_deployment,
+                    purpose=usage.purpose,
+                    raw_providers=set(),
+                    raw_models=set(),
+                ),
+            )
+            bucket.raw_providers.add(usage.provider or "unknown")
+            bucket.raw_models.add(usage.model or "unknown")
+            bucket.run_count += 1
+            if usage.missing_usage:
+                bucket.missing_usage_count += 1
+                continue
+
+            bucket.input_tokens += usage.input_tokens
+            bucket.output_tokens += usage.output_tokens
+            bucket.total_tokens += usage.total_tokens
+            cost = cost_for_usage(
+                usage.provider,
+                usage.model,
+                usage_deployment,
+                usage.input_tokens,
+                usage.output_tokens,
+                pricing,
+            )
+            bucket.cost_usd += cost.total_cost_usd
+            if cost.pricing_missing:
+                bucket.unpriced_run_count += 1
+                bucket.unpriced_input_tokens += usage.input_tokens
+                bucket.unpriced_output_tokens += usage.output_tokens
+                bucket.unpriced_total_tokens += usage.total_tokens
+                if usage_model == "unknown":
+                    bucket.missing_model_count += 1
+                else:
+                    bucket.missing_pricing_count += 1
 
         if resolution_bucket.resolved_count or resolution_bucket.unresolved_count:
             resolved_counts[agent] = resolution_bucket
@@ -158,11 +166,76 @@ def build_rollup_payload(
 
 
 def _should_skip_usage_run(run: Any, usage: ExtractedRunUsage) -> bool:
+    if usage.source != "persisted_llm_call" and not _is_langsmith_llm_run(run):
+        return True
     if _is_resolution_only_root_run(run, usage):
         return True
     if usage.missing_usage and _is_missing_model(usage.model) and not usage.deployment:
         return True
     return False
+
+
+def _coalesce_usage_candidates(
+    candidates: list[tuple[Any, ExtractedRunUsage]],
+) -> list[tuple[Any, ExtractedRunUsage]]:
+    langsmith_known = [
+        (index, run, usage)
+        for index, (run, usage) in enumerate(candidates)
+        if usage.source == "langsmith_run"
+        and _is_langsmith_llm_run(run)
+        and not _is_missing_model(usage.model)
+    ]
+    used_langsmith_indexes: set[int] = set()
+    consumed_candidate_indexes: set[int] = set()
+    result: list[tuple[Any, ExtractedRunUsage]] = []
+
+    for candidate_index, (run, usage) in enumerate(candidates):
+        if _is_missing_model(usage.model) and not usage.deployment:
+            match = _find_matching_known_usage(usage, langsmith_known, used_langsmith_indexes)
+            if match is not None:
+                index, known_run, known_usage = match
+                used_langsmith_indexes.add(index)
+                consumed_candidate_indexes.add(candidate_index)
+                result.append((
+                    known_run,
+                    replace(
+                        usage,
+                        provider=known_usage.provider,
+                        model=known_usage.model,
+                        deployment=known_usage.deployment,
+                    ),
+                ))
+                continue
+
+    for index, run, usage in langsmith_known:
+        if index not in used_langsmith_indexes:
+            result.append((run, usage))
+
+    for candidate_index, (run, usage) in enumerate(candidates):
+        if candidate_index in consumed_candidate_indexes:
+            continue
+        if usage.source == "langsmith_run" and _is_langsmith_llm_run(run) and not _is_missing_model(usage.model):
+            continue
+        result.append((run, usage))
+
+    return result
+
+
+def _find_matching_known_usage(
+    usage: ExtractedRunUsage,
+    known_usages: list[tuple[int, Any, ExtractedRunUsage]],
+    used_indexes: set[int],
+) -> tuple[int, Any, ExtractedRunUsage] | None:
+    for index, run, known in known_usages:
+        if index in used_indexes:
+            continue
+        if (
+            known.input_tokens == usage.input_tokens
+            and known.output_tokens == usage.output_tokens
+            and known.total_tokens == usage.total_tokens
+        ):
+            return index, run, known
+    return None
 
 
 def build_rollup_payloads(
@@ -242,6 +315,7 @@ def _bucket_to_payload(bucket: RollupBucket) -> dict[str, Any]:
         "provider": bucket.provider,
         "model": bucket.model,
         "deployment": bucket.deployment,
+        "purpose": bucket.purpose,
         "rawProvider": _join_values(bucket.raw_providers),
         "normalizedProvider": bucket.provider,
         "rawModel": _join_values(bucket.raw_models),
@@ -347,6 +421,18 @@ def _is_root_run(run: Any) -> bool:
     if isinstance(dotted_order, str) and "." in dotted_order:
         return False
     return True
+
+
+def _is_langsmith_llm_run(run: Any) -> bool:
+    run_type = str(_find_first_shallow(run, ("run_type", "runType")) or "").strip().lower()
+    if run_type in {"llm", "chat_model"}:
+        return True
+
+    name = str(_find_first_shallow(run, ("name", "run_name", "runName")) or "").strip().lower()
+    if name.startswith(("azure_openai:", "openai:", "anthropic:", "llm:")):
+        return True
+
+    return False
 
 
 def _is_missing_model(model: str | None) -> bool:

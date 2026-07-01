@@ -4,6 +4,7 @@ CREATE TABLE agent_cost_daily (
     provider VARCHAR(40) NOT NULL,
     model VARCHAR(80) NOT NULL,
     deployment VARCHAR(120) NOT NULL DEFAULT '',
+    purpose VARCHAR(60) NOT NULL DEFAULT 'unknown',
     run_count INT NOT NULL,
     input_tokens BIGINT NOT NULL,
     output_tokens BIGINT NOT NULL,
@@ -19,7 +20,7 @@ CREATE TABLE agent_cost_daily (
     pricing_version VARCHAR(40) NULL,
     created_at_utc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
     updated_at_utc DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-    CONSTRAINT PK_agent_cost_daily PRIMARY KEY (day, agent, provider, model, deployment)
+    CONSTRAINT PK_agent_cost_daily PRIMARY KEY (day, agent, provider, model, deployment, purpose)
 );
 
 CREATE INDEX IX_agent_cost_daily_day

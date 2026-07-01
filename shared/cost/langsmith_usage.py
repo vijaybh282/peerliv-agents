@@ -12,13 +12,15 @@ class ExtractedRunUsage:
     provider: str
     model: str
     deployment: str | None
+    purpose: str
+    source: str
     input_tokens: int
     output_tokens: int
     total_tokens: int
     missing_usage: bool = False
 
 
-def extract_run_usage(run: Any) -> ExtractedRunUsage:
+def extract_run_usage(run: Any, *, source: str = "langsmith_run") -> ExtractedRunUsage:
     provider = str(_find_first(run, ("provider", "ls_provider", "model_provider")) or "azure_openai")
     model = str(
         _find_first(
@@ -56,6 +58,21 @@ def extract_run_usage(run: Any) -> ExtractedRunUsage:
         )
         or _deployment_from_tags(run)
     )
+    purpose = str(
+        _find_first(
+            run,
+            (
+                "purpose",
+                "llmPurpose",
+                "llm_purpose",
+                "operation",
+                "step",
+            ),
+        )
+        or _purpose_from_tags(run)
+        or _purpose_from_run_name(run)
+        or "unknown"
+    )
     input_tokens = _int(_find_first(run, (
         "prompt_tokens",
         "input_tokens",
@@ -79,6 +96,8 @@ def extract_run_usage(run: Any) -> ExtractedRunUsage:
         provider=provider,
         model=model,
         deployment=str(deployment) if deployment else None,
+        purpose=_normalize_purpose(purpose),
+        source=source,
         input_tokens=input_tokens,
         output_tokens=output_tokens,
         total_tokens=total_tokens,
@@ -94,12 +113,15 @@ def extract_run_usages(run: Any) -> list[ExtractedRunUsage]:
         for index, call in enumerate(llm_calls):
             if not isinstance(call, dict):
                 continue
-            usage = extract_run_usage({"id": f"{run_id}:llm:{index}", "metadata": call})
+            usage = extract_run_usage(
+                {"id": f"{run_id}:llm:{index}", "metadata": call},
+                source="persisted_llm_call",
+            )
             if not usage.missing_usage or usage.model or usage.deployment:
                 usages.append(usage)
         return usages
 
-    return [extract_run_usage(run)]
+    return [extract_run_usage(run, source="langsmith_run")]
 
 
 def token_usage_from_run(run: Any) -> TokenUsage:
@@ -193,6 +215,52 @@ def _model_from_tags(run: Any) -> str | None:
 
 def _deployment_from_tags(run: Any) -> str | None:
     return _tag_value(run, ("deployment", "azure_deployment", "deployment_name"))
+
+
+def _purpose_from_tags(run: Any) -> str | None:
+    return _tag_value(run, ("purpose", "llm_purpose", "operation", "step"))
+
+
+def _purpose_from_run_name(run: Any) -> str | None:
+    name = str(
+        getattr(run, "name", None)
+        or getattr(run, "run_name", None)
+        or _dict_get(run, "name")
+        or _dict_get(run, "run_name")
+        or ""
+    ).strip().lower()
+    if not name:
+        return None
+    if "intent" in name or "classif" in name:
+        return "intent_classification"
+    if "rewrite" in name:
+        return "rewrite"
+    if "revision" in name or "revise" in name:
+        return "revision"
+    if "summar" in name or "simplif" in name:
+        return "summarization"
+    if "embed" in name:
+        return "embedding"
+    if "moderation" in name:
+        return "moderation"
+    return None
+
+
+def _normalize_purpose(value: str | None) -> str:
+    if not value:
+        return "unknown"
+    normalized = str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    return {
+        "classify": "intent_classification",
+        "classification": "intent_classification",
+        "intent": "intent_classification",
+        "post_rewrite": "rewrite",
+        "rewrite_post": "rewrite",
+        "revise": "revision",
+        "response_revision": "revision",
+        "simplify": "summarization",
+        "summary": "summarization",
+    }.get(normalized, normalized or "unknown")
 
 
 def _tag_value(run: Any, keys: tuple[str, ...]) -> str | None:
