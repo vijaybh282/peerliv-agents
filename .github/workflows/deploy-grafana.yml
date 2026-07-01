@@ -11,7 +11,7 @@ env:
   ACR_NAME: peerlivregistry
   CONTAINER_APP: peerliv-grafana
   RESOURCE_GROUP: hc-dev-rg
-  PROMETHEUS_URL: http://peerliv-prometheus.internal.happycliff-03373c5d.eastus.azurecontainerapps.io:9090
+  PROMETHEUS_URL: https://peerliv-prometheus.internal.happycliff-03373c5d.eastus.azurecontainerapps.io
 
 jobs:
   build-and-deploy:
