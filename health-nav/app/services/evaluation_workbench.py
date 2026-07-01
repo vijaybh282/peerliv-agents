@@ -420,7 +420,10 @@ def run_ragas_for_cases(
         from ragas import evaluate
         from ragas.metrics import answer_relevancy, context_precision, faithfulness
     except ImportError as exc:
-        raise RuntimeError("RAGAS is not installed. Install health-nav requirements.") from exc
+        missing = exc.name or "unknown"
+        raise RuntimeError(
+            f"RAGAS dependency import failed for '{missing}'. Install health-nav requirements and redeploy health-nav."
+        ) from exc
 
     metric_map = {
         "faithfulness": faithfulness,
