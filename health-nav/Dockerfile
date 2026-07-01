@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir -e /shared
 COPY health-nav/requirements.txt /tmp/requirements.txt
 RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r /tmp/requirements.txt
+RUN python -c "import importlib; importlib.import_module('datasets'); importlib.import_module('ragas'); importlib.import_module('langchain_community.chat_models.vertexai')"
 
 # Copy agent source
 COPY health-nav /app

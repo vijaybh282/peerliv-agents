@@ -7,11 +7,11 @@ pydantic-settings
 python-dotenv
 httpx
 langchain
-langchain-community
+langchain-community==0.4.1
 langgraph
 langchain-openai
 langsmith
-ragas
+ragas==0.4.3
 datasets
 gunicorn
 qdrant-client
