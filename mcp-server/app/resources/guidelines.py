@@ -1,4 +1,10 @@
 COMMUNITY_GUIDELINES: dict[str, str] = {
+    "skin-acne": """PeerLiv Acne & Skin Community Guidelines
+Members discuss: acne routines, pigmentation, isotretinoin or retinoid experiences,
+steroid-cream misuse risks, DIY remedies, affordability concerns, and appearance-related distress.
+Normal content: personal skincare experiences, budget routines, dermatologist experiences, and emotional support.
+Watch for: prescription sourcing, steroid/fairness cream promotion, dangerous DIY remedies, and appearance-related self-harm signals.""",
+
     "acne-skin": """PeerLiv Acne & Skin Community Guidelines
 Members discuss: acne routines, pigmentation, isotretinoin or retinoid experiences,
 steroid-cream misuse risks, DIY remedies, affordability concerns, and appearance-related distress.

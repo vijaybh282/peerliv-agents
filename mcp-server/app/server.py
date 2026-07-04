@@ -52,7 +52,7 @@ async def crisis_protocol_resource() -> str:
 async def communities_directory() -> str:
     """List of all PeerLiv communities and their slugs."""
     return """PeerLiv Communities:
-- acne-skin: Acne & Skin (acne, pigmentation, skincare, dermatology experiences)
+- skin-acne: Acne & Skin (acne, pigmentation, skincare, dermatology experiences)
 - pcos: PCOS Warriors (polycystic ovary syndrome)
 - diabetes: Diabetes Support (Type 1, Type 2, gestational)
 - thyroid: Thyroid Circle (hypothyroidism, Hashimoto's, hyperthyroidism)

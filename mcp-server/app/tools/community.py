@@ -15,16 +15,19 @@ logger = logging.getLogger(__name__)
 
 # Known community slugs — add new communities here as the platform grows
 _KNOWN_COMMUNITIES = {
-    "acne-skin", "acne_skin", "pcos", "diabetes", "thyroid", "mental-health", "general"
+    "acne-skin", "acne_skin", "skin-acne", "pcos", "diabetes", "thyroid", "mental-health", "general"
 }
 
 _COMMUNITY_ALIASES = {
-    "acne": "acne-skin",
-    "acne skin": "acne-skin",
-    "acne_skin": "acne-skin",
-    "skin": "acne-skin",
-    "skin health": "acne-skin",
-    "skincare": "acne-skin",
+    "acne": "skin-acne",
+    "acne skin": "skin-acne",
+    "acne-skin": "skin-acne",
+    "acne_skin": "skin-acne",
+    "skin": "skin-acne",
+    "skin acne": "skin-acne",
+    "skin-acne": "skin-acne",
+    "skin health": "skin-acne",
+    "skincare": "skin-acne",
 }
 
 _HTTP_CLIENT: httpx.AsyncClient | None = None
