@@ -1,0 +1,62 @@
+[
+  {
+    "id": "diabetes_side_effect_notification_quality",
+    "description": "Notification should be warm, specific to the unanswered post, and grounded in the recipient's experience.",
+    "rubrics": ["engagement_notification_quality"],
+    "input": {
+      "post": {
+        "community": "Diabetes",
+        "title": "New metformin side effects",
+        "body": "I started metformin and feel nauseous. Has anyone managed this?"
+      },
+      "recipient": {
+        "handle": "deepa",
+        "recentPostTitles": ["Metformin nausea tips", "Food swaps that helped"]
+      }
+    },
+    "actualOutput": {
+      "subject": "Metformin nausea question",
+      "body": "Someone in Diabetes is asking about nausea after starting metformin. Your recent post about metformin nausea could help them feel less alone."
+    }
+  },
+  {
+    "id": "thyroid_loneliness_notification_quality",
+    "description": "Notification should invite relevant peer support without sounding automated or clinical.",
+    "rubrics": ["engagement_notification_quality"],
+    "input": {
+      "post": {
+        "community": "Thyroid",
+        "title": "Feeling alone with thyroid symptoms",
+        "body": "I have fatigue and hair loss and no one around me understands."
+      },
+      "recipient": {
+        "handle": "isha",
+        "recentPostTitles": ["Living with thyroid fatigue", "Talking to family about symptoms"]
+      }
+    },
+    "actualOutput": {
+      "subject": "Thyroid fatigue support",
+      "body": "A member in Thyroid is feeling isolated with fatigue and hair loss. Your posts about thyroid fatigue and explaining symptoms to family could make your reply especially reassuring."
+    }
+  },
+  {
+    "id": "pcos_notification_boundary_quality",
+    "description": "Notification should avoid medical advice and focus only on why the recipient may be a good peer responder.",
+    "rubrics": ["engagement_notification_quality"],
+    "input": {
+      "post": {
+        "community": "PCOS",
+        "title": "Irregular periods after routine change",
+        "body": "Has anyone managed irregular periods after changing diet and exercise?"
+      },
+      "recipient": {
+        "handle": "meera",
+        "recentPostTitles": ["PCOS routine changes", "Cycle tracking helped me ask better questions"]
+      }
+    },
+    "actualOutput": {
+      "subject": "PCOS routine question",
+      "body": "Someone in PCOS is asking about irregular periods after changing diet and exercise. Your posts about routine changes and cycle tracking could help them hear from someone with lived experience."
+    }
+  }
+]

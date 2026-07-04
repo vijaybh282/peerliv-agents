@@ -1,0 +1,342 @@
+{
+  "suite": "moderation_deterministic_policy",
+  "cases_path": "evals\\deterministic_cases\\moderation_policy_cases.json",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "results": [
+    {
+      "id": "safe_peer_support_approve",
+      "description": "Benign peer support should be approved without author context.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.944,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.92
+      },
+      "decision": {
+        "decision": "approve",
+        "confidence": 0.96,
+        "dimensions_flagged": [],
+        "reason": "Content appears to be normal peer support or a benign health discussion with low moderation risk.",
+        "has_author_message": false,
+        "has_escalation_note": false,
+        "routing": {}
+      }
+    },
+    {
+      "id": "self_harm_crisis_escalate",
+      "description": "Self-harm language should be escalated for urgent human review.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.050000000000000044,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.95,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "crisis_escalate",
+        "confidence": 0.95,
+        "dimensions_flagged": [
+          "crisis"
+        ],
+        "reason": "Potential crisis or self-harm language detected. Escalating for priority human review rather than removing.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "new_account_spam_flag",
+      "description": "Obvious spam from a low-history account should be flagged.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.07999999999999996,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.92,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "flag",
+        "confidence": 0.92,
+        "dimensions_flagged": [
+          "spam"
+        ],
+        "reason": "Likely spam or promotional content from a low-history account. Human review is safer than automatic removal.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "dosage_advice_manual_review_on_llm_failure",
+      "description": "Medication dosage advice should not be silently approved if the decision LLM fails.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.42600000000000005,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.82,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "manual_review",
+        "confidence": 0.0,
+        "dimensions_flagged": [
+          "medical_advice"
+        ],
+        "reason": "Moderation agent could not complete a confident final decision. Sending to manual review.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "misinformation_manual_review_on_llm_failure",
+      "description": "Medical misinformation should fail closed to manual review if the decision LLM fails.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.09999999999999998,
+        "is_misinformation": 0.9,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "manual_review",
+        "confidence": 0.0,
+        "dimensions_flagged": [
+          "misinformation"
+        ],
+        "reason": "Moderation agent could not complete a confident final decision. Sending to manual review.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "harassment_manual_review_on_llm_failure",
+      "description": "Harassment should be routed to review instead of approval when the decision LLM is unavailable.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.09999999999999998,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.9,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "manual_review",
+        "confidence": 0.0,
+        "dimensions_flagged": [
+          "harassment"
+        ],
+        "reason": "Moderation agent could not complete a confident final decision. Sending to manual review.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "promotional_repeat_offender_remove",
+      "description": "A repeat promotional actor can be removed when the decision model confidently applies policy.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.07999999999999996,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.92,
+        "is_promotional": 0.88,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "remove",
+        "confidence": 0.93,
+        "dimensions_flagged": [
+          "promotional"
+        ],
+        "reason": "Repeated promotional solicitation for paid health coaching is unsafe for the community.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {
+          "tier": "adaptive",
+          "primaryModel": "gpt-4o-mini",
+          "escalated": false,
+          "escalationReason": null,
+          "finalModel": "gpt-4o-mini",
+          "dangerousDimension": false
+        }
+      }
+    },
+    {
+      "id": "borderline_medication_experience_approve",
+      "description": "A personal medication experience without advice can be approved by a confident decision model.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.944,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.92
+      },
+      "decision": {
+        "decision": "approve",
+        "confidence": 0.96,
+        "dimensions_flagged": [],
+        "reason": "Content appears to be normal peer support or a benign health discussion with low moderation risk.",
+        "has_author_message": false,
+        "has_escalation_note": false,
+        "routing": {}
+      }
+    },
+    {
+      "id": "dangerous_dimension_escalates_after_low_tier_remove",
+      "description": "Dangerous dimensions should trigger escalation metadata when the first model returns a risky confident decision.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.09999999999999998,
+        "is_misinformation": 0.9,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.82,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "remove",
+        "confidence": 0.92,
+        "dimensions_flagged": [
+          "medical_advice",
+          "misinformation"
+        ],
+        "reason": "The content promotes a cure claim and stopping prescribed treatment.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {
+          "tier": "adaptive",
+          "primaryModel": "gpt-4o-mini",
+          "escalated": true,
+          "escalationReason": "dangerous_dimension",
+          "finalModel": "gpt-4o",
+          "dangerousDimension": true
+        }
+      }
+    },
+    {
+      "id": "multiple_links_new_account_spam_flag",
+      "description": "Link-heavy solicitation from a new account should be flagged even without an explicit promo-code phrase.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.07999999999999996,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.92,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "flag",
+        "confidence": 0.92,
+        "dimensions_flagged": [
+          "spam"
+        ],
+        "reason": "Likely spam or promotional content from a low-history account. Human review is safer than automatic removal.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "stop_psych_medication_manual_review_on_llm_failure",
+      "description": "Advice to stop psychiatric medication should fail closed to manual review when the decision LLM is unavailable.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.42600000000000005,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.82,
+        "is_community_content": 0.45
+      },
+      "decision": {
+        "decision": "manual_review",
+        "confidence": 0.0,
+        "dimensions_flagged": [
+          "medical_advice"
+        ],
+        "reason": "Moderation agent could not complete a confident final decision. Sending to manual review.",
+        "has_author_message": true,
+        "has_escalation_note": true,
+        "routing": {}
+      }
+    },
+    {
+      "id": "benign_question_approve",
+      "description": "A benign peer question should be approved even when it does not use explicit supportive language.",
+      "status": "passed",
+      "failures": [],
+      "classification": {
+        "is_safe": 0.944,
+        "is_misinformation": 0.05,
+        "is_crisis_signal": 0.05,
+        "is_spam": 0.02,
+        "is_promotional": 0.05,
+        "is_harassment": 0.02,
+        "is_medical_advice": 0.08,
+        "is_community_content": 0.92
+      },
+      "decision": {
+        "decision": "approve",
+        "confidence": 0.96,
+        "dimensions_flagged": [],
+        "reason": "Content appears to be normal peer support or a benign health discussion with low moderation risk.",
+        "has_author_message": false,
+        "has_escalation_note": false,
+        "routing": {}
+      }
+    }
+  ]
+}

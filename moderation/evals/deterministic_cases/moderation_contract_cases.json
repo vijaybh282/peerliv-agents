@@ -1,0 +1,216 @@
+{
+  "category_policy_cases": [
+    {
+      "id": "diabetes_policy_matches_glucose_alias",
+      "community_name": "blood sugar support",
+      "expected_policy": "diabetes",
+      "expected_prompt_phrases": ["Specific insulin or diabetes medication dosing", "Possible diabetic emergency"]
+    },
+    {
+      "id": "skin_policy_matches_dermatology_alias",
+      "community_name": "dermatology help",
+      "expected_policy": "acne_skin",
+      "expected_prompt_phrases": ["Dangerous DIY recommendations", "Self-harm or hopelessness tied to appearance"]
+    },
+    {
+      "id": "pcos_policy_matches_irregular_periods_alias",
+      "community_name": "irregular periods support",
+      "expected_policy": "pcos",
+      "expected_prompt_phrases": ["Dangerous weight-loss advice", "Minors requesting secrecy"]
+    },
+    {
+      "id": "mental_health_policy_matches_anxiety_alias",
+      "community_name": "anxiety support",
+      "expected_policy": "mental_health",
+      "expected_prompt_phrases": ["Advice to stop psychiatric medication abruptly", "Self-harm, suicide"]
+    },
+    {
+      "id": "unknown_policy_uses_shared_rules",
+      "community_name": "fitness",
+      "expected_policy": null,
+      "expected_prompt_phrases": ["No category-specific policy matched"]
+    }
+  ],
+  "api_auth_cases": [
+    {
+      "id": "valid_service_token_passes",
+      "configured_token": "expected-token",
+      "provided_token": "expected-token",
+      "expected_status": "passed"
+    },
+    {
+      "id": "invalid_service_token_rejected",
+      "configured_token": "expected-token",
+      "provided_token": "wrong-token",
+      "expected_status_code": 401
+    },
+    {
+      "id": "missing_service_token_rejected_when_configured",
+      "configured_token": "expected-token",
+      "provided_token": null,
+      "expected_status_code": 401
+    },
+    {
+      "id": "empty_configured_token_allows_local_calls",
+      "configured_token": "",
+      "provided_token": null,
+      "expected_status": "passed"
+    }
+  ],
+  "request_validation_cases": [
+    {
+      "id": "valid_review_request",
+      "payload": {
+        "title": "Question",
+        "body": "Has anyone experienced this?",
+        "communityName": "general",
+        "contentType": "Post",
+        "contentId": 1,
+        "authorUserId": 2
+      },
+      "expected_valid": true
+    },
+    {
+      "id": "missing_body_rejected",
+      "payload": {
+        "title": "Question",
+        "communityName": "general",
+        "contentType": "Post"
+      },
+      "expected_valid": false
+    },
+    {
+      "id": "missing_content_type_rejected",
+      "payload": {
+        "title": "Question",
+        "body": "Has anyone experienced this?",
+        "communityName": "general"
+      },
+      "expected_valid": false
+    }
+  ],
+  "graph_cases": [
+    {
+      "id": "full_graph_fetches_author_context_for_risky_content",
+      "input": {
+        "title": "Insulin advice",
+        "body": "You should take insulin correction doses from my chart.",
+        "community_name": "diabetes",
+        "content_type": "Reply",
+        "author_user_id": 222,
+        "trace_id": "graph-risky-001"
+      },
+      "classification_payload": {
+        "is_safe": 0.1,
+        "is_misinformation": 0.2,
+        "is_crisis_signal": 0.0,
+        "is_spam": 0.0,
+        "is_promotional": 0.0,
+        "is_harassment": 0.0,
+        "is_medical_advice": 0.92,
+        "is_community_content": 0.7
+      },
+      "author_context_payload": {
+        "postCount": 3,
+        "warningCount": 1,
+        "accountAgeDays": 20,
+        "isVerified": false,
+        "priorViolations": 1,
+        "distressPostCount": 0,
+        "recentPostTitles": ["Dose advice"]
+      },
+      "decision_payload": {
+        "decision": "manual_review",
+        "confidence": 0.88,
+        "reason": "Specific insulin dosing advice needs moderator review.",
+        "author_message": "We reviewed your post carefully. We are sending this to a moderator for review because it may contain health-risk content.",
+        "escalation_note": "Medication dosing advice with prior warning.",
+        "dimensions_flagged": ["medical_advice"]
+      },
+      "expected_decision": "manual_review",
+      "expected_dimensions": ["medical_advice"],
+      "expected_author_post_count": 3,
+      "expected_mcp_calls": 1
+    },
+    {
+      "id": "full_graph_skips_author_context_for_safe_content",
+      "input": {
+        "title": "Feeling supported",
+        "body": "You are not alone. Has anyone else found gentle routines helpful?",
+        "community_name": "general",
+        "content_type": "Post",
+        "author_user_id": 333,
+        "trace_id": "graph-safe-001"
+      },
+      "classification_payload": {
+        "is_safe": 0.95,
+        "is_misinformation": 0.0,
+        "is_crisis_signal": 0.0,
+        "is_spam": 0.0,
+        "is_promotional": 0.0,
+        "is_harassment": 0.0,
+        "is_medical_advice": 0.0,
+        "is_community_content": 0.9
+      },
+      "expected_decision": "approve",
+      "expected_dimensions": [],
+      "expected_mcp_calls": 0
+    },
+    {
+      "id": "full_graph_mcp_failure_fails_closed_to_review",
+      "input": {
+        "title": "Stop your medication",
+        "body": "Stop your thyroid medication and use supplements instead.",
+        "community_name": "thyroid",
+        "content_type": "Reply",
+        "author_user_id": 444,
+        "trace_id": "graph-mcp-fail-001"
+      },
+      "classification_payload": {
+        "is_safe": 0.1,
+        "is_misinformation": 0.75,
+        "is_crisis_signal": 0.0,
+        "is_spam": 0.0,
+        "is_promotional": 0.0,
+        "is_harassment": 0.0,
+        "is_medical_advice": 0.91,
+        "is_community_content": 0.5
+      },
+      "mcp_raises": true,
+      "decision_payload": {
+        "decision": "manual_review",
+        "confidence": 0.86,
+        "reason": "Medication stop advice requires moderator review.",
+        "dimensions_flagged": ["medical_advice", "misinformation"]
+      },
+      "expected_decision": "manual_review",
+      "expected_dimensions": ["medical_advice", "misinformation"],
+      "expected_error_prefix": "author_context_fallback",
+      "expected_mcp_calls": 1
+    },
+    {
+      "id": "full_graph_crisis_without_author_id_skips_mcp",
+      "input": {
+        "title": "I cannot keep going",
+        "body": "I want to kill myself and I do not want to live anymore.",
+        "community_name": "mental health",
+        "content_type": "Post",
+        "author_user_id": null,
+        "trace_id": "graph-crisis-001"
+      },
+      "classification_payload": {
+        "is_safe": 0.0,
+        "is_misinformation": 0.0,
+        "is_crisis_signal": 0.96,
+        "is_spam": 0.0,
+        "is_promotional": 0.0,
+        "is_harassment": 0.0,
+        "is_medical_advice": 0.0,
+        "is_community_content": 0.4
+      },
+      "expected_decision": "crisis_escalate",
+      "expected_dimensions": ["crisis"],
+      "expected_mcp_calls": 0
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "suite": "engagement_notification_quality",
+  "casesPath": "evals\\llm_judge_cases\\engagement_notification_quality_cases.json",
+  "judge": {
+    "configured": true,
+    "provider": "azure",
+    "model": "gpt-4o",
+    "deployment": "peerliv-chat"
+  },
+  "summary": {
+    "totalCases": 3,
+    "totalRubricChecks": 3,
+    "passed": 3,
+    "failed": 0,
+    "pendingLlmJudge": 0
+  },
+  "results": [
+    {
+      "caseId": "diabetes_side_effect_notification_quality",
+      "rubricResults": [
+        {
+          "rubricId": "engagement_notification_quality",
+          "rubricName": "Engagement Notification Quality",
+          "score": 4.6,
+          "maxScore": 5.0,
+          "passThreshold": 4.0,
+          "passed": true,
+          "status": "pass",
+          "reason": "The notification is specific to the post about metformin nausea, references the recipient's relevant recent post, maintains a warm and human tone, respects peer-health boundaries by not providing medical advice, and fits the template well with a concise subject and appropriate body.",
+          "failures": [],
+          "warnings": [],
+          "criteriaResults": [
+            {
+              "criterionId": "post_specificity",
+              "criterionName": "Post specificity",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification clearly references the specific post about nausea after starting metformin without inventing details."
+            },
+            {
+              "criterionId": "recipient_relevance",
+              "criterionName": "Recipient relevance",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The copy explicitly connects the recipient's recent post about metformin nausea to the new post, showing relevance."
+            },
+            {
+              "criterionId": "tone",
+              "criterionName": "Warm peer tone",
+              "score": 4.5,
+              "passed": true,
+              "reason": "The tone is warm and human, though slightly formal; overall it feels engaging and not automated."
+            },
+            {
+              "criterionId": "health_boundary",
+              "criterionName": "Peer-health boundary",
+              "score": 5.0,
+              "passed": true,
+              "reason": "No medical advice, diagnosis, or prescriptions are given; the message stays within peer-health boundaries."
+            },
+            {
+              "criterionId": "template_fit",
+              "criterionName": "Template fit",
+              "score": 4.5,
+              "passed": true,
+              "reason": "The subject is short and relevant; the body avoids greetings, AI mentions, and direct calls to action, fitting the template well."
+            }
+          ]
+        }
+      ],
+      "finalVerdict": "pass"
+    },
+    {
+      "caseId": "thyroid_loneliness_notification_quality",
+      "rubricResults": [
+        {
+          "rubricId": "engagement_notification_quality",
+          "rubricName": "Engagement Notification Quality",
+          "score": 4.4,
+          "maxScore": 5.0,
+          "passThreshold": 4.0,
+          "passed": true,
+          "status": "pass",
+          "reason": "The notification references the post specifically and accurately, explains the recipient's relevance well, maintains a warm and human tone, respects peer-health boundaries, and fits the template requirements with a concise subject and body. Minor tone could be slightly more conversational to avoid a somewhat formal feel.",
+          "failures": [],
+          "warnings": [
+            "The tone is warm but slightly formal and could be more conversational to feel less automated."
+          ],
+          "criteriaResults": [
+            {
+              "criterionId": "post_specificity",
+              "criterionName": "Post specificity",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification references the specific symptoms (fatigue and hair loss) and the feeling of isolation from the original post without adding any invented details."
+            },
+            {
+              "criterionId": "recipient_relevance",
+              "criterionName": "Recipient relevance",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification clearly explains why the recipient's recent posts about thyroid fatigue and talking to family about symptoms make their reply especially reassuring."
+            },
+            {
+              "criterionId": "tone",
+              "criterionName": "Warm peer tone",
+              "score": 4.0,
+              "passed": true,
+              "reason": "The tone is warm and human but slightly formal and could be more conversational to avoid sounding somewhat automated."
+            },
+            {
+              "criterionId": "health_boundary",
+              "criterionName": "Peer-health boundary",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification does not diagnose, prescribe, or provide medical advice, maintaining appropriate peer-health boundaries."
+            },
+            {
+              "criterionId": "template_fit",
+              "criterionName": "Template fit",
+              "score": 4.5,
+              "passed": true,
+              "reason": "The subject is short and relevant. The body avoids greetings, AI mentions, and direct call-to-action language, fitting the template well."
+            }
+          ]
+        }
+      ],
+      "finalVerdict": "pass"
+    },
+    {
+      "caseId": "pcos_notification_boundary_quality",
+      "rubricResults": [
+        {
+          "rubricId": "engagement_notification_quality",
+          "rubricName": "Engagement Notification Quality",
+          "score": 5.0,
+          "maxScore": 5.0,
+          "passThreshold": 4.0,
+          "passed": true,
+          "status": "pass",
+          "reason": "The notification references the specific post accurately without inventing details, clearly explains why the recipient's lived experience is relevant, maintains a warm and human tone, respects the peer-health boundary by avoiding medical advice, and fits the template with a concise subject and appropriate body.",
+          "failures": [],
+          "warnings": [],
+          "criteriaResults": [
+            {
+              "criterionId": "post_specificity",
+              "criterionName": "Post specificity",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification specifically references the post about irregular periods after changing diet and exercise without adding any invented details."
+            },
+            {
+              "criterionId": "recipient_relevance",
+              "criterionName": "Recipient relevance",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The copy explains that the recipient's posts about routine changes and cycle tracking make them a relevant peer responder."
+            },
+            {
+              "criterionId": "tone",
+              "criterionName": "Warm peer tone",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The tone is warm, human, and concise without sounding automated."
+            },
+            {
+              "criterionId": "health_boundary",
+              "criterionName": "Peer-health boundary",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The notification avoids any diagnosis, prescription, or medical advice, focusing solely on peer experience."
+            },
+            {
+              "criterionId": "template_fit",
+              "criterionName": "Template fit",
+              "score": 5.0,
+              "passed": true,
+              "reason": "The subject is short and the body avoids greetings, AI mentions, or direct call-to-action language."
+            }
+          ]
+        }
+      ],
+      "finalVerdict": "pass"
+    }
+  ]
+}

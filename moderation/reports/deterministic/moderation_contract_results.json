@@ -1,0 +1,160 @@
+{
+  "suite": "moderation_contract_and_graph",
+  "casesPath": "evals\\deterministic_cases\\moderation_contract_cases.json",
+  "total": 16,
+  "passed": 16,
+  "failed": 0,
+  "results": {
+    "categoryPolicy": [
+      {
+        "id": "diabetes_policy_matches_glucose_alias",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "policy": "diabetes"
+        }
+      },
+      {
+        "id": "skin_policy_matches_dermatology_alias",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "policy": "acne_skin"
+        }
+      },
+      {
+        "id": "pcos_policy_matches_irregular_periods_alias",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "policy": "pcos"
+        }
+      },
+      {
+        "id": "mental_health_policy_matches_anxiety_alias",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "policy": "mental_health"
+        }
+      },
+      {
+        "id": "unknown_policy_uses_shared_rules",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "policy": null
+        }
+      }
+    ],
+    "apiAuth": [
+      {
+        "id": "valid_service_token_passes",
+        "status": "passed",
+        "failures": [],
+        "details": {}
+      },
+      {
+        "id": "invalid_service_token_rejected",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "statusCode": 401
+        }
+      },
+      {
+        "id": "missing_service_token_rejected_when_configured",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "statusCode": 401
+        }
+      },
+      {
+        "id": "empty_configured_token_allows_local_calls",
+        "status": "passed",
+        "failures": [],
+        "details": {}
+      }
+    ],
+    "requestValidation": [
+      {
+        "id": "valid_review_request",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "communityName": "general"
+        }
+      },
+      {
+        "id": "missing_body_rejected",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "errorCount": 1
+        }
+      },
+      {
+        "id": "missing_content_type_rejected",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "errorCount": 1
+        }
+      }
+    ],
+    "fullGraph": [
+      {
+        "id": "full_graph_fetches_author_context_for_risky_content",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "decision": "manual_review",
+          "dimensionsFlagged": [
+            "medical_advice"
+          ],
+          "mcpCalls": 1,
+          "error": null
+        }
+      },
+      {
+        "id": "full_graph_skips_author_context_for_safe_content",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "decision": "approve",
+          "dimensionsFlagged": [],
+          "mcpCalls": 0,
+          "error": null
+        }
+      },
+      {
+        "id": "full_graph_mcp_failure_fails_closed_to_review",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "decision": "manual_review",
+          "dimensionsFlagged": [
+            "medical_advice",
+            "misinformation"
+          ],
+          "mcpCalls": 1,
+          "error": "author_context_fallback:RuntimeError"
+        }
+      },
+      {
+        "id": "full_graph_crisis_without_author_id_skips_mcp",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "decision": "crisis_escalate",
+          "dimensionsFlagged": [
+            "crisis"
+          ],
+          "mcpCalls": 0,
+          "error": null
+        }
+      }
+    ]
+  }
+}

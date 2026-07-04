@@ -1,0 +1,167 @@
+{
+  "filter_cases": [
+    {
+      "id": "filters_candidates_in_cooldown_and_caps_at_two",
+      "candidates": [
+        {"user_id": 101, "handle": "anika", "relevance_score": 0.92},
+        {"user_id": 102, "handle": "ravi", "relevance_score": 0.88},
+        {"user_id": 103, "handle": "meera", "relevance_score": 0.84}
+      ],
+      "cooldowns": {"101": 0, "102": 5, "103": 1},
+      "expected_filtered_user_ids": [101, 103]
+    },
+    {
+      "id": "no_candidates_returns_empty_filter_result",
+      "candidates": [],
+      "cooldowns": {},
+      "expected_filtered_user_ids": []
+    }
+  ],
+  "notification_cases": [
+    {
+      "id": "valid_llm_json_strips_greeting_and_uses_recent_titles",
+      "post": {
+        "post_id": 501,
+        "title": "New metformin side effects",
+        "body": "I started metformin and feel nauseous. Has anyone managed this?",
+        "community_slug": "diabetes",
+        "community_name": "Diabetes",
+        "author_handle": "newmember",
+        "author_user_id": 9001,
+        "created_at": "2026-07-01T10:00:00+00:00",
+        "hours_old": 72
+      },
+      "filtered_candidates": [
+        {"user_id": 201, "handle": "deepa", "relevance_score": 0.91}
+      ],
+      "recent_titles": {"201": ["Metformin nausea tips", "Food swaps that helped"]},
+      "llm_response": {
+        "subject": "Metformin nausea question",
+        "body": "Hi Deepa, someone in Diabetes is asking about nausea after starting metformin. Your recent post about metformin nausea could help them feel less alone."
+      },
+      "expected_subject": "Metformin nausea question",
+      "expected_body_excludes": ["Hi Deepa"],
+      "expected_error": false
+    },
+    {
+      "id": "invalid_llm_json_uses_safe_fallback_copy",
+      "post": {
+        "post_id": 502,
+        "title": "Feeling alone with thyroid symptoms",
+        "body": "I have fatigue and hair loss and no one around me understands.",
+        "community_slug": "thyroid",
+        "community_name": "Thyroid",
+        "author_handle": "thyroid_new",
+        "author_user_id": 9002,
+        "created_at": "2026-07-01T10:00:00+00:00",
+        "hours_old": 96
+      },
+      "filtered_candidates": [
+        {"user_id": 202, "handle": "isha", "relevance_score": 0.89}
+      ],
+      "recent_titles": {"202": ["Living with thyroid fatigue"]},
+      "llm_response_text": "not json",
+      "expected_subject": "Someone in your community needs support",
+      "expected_error": true
+    }
+  ],
+  "send_cases": [
+    {
+      "id": "send_success_marks_notification_sent",
+      "notifications": [
+        {"post_id": 601, "user_id": 301, "handle": "arjun", "subject": "A diabetes question", "body": "A member asked about glucose tracking."}
+      ],
+      "backend_responses": [{"sent": true}],
+      "expected_sent": 1,
+      "expected_failed": 0,
+      "expected_skip_reasons": []
+    },
+    {
+      "id": "backend_not_sent_preserves_skip_reason",
+      "notifications": [
+        {"post_id": 602, "user_id": 302, "handle": "neha", "subject": "A thyroid question", "body": "A member asked about fatigue."}
+      ],
+      "backend_responses": [{"sent": false, "reason": "user_unsubscribed"}],
+      "expected_sent": 0,
+      "expected_failed": 0,
+      "expected_skip_reasons": ["user_unsubscribed"]
+    },
+    {
+      "id": "existing_generation_error_is_not_sent",
+      "notifications": [
+        {"post_id": 603, "user_id": 303, "handle": "kabir", "subject": "Fallback", "body": "Fallback body", "error": "invalid json"}
+      ],
+      "backend_responses": [],
+      "expected_sent": 0,
+      "expected_failed": 1,
+      "expected_skip_reasons": []
+    }
+  ],
+  "process_cases": [
+    {
+      "id": "process_skips_post_when_no_candidate_profiles_match",
+      "posts": [
+        {
+          "post_id": 701,
+          "title": "Unanswered PCOS question",
+          "body": "Has anyone managed irregular periods?",
+          "community_slug": "pcos",
+          "community_name": "PCOS",
+          "author_handle": "pcos_new",
+          "author_user_id": 9101,
+          "created_at": "2026-07-01T10:00:00+00:00",
+          "hours_old": 80
+        }
+      ],
+      "candidate_user_ids_by_post": {"701": []},
+      "filtered_user_ids_by_post": {},
+      "generated_user_ids_by_post": {},
+      "expected_notifications": 0,
+      "expected_skipped": 1,
+      "expected_skip_reason_contains": "no candidate member profiles matched"
+    },
+    {
+      "id": "process_skips_post_when_all_candidates_in_cooldown",
+      "posts": [
+        {
+          "post_id": 702,
+          "title": "Unanswered thyroid question",
+          "body": "Has anyone handled fatigue after a TSH change?",
+          "community_slug": "thyroid",
+          "community_name": "Thyroid",
+          "author_handle": "thyroid_new",
+          "author_user_id": 9102,
+          "created_at": "2026-07-01T10:00:00+00:00",
+          "hours_old": 90
+        }
+      ],
+      "candidate_user_ids_by_post": {"702": [401, 402]},
+      "filtered_user_ids_by_post": {"702": []},
+      "generated_user_ids_by_post": {},
+      "expected_notifications": 0,
+      "expected_skipped": 1,
+      "expected_skip_reason_contains": "all candidates are in notification cooldown"
+    },
+    {
+      "id": "process_generates_notifications_for_filtered_candidates",
+      "posts": [
+        {
+          "post_id": 703,
+          "title": "Unanswered diabetes question",
+          "body": "Has anyone found gentle food swaps helpful?",
+          "community_slug": "diabetes",
+          "community_name": "Diabetes",
+          "author_handle": "diabetes_new",
+          "author_user_id": 9103,
+          "created_at": "2026-07-01T10:00:00+00:00",
+          "hours_old": 64
+        }
+      ],
+      "candidate_user_ids_by_post": {"703": [501, 502]},
+      "filtered_user_ids_by_post": {"703": [501]},
+      "generated_user_ids_by_post": {"703": [501]},
+      "expected_notifications": 1,
+      "expected_skipped": 0
+    }
+  ]
+}

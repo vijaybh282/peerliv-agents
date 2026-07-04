@@ -4,20 +4,22 @@ name: Deploy peerliv-moderation
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
     paths:
       - 'moderation/**'
       - 'shared/**'
   workflow_dispatch:
 
 env:
-  ACR_NAME: peerlivregistry
-  CONTAINER_APP: peerliv-moderation
-  RESOURCE_GROUP: hc-dev-rg
+  ACR_NAME: ${{ github.ref_name == 'main' && 'peerlivprodregistry' || 'peerlivregistry' }}
+  CONTAINER_APP: ${{ github.ref_name == 'main' && 'peerliv-moderation-prod' || 'peerliv-moderation' }}
+  RESOURCE_GROUP: ${{ github.ref_name == 'main' && 'hc-prod-rg' || 'hc-dev-rg' }}
+  DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     permissions:
       id-token: write
       contents: read

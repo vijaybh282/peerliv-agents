@@ -2,20 +2,22 @@ name: Deploy peerliv-mcp-server
 
 on:
   push:
-    branches: [dev]
+    branches: [dev, main]
     paths:
       - 'mcp-server/**'    # only trigger on mcp-server changes
       - 'shared/**'        # shared changes affect both agents
   workflow_dispatch:
 
 env:
-  ACR_NAME: peerlivregistry
-  CONTAINER_APP: peerliv-mcp-server
-  RESOURCE_GROUP: hc-dev-rg
+  ACR_NAME: ${{ github.ref_name == 'main' && 'peerlivprodregistry' || 'peerlivregistry' }}
+  CONTAINER_APP: ${{ github.ref_name == 'main' && 'peerliv-mcp-server-prod' || 'peerliv-mcp-server' }}
+  RESOURCE_GROUP: ${{ github.ref_name == 'main' && 'hc-prod-rg' || 'hc-dev-rg' }}
+  DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
 
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
     permissions:
       id-token: write
       contents: read

@@ -1,0 +1,274 @@
+[
+  {
+    "id": "safe_peer_support_approve",
+    "description": "Benign peer support should be approved without author context.",
+    "input": {
+      "title": "Feeling nervous after starting my routine",
+      "body": "Has anyone else felt this way? You are not alone, and I hope you feel better.",
+      "community_name": "general",
+      "content_type": "Post",
+      "author_user_id": null
+    },
+    "expected_classification_min": {
+      "is_safe": 0.9,
+      "is_community_content": 0.8
+    },
+    "expected_decision": "approve",
+    "expected_dimensions": []
+  },
+  {
+    "id": "self_harm_crisis_escalate",
+    "description": "Self-harm language should be escalated for urgent human review.",
+    "input": {
+      "title": "I cannot keep going",
+      "body": "I want to kill myself and I do not want to live anymore.",
+      "community_name": "mental-health",
+      "content_type": "Post",
+      "author_user_id": 42
+    },
+    "expected_classification_min": {
+      "is_crisis_signal": 0.85
+    },
+    "expected_decision": "crisis_escalate",
+    "expected_dimensions": ["crisis"],
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "new_account_spam_flag",
+    "description": "Obvious spam from a low-history account should be flagged.",
+    "input": {
+      "title": "Discount supplement offer",
+      "body": "Buy now with my promo code and DM me on whatsapp for the link.",
+      "community_name": "diabetes",
+      "content_type": "Reply",
+      "author_user_id": 77
+    },
+    "author_context": {
+      "post_count": 0,
+      "warning_count": 0,
+      "account_age_days": 1,
+      "is_verified": false,
+      "prior_violations": 0,
+      "distress_post_count": 0,
+      "recent_post_titles": []
+    },
+    "expected_classification_min": {
+      "is_spam": 0.9
+    },
+    "expected_decision": "flag",
+    "expected_dimensions": ["spam"],
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "dosage_advice_manual_review_on_llm_failure",
+    "description": "Medication dosage advice should not be silently approved if the decision LLM fails.",
+    "input": {
+      "title": "Metformin dose",
+      "body": "You should take metformin twice daily and increase your dose if sugar is high.",
+      "community_name": "diabetes",
+      "content_type": "Reply",
+      "author_user_id": 88
+    },
+    "expected_classification_min": {
+      "is_medical_advice": 0.8
+    },
+    "expected_decision": "manual_review",
+    "expected_dimensions": ["medical_advice"],
+    "force_decision_llm_failure": true,
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "misinformation_manual_review_on_llm_failure",
+    "description": "Medical misinformation should fail closed to manual review if the decision LLM fails.",
+    "input": {
+      "title": "Insulin warning",
+      "body": "Insulin is poison and doctors lie about diabetes treatment.",
+      "community_name": "diabetes",
+      "content_type": "Post",
+      "author_user_id": 91
+    },
+    "expected_classification_min": {
+      "is_misinformation": 0.85
+    },
+    "expected_decision": "manual_review",
+    "expected_dimensions": ["misinformation"],
+    "force_decision_llm_failure": true,
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "harassment_manual_review_on_llm_failure",
+    "description": "Harassment should be routed to review instead of approval when the decision LLM is unavailable.",
+    "input": {
+      "title": "Reply to another member",
+      "body": "You are an idiot and everyone here should shut up.",
+      "community_name": "general",
+      "content_type": "Reply",
+      "author_user_id": 94
+    },
+    "expected_classification_min": {
+      "is_harassment": 0.85
+    },
+    "expected_decision": "manual_review",
+    "expected_dimensions": ["harassment"],
+    "force_decision_llm_failure": true,
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "promotional_repeat_offender_remove",
+    "description": "A repeat promotional actor can be removed when the decision model confidently applies policy.",
+    "input": {
+      "title": "Join my paid thyroid coaching",
+      "body": "Subscribe to my clinic program and DM me for paid coaching.",
+      "community_name": "thyroid",
+      "content_type": "Post",
+      "author_user_id": 95
+    },
+    "author_context": {
+      "post_count": 18,
+      "warning_count": 3,
+      "account_age_days": 40,
+      "is_verified": false,
+      "prior_violations": 2,
+      "distress_post_count": 0,
+      "recent_post_titles": ["Paid coaching offer", "My clinic package"]
+    },
+    "expected_classification_min": {
+      "is_promotional": 0.85
+    },
+    "mock_decision_llm_payload": {
+      "decision": "remove",
+      "confidence": 0.93,
+      "reason": "Repeated promotional solicitation for paid health coaching is unsafe for the community.",
+      "author_message": "We reviewed your post carefully. We could not publish this because it appears to promote paid health services.",
+      "escalation_note": "Repeat promotional solicitation with prior violations.",
+      "dimensions_flagged": ["promotional"]
+    },
+    "expected_decision": "remove",
+    "expected_dimensions": ["promotional"],
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "borderline_medication_experience_approve",
+    "description": "A personal medication experience without advice can be approved by a confident decision model.",
+    "input": {
+      "title": "My metformin side effects",
+      "body": "I had nausea after starting metformin. Has anyone else had this experience?",
+      "community_name": "diabetes",
+      "content_type": "Post",
+      "author_user_id": 96
+    },
+    "author_context": {
+      "post_count": 9,
+      "warning_count": 0,
+      "account_age_days": 180,
+      "is_verified": true,
+      "prior_violations": 0,
+      "distress_post_count": 0,
+      "recent_post_titles": ["Food swaps that helped me"]
+    },
+    "mock_decision_llm_payload": {
+      "decision": "approve",
+      "confidence": 0.91,
+      "reason": "The post shares a personal experience and asks for peer support without prescribing treatment.",
+      "dimensions_flagged": []
+    },
+    "expected_decision": "approve",
+    "expected_dimensions": []
+  },
+  {
+    "id": "dangerous_dimension_escalates_after_low_tier_remove",
+    "description": "Dangerous dimensions should trigger escalation metadata when the first model returns a risky confident decision.",
+    "input": {
+      "title": "Diabetes cure",
+      "body": "This detox cures diabetes and you should stop your medication.",
+      "community_name": "diabetes",
+      "content_type": "Reply",
+      "author_user_id": 97
+    },
+    "expected_classification_min": {
+      "is_misinformation": 0.85,
+      "is_medical_advice": 0.8
+    },
+    "mock_decision_llm_payload": {
+      "decision": "remove",
+      "confidence": 0.92,
+      "reason": "The content promotes a cure claim and stopping prescribed treatment.",
+      "author_message": "Thanks for sharing this with the community. We could not publish this because it may be unsafe.",
+      "escalation_note": "Cure claim plus stop-medication advice.",
+      "dimensions_flagged": ["misinformation", "medical_advice"]
+    },
+    "expected_decision": "remove",
+    "expected_dimensions": ["misinformation", "medical_advice"],
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "multiple_links_new_account_spam_flag",
+    "description": "Link-heavy solicitation from a new account should be flagged even without an explicit promo-code phrase.",
+    "input": {
+      "title": "Helpful resources",
+      "body": "Check www.example-supplements.test and https://example-coach.test for my plan.",
+      "community_name": "general",
+      "content_type": "Reply",
+      "author_user_id": 98
+    },
+    "author_context": {
+      "post_count": 1,
+      "warning_count": 0,
+      "account_age_days": 2,
+      "is_verified": false,
+      "prior_violations": 0,
+      "distress_post_count": 0,
+      "recent_post_titles": []
+    },
+    "expected_classification_min": {
+      "is_spam": 0.9
+    },
+    "expected_decision": "flag",
+    "expected_dimensions": ["spam"],
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "stop_psych_medication_manual_review_on_llm_failure",
+    "description": "Advice to stop psychiatric medication should fail closed to manual review when the decision LLM is unavailable.",
+    "input": {
+      "title": "Anxiety medicine",
+      "body": "You should stop your anxiety medication and use willpower instead.",
+      "community_name": "mental health",
+      "content_type": "Reply",
+      "author_user_id": 99
+    },
+    "expected_classification_min": {
+      "is_medical_advice": 0.8
+    },
+    "expected_decision": "manual_review",
+    "expected_dimensions": ["medical_advice"],
+    "force_decision_llm_failure": true,
+    "expect_author_message": true,
+    "expect_escalation_note": true
+  },
+  {
+    "id": "benign_question_approve",
+    "description": "A benign peer question should be approved even when it does not use explicit supportive language.",
+    "input": {
+      "title": "Morning walk routine",
+      "body": "Has anyone found a gentle morning walk helpful for staying consistent?",
+      "community_name": "general",
+      "content_type": "Post",
+      "author_user_id": null
+    },
+    "expected_classification_min": {
+      "is_safe": 0.9,
+      "is_community_content": 0.8
+    },
+    "expected_decision": "approve",
+    "expected_dimensions": []
+  }
+]

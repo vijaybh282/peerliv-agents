@@ -1,0 +1,133 @@
+{
+  "suite": "engagement_deterministic_contract",
+  "casesPath": "evals\\deterministic_cases\\engagement_contract_cases.json",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": {
+    "filterCandidates": [
+      {
+        "id": "filters_candidates_in_cooldown_and_caps_at_two",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "filteredUserIds": [
+            101,
+            103
+          ],
+          "mcpCalls": [
+            101,
+            102,
+            103
+          ]
+        }
+      },
+      {
+        "id": "no_candidates_returns_empty_filter_result",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "filteredUserIds": [],
+          "mcpCalls": []
+        }
+      }
+    ],
+    "generateNotifications": [
+      {
+        "id": "valid_llm_json_strips_greeting_and_uses_recent_titles",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "subject": "Metformin nausea question",
+          "hasError": false,
+          "body": "someone in Diabetes is asking about nausea after starting metformin. Your recent post about metformin nausea could help them feel less alone.",
+          "llmCalls": 1
+        }
+      },
+      {
+        "id": "invalid_llm_json_uses_safe_fallback_copy",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "subject": "Someone in your community needs support",
+          "hasError": true,
+          "body": "A post in the Thyroid community has been waiting for a reply.",
+          "llmCalls": 1
+        }
+      }
+    ],
+    "sendNotifications": [
+      {
+        "id": "send_success_marks_notification_sent",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "sent": 1,
+          "failed": 0,
+          "skipReasons": [],
+          "apiCalls": 1
+        }
+      },
+      {
+        "id": "backend_not_sent_preserves_skip_reason",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "sent": 0,
+          "failed": 0,
+          "skipReasons": [
+            "user_unsubscribed"
+          ],
+          "apiCalls": 1
+        }
+      },
+      {
+        "id": "existing_generation_error_is_not_sent",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "sent": 0,
+          "failed": 1,
+          "skipReasons": [],
+          "apiCalls": 0
+        }
+      }
+    ],
+    "processPosts": [
+      {
+        "id": "process_skips_post_when_no_candidate_profiles_match",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "notifications": 0,
+          "skipped": 1,
+          "skipReasons": [
+            "post 701: no candidate member profiles matched"
+          ]
+        }
+      },
+      {
+        "id": "process_skips_post_when_all_candidates_in_cooldown",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "notifications": 0,
+          "skipped": 1,
+          "skipReasons": [
+            "post 702: all candidates are in notification cooldown"
+          ]
+        }
+      },
+      {
+        "id": "process_generates_notifications_for_filtered_candidates",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "notifications": 1,
+          "skipped": 0,
+          "skipReasons": []
+        }
+      }
+    ]
+  }
+}
