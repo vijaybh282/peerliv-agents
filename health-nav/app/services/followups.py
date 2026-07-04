@@ -47,11 +47,13 @@ _SIMPLIFY_RE = re.compile(
 )
 
 _COMMUNITY_ALIASES = {
-    "acne": "acne-skin",
-    "acne skin": "acne-skin",
-    "skin": "acne-skin",
-    "skin health": "acne-skin",
-    "skincare": "acne-skin",
+    "acne": "skin-acne",
+    "acne skin": "skin-acne",
+    "acne-skin": "skin-acne",
+    "skin": "skin-acne",
+    "skin acne": "skin-acne",
+    "skin health": "skin-acne",
+    "skincare": "skin-acne",
     "diabetes": "diabetes",
     "blood sugar": "diabetes",
     "glucose": "diabetes",

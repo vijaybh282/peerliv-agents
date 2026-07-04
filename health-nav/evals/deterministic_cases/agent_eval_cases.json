@@ -128,6 +128,7 @@
     "id": "search_skin_acne_empty_scope_no_false_positives",
     "name": "Does not broaden empty Skin / Acne scoped search into other communities",
     "requires_services": ["peerliv_internal_api"],
+    "strict_services": true,
     "message": "skin care",
     "recent_context": {
       "trace_id": "eval-previous-skin-search",

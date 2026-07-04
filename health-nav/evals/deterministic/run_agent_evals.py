@@ -176,8 +176,9 @@ async def run_case(
         for service in case.get("requires_services", [])
         if service_status.get(service) is False
     ]
+    strict_services = args.strict_services or bool(case.get("strict_services"))
 
-    if unavailable and not args.strict_services:
+    if unavailable and not strict_services:
         latency_ms = round((time.perf_counter() - started) * 1000)
         return {
             "id": case.get("id"),
@@ -213,7 +214,7 @@ async def run_case(
         }
         failures = [f"runner_error: {type(exc).__name__}: {exc}"]
 
-    if unavailable and args.strict_services:
+    if unavailable and strict_services:
         failures = [
             f"required service unavailable before run: {', '.join(unavailable)}",
             *failures,

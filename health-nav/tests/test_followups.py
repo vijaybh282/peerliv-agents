@@ -56,6 +56,20 @@ class FollowUpResolutionTests(unittest.TestCase):
         self.assertEqual("search_refine_community", resolution.action)
         self.assertEqual("diabetes", resolution.effective_community_id)
 
+    def test_search_category_refinement_uses_canonical_skin_acne_slug(self):
+        state = self._state(
+            message="skin care",
+            previous_intent="search_posts",
+            previous_message="Find posts about skin irritation",
+            previous_response="I found some relevant peer discussions for you...",
+        )
+
+        resolution = resolve_follow_up(state)
+
+        self.assertIsNotNone(resolution)
+        self.assertEqual("search_refine_community", resolution.action)
+        self.assertEqual("skin-acne", resolution.effective_community_id)
+
     def test_search_category_refinement_uses_structured_previous_query(self):
         request = ChatRequest(
             userId="test-user",
