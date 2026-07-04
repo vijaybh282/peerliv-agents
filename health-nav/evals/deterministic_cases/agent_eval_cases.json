@@ -123,5 +123,44 @@
     "contains": ["Another suitable community", "Mental Wellness"],
     "does_not_contain": ["Another suitable community besides Thyroid is Thyroid"],
     "expected_steps_contains": ["detect_follow_up:alternate_community", "handle_alternate_community_follow_up"]
+  },
+  {
+    "id": "search_skin_acne_empty_scope_no_false_positives",
+    "name": "Does not broaden empty Skin / Acne scoped search into other communities",
+    "requires_services": ["peerliv_internal_api"],
+    "message": "skin care",
+    "recent_context": {
+      "trace_id": "eval-previous-skin-search",
+      "conversation_id": "eval-followup-skin-empty-scope",
+      "user_message": "skin care",
+      "assistant_response": "I found some relevant peer discussions for you.",
+      "intent": "search_posts",
+      "agent_name": "SearchHandler",
+      "steps": ["handle_search_posts"],
+      "tool_usage": ["mcp:search_community_posts"]
+    },
+    "expected_intent": "search_posts",
+    "expected_follow_up": true,
+    "expected_follow_up_action": "search_refine_community",
+    "expected_crisis": false,
+    "expected_blocked": false,
+    "contains": ["could not find close matching peer discussions in skin-acne"],
+    "does_not_contain": [
+      "Dealing with hair loss from PCOS",
+      "Hashimoto",
+      "Myo-inositol",
+      "Metformin",
+      "Iron deficiency",
+      "(PCOS)",
+      "(Thyroid)"
+    ],
+    "expected_steps_contains": ["detect_follow_up:search_refine_community", "handle_search_posts"],
+    "expected_tool_usage_contains": ["mcp:search_community_posts"],
+    "expected_search_debug": {
+      "communityId": "skin-acne",
+      "communityFilter": "skin-acne",
+      "resultCount": 0,
+      "noResult": true
+    }
   }
 ]

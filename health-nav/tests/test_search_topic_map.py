@@ -38,7 +38,7 @@ class SearchTopicMapTests(unittest.TestCase):
             title="Small update",
             excerpt="I changed my moisturizer after acne flares.",
             community_name="Skin / Acne",
-            community_id="acne-skin",
+            community_id="skin-acne",
             tags=["sunscreen", "skin barrier"],
             source_type="peer_post",
         )

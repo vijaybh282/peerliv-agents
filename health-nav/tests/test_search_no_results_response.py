@@ -12,7 +12,7 @@ class SearchNoResultsResponseTests(unittest.IsolatedAsyncioTestCase):
             request=ChatRequest(
                 userId="user-123",
                 message="search acne scars",
-                communityId="acne-skin",
+                communityId="skin-acne",
             ),
             trace_id="trace-123",
             intent="search_posts",
@@ -23,7 +23,7 @@ class SearchNoResultsResponseTests(unittest.IsolatedAsyncioTestCase):
             result = await handle_intent(state)
 
         response = result["response_text"]
-        self.assertIn("could not find close matching peer discussions in acne-skin", response)
+        self.assertIn("could not find close matching peer discussions in skin-acne", response)
         self.assertIn("try a broader search phrase", response)
         self.assertNotIn("found these peer discussions", response)
         self.assertNotIn(NO_RESULTS_TEXT, response)

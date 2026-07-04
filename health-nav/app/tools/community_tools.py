@@ -94,16 +94,20 @@ _KNOWN_COMMUNITY_IDS = {
     "general",
     "mental-health",
     "pcos",
+    "skin-acne",
     "thyroid",
 }
 
 _COMMUNITY_ID_ALIASES = {
-    "acne": "acne-skin",
-    "acne skin": "acne-skin",
-    "acne_skin": "acne-skin",
-    "skin": "acne-skin",
-    "skin health": "acne-skin",
-    "skincare": "acne-skin",
+    "acne": "skin-acne",
+    "acne skin": "skin-acne",
+    "acne-skin": "skin-acne",
+    "acne_skin": "skin-acne",
+    "skin": "skin-acne",
+    "skin acne": "skin-acne",
+    "skin-acne": "skin-acne",
+    "skin health": "skin-acne",
+    "skincare": "skin-acne",
     "mental health": "mental-health",
     "mental-health": "mental-health",
     "real people not medical websites": "general",
@@ -269,9 +273,11 @@ async def search_posts(
     )
     normalized_query = decision.normalizedQuery
     excluded_ids = _normalize_post_ids(exclude_post_ids)
-    # Cross-community search is the default. Keep the incoming community_id for
-    # logging, but do not use it as a semantic filter.
-    normalized_community_id = ""
+    # Cross-community search is the default only when no community is provided.
+    # If a caller scopes the search, keep that boundary all the way through
+    # semantic and keyword retrieval.
+    normalized_community_id = normalize_community_id(community_id) if community_id else ""
+    retrieval_community_id = normalized_community_id or None
     started_at = time.perf_counter()
     try:
         if decision.searchMode == SearchMode.NONE:
@@ -281,7 +287,7 @@ async def search_posts(
         elif decision.searchMode == SearchMode.HYBRID:
             items, diagnostics, status = await _run_hybrid_post_search(
                 normalized_query=normalized_query,
-                community_id=None,
+                community_id=retrieval_community_id,
                 trace_id=trace_id,
                 excluded_ids=excluded_ids,
                 decision=decision,
@@ -289,7 +295,7 @@ async def search_posts(
         else:
             items, diagnostics, status = await _run_semantic_post_search(
                 normalized_query=normalized_query,
-                community_id=None,
+                community_id=retrieval_community_id,
                 excluded_ids=excluded_ids,
                 decision=decision,
             )
