@@ -1,0 +1,143 @@
+{
+  "auth_matrix_cases": [
+    {
+      "id": "health_nav_allowed_search_and_match_only",
+      "token": "health-token",
+      "expected_identity": "health-nav-agent",
+      "expected_allowed_tools": ["search_community_posts", "match_community"],
+      "expected_blocked_tools": [
+        "get_author_context",
+        "get_unanswered_posts",
+        "get_member_recent_posts",
+        "get_member_notification_cooldown"
+      ]
+    },
+    {
+      "id": "moderation_allowed_author_context_only",
+      "token": "moderation-token",
+      "expected_identity": "moderation-agent",
+      "expected_allowed_tools": ["get_author_context"],
+      "expected_blocked_tools": [
+        "search_community_posts",
+        "match_community",
+        "get_unanswered_posts",
+        "get_member_recent_posts",
+        "get_member_notification_cooldown"
+      ]
+    },
+    {
+      "id": "engagement_allowed_engagement_tools_and_search",
+      "token": "engagement-token",
+      "expected_identity": "engagement-agent",
+      "expected_allowed_tools": [
+        "search_community_posts",
+        "get_unanswered_posts",
+        "get_member_recent_posts",
+        "get_member_notification_cooldown"
+      ],
+      "expected_blocked_tools": ["match_community", "get_author_context"]
+    },
+    {
+      "id": "missing_token_blocked_from_all_tools",
+      "token": null,
+      "expected_identity": null,
+      "expected_allowed_tools": [],
+      "expected_blocked_tools": [
+        "search_community_posts",
+        "match_community",
+        "get_author_context",
+        "get_unanswered_posts",
+        "get_member_recent_posts",
+        "get_member_notification_cooldown"
+      ]
+    }
+  ],
+  "community_cases": [
+    {
+      "id": "normalizes_skin_alias_to_acne_skin",
+      "input": "skin health",
+      "expected": "acne-skin",
+      "expected_valid": true
+    },
+    {
+      "id": "normalizes_mental_health_slug",
+      "input": "Mental Health",
+      "expected": "mental-health",
+      "expected_valid": true
+    },
+    {
+      "id": "rejects_unknown_community_before_backend_call",
+      "input": "unknown-community",
+      "expected": "unknown-community",
+      "expected_valid": false
+    }
+  ],
+  "tool_registration_cases": [
+    {
+      "id": "all_policy_tools_are_imported_by_server",
+      "expected_tools": [
+        "search_community_posts",
+        "match_community",
+        "get_author_context",
+        "get_unanswered_posts",
+        "get_member_recent_posts",
+        "get_member_notification_cooldown"
+      ]
+    }
+  ],
+  "tool_contract_cases": [
+    {
+      "id": "search_community_posts_semantic_success_shapes_items_and_diagnostics",
+      "tool": "search_community_posts",
+      "caller_token": "health-token",
+      "input": {"query": "metformin nausea", "community_id": "diabetes", "limit": 2},
+      "semantic_response": {
+        "items": [
+          {
+            "postId": 901,
+            "title": "Metformin nausea tips",
+            "excerpt": "Food helped me manage nausea.",
+            "communityId": "diabetes",
+            "communityName": "Diabetes Support"
+          }
+        ],
+        "diagnostics": {"resultCount": 1}
+      },
+      "expected_item_count": 1,
+      "expected_source": "qdrant",
+      "expected_fallback_used": false
+    },
+    {
+      "id": "get_author_context_uses_internal_moderation_endpoint",
+      "tool": "get_author_context",
+      "caller_token": "moderation-token",
+      "input": {"user_id": 42},
+      "response": {
+        "postCount": 4,
+        "warningCount": 1,
+        "priorViolations": 1,
+        "distressPostCount": 0
+      },
+      "expected_url_contains": "/api/internal/moderation/author/42",
+      "expected_response_field": "postCount"
+    },
+    {
+      "id": "engagement_recent_posts_uses_limit_parameter",
+      "tool": "get_member_recent_posts",
+      "caller_token": "engagement-token",
+      "input": {"user_id": 77, "limit": 3},
+      "response": [{"title": "PCOS routine changes"}],
+      "expected_url_contains": "/api/internal/engagement/member/77/recent-posts",
+      "expected_params": {"limit": 3}
+    },
+    {
+      "id": "engagement_cooldown_uses_member_endpoint",
+      "tool": "get_member_notification_cooldown",
+      "caller_token": "engagement-token",
+      "input": {"user_id": 88},
+      "response": {"notifiedWithinDays": 2},
+      "expected_url_contains": "/api/internal/engagement/member/88/notification-cooldown",
+      "expected_response_field": "notifiedWithinDays"
+    }
+  ]
+}

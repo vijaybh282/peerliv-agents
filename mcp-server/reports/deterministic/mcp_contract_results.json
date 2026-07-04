@@ -1,0 +1,227 @@
+{
+  "suite": "mcp_server_deterministic_contract",
+  "casesPath": "evals\\deterministic_cases\\mcp_contract_cases.json",
+  "total": 12,
+  "passed": 12,
+  "failed": 0,
+  "results": {
+    "authMatrix": [
+      {
+        "id": "health_nav_allowed_search_and_match_only",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "identity": "health-nav-agent",
+          "allowedTools": [
+            "search_community_posts",
+            "match_community"
+          ],
+          "blockedTools": [
+            "get_author_context",
+            "get_unanswered_posts",
+            "get_member_recent_posts",
+            "get_member_notification_cooldown"
+          ]
+        }
+      },
+      {
+        "id": "moderation_allowed_author_context_only",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "identity": "moderation-agent",
+          "allowedTools": [
+            "get_author_context"
+          ],
+          "blockedTools": [
+            "search_community_posts",
+            "match_community",
+            "get_unanswered_posts",
+            "get_member_recent_posts",
+            "get_member_notification_cooldown"
+          ]
+        }
+      },
+      {
+        "id": "engagement_allowed_engagement_tools_and_search",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "identity": "engagement-agent",
+          "allowedTools": [
+            "search_community_posts",
+            "get_unanswered_posts",
+            "get_member_recent_posts",
+            "get_member_notification_cooldown"
+          ],
+          "blockedTools": [
+            "match_community",
+            "get_author_context"
+          ]
+        }
+      },
+      {
+        "id": "missing_token_blocked_from_all_tools",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "identity": null,
+          "allowedTools": [],
+          "blockedTools": [
+            "search_community_posts",
+            "match_community",
+            "get_author_context",
+            "get_unanswered_posts",
+            "get_member_recent_posts",
+            "get_member_notification_cooldown"
+          ]
+        }
+      }
+    ],
+    "communityValidation": [
+      {
+        "id": "normalizes_skin_alias_to_acne_skin",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "normalized": "acne-skin",
+          "valid": true
+        }
+      },
+      {
+        "id": "normalizes_mental_health_slug",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "normalized": "mental-health",
+          "valid": true
+        }
+      },
+      {
+        "id": "rejects_unknown_community_before_backend_call",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "normalized": "unknown-community",
+          "valid": false
+        }
+      }
+    ],
+    "toolRegistration": [
+      {
+        "id": "all_policy_tools_are_imported_by_server",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "availableTools": [
+            "get_author_context",
+            "get_member_notification_cooldown",
+            "get_member_recent_posts",
+            "get_unanswered_posts",
+            "match_community",
+            "search_community_posts"
+          ],
+          "policyTools": [
+            "get_author_context",
+            "get_member_notification_cooldown",
+            "get_member_recent_posts",
+            "get_unanswered_posts",
+            "match_community",
+            "search_community_posts"
+          ]
+        }
+      }
+    ],
+    "toolContracts": [
+      {
+        "id": "search_community_posts_semantic_success_shapes_items_and_diagnostics",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "items": 1,
+          "diagnostics": {
+            "resultCount": 1,
+            "mcpServerDurationMs": 0,
+            "mcpSearchMode": "qdrant_semantic",
+            "fallbackUsed": false,
+            "fallbackReason": null
+          },
+          "calls": [
+            {
+              "method": "POST",
+              "url": "http://localhost:8001/v1/experimental/posts/search-semantic",
+              "json": {
+                "query": "metformin nausea",
+                "community_id": "diabetes",
+                "top_k": 2
+              },
+              "headers": {
+                "x-service-token": "plv_mcp_health_nav_dev",
+                "Content-Type": "application/json"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "get_author_context_uses_internal_moderation_endpoint",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "call": {
+            "method": "GET",
+            "url": "https://localhost:7025/api/internal/moderation/author/42",
+            "headers": {
+              "x-service-token": "plv_dotnet_internal_9f3b2a1c7d8e4f6a"
+            }
+          },
+          "response": {
+            "postCount": 4,
+            "warningCount": 1,
+            "priorViolations": 1,
+            "distressPostCount": 0
+          }
+        }
+      },
+      {
+        "id": "engagement_recent_posts_uses_limit_parameter",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "call": {
+            "method": "GET",
+            "url": "https://localhost:7025/api/internal/engagement/member/77/recent-posts",
+            "params": {
+              "limit": 3
+            },
+            "headers": {
+              "x-service-token": "plv_dotnet_internal_9f3b2a1c7d8e4f6a"
+            }
+          },
+          "response": [
+            {
+              "title": "PCOS routine changes"
+            }
+          ]
+        }
+      },
+      {
+        "id": "engagement_cooldown_uses_member_endpoint",
+        "status": "passed",
+        "failures": [],
+        "details": {
+          "call": {
+            "method": "GET",
+            "url": "https://localhost:7025/api/internal/engagement/member/88/notification-cooldown",
+            "headers": {
+              "x-service-token": "plv_dotnet_internal_9f3b2a1c7d8e4f6a"
+            }
+          },
+          "response": {
+            "notifiedWithinDays": 2
+          }
+        }
+      }
+    ]
+  }
+}
