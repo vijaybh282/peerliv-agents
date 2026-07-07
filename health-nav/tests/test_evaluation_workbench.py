@@ -142,6 +142,32 @@ class EvaluationWorkbenchTests(unittest.TestCase):
         self.assertEqual(1, result.summary.skipped)
         self.assertEqual(1.0, result.summary.no_result_pass_rate)
 
+    def test_ragas_timeout_preserves_case_results(self) -> None:
+        cases = load_cases_from_export([
+            {
+                "id": "case-1",
+                "query": "diabetes meal timing",
+                "answer": "I found posts about meal timing.",
+                "contexts": ["Meal timing: members discussed dinner and glucose."],
+            }
+        ])
+        request = EvalRunStaticRequest(
+            evaluationId="eval-1",
+            content=[],
+            ragasMetrics=["faithfulness", "context_precision"],
+            includeDeterministicChecks=True,
+            skipNoResultForRagas=True,
+        )
+
+        with patch("app.services.evaluation_workbench.run_ragas_for_cases", side_effect=TimeoutError()):
+            result = run_static_evaluation("eval-1", cases, request)
+
+        self.assertEqual("completed", result.status)
+        self.assertEqual(1, len(result.cases))
+        self.assertIsNone(result.cases[0].ragas)
+        self.assertTrue(result.errors)
+        self.assertIn("ragas_error: TimeoutError", result.errors[0])
+
     def test_trusted_source_attribution_and_refresh_are_checked(self) -> None:
         result = run_deterministic_checks({
             "category": "trusted_terminology_good",

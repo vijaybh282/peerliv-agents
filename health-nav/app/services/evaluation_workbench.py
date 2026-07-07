@@ -202,7 +202,7 @@ def run_static_evaluation(
     ]
     return EvalResult(
         evaluationId=evaluation_id,
-        status="completed" if not errors else "failed",
+        status="completed",
         summary=calculate_summary(results),
         cases=results,
         errors=errors or None,
