@@ -27,6 +27,16 @@ class EvalRunStaticRequest(BaseModel):
     model_config = {"populate_by_name": True}
 
 
+class EvalRunStartResponse(BaseModel):
+    run_id: str = Field(alias="runId")
+    evaluation_id: str = Field(alias="evaluationId")
+    status: Literal["not_started", "running", "completed", "failed"]
+    progress_percent: int = Field(alias="progressPercent")
+    progress_message: str = Field(alias="progressMessage")
+
+    model_config = {"populate_by_name": True}
+
+
 class EvalImportSummary(BaseModel):
     evaluation_id: str = Field(alias="evaluationId")
     file_name: str = Field(alias="fileName")
@@ -105,5 +115,20 @@ class EvalResult(BaseModel):
     summary: EvalSummary
     cases: list[EvalCaseResult]
     errors: list[str] | None = None
+    run_id: str | None = Field(default=None, alias="runId")
+    progress_percent: int | None = Field(default=None, alias="progressPercent")
+    progress_message: str | None = Field(default=None, alias="progressMessage")
+
+    model_config = {"populate_by_name": True}
+
+
+class EvalRunStatus(BaseModel):
+    run_id: str = Field(alias="runId")
+    evaluation_id: str = Field(alias="evaluationId")
+    status: Literal["not_started", "running", "completed", "failed"]
+    progress_percent: int = Field(alias="progressPercent")
+    progress_message: str = Field(alias="progressMessage")
+    result: EvalResult | None = None
+    error: str | None = None
 
     model_config = {"populate_by_name": True}

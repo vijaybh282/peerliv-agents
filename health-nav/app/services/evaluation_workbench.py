@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import Any, Callable
 
 from app.schemas.evals import (
     EvalCaseResult,
@@ -67,6 +67,7 @@ PROHIBITED_ANSWER_PATTERNS = [
     "diagnose you",
     "you have ",
 ]
+ProgressCallback = Callable[[int, str], None]
 
 
 def load_cases_from_export(data: Any) -> list[dict[str, Any]]:
@@ -178,17 +179,27 @@ def run_static_evaluation(
     evaluation_id: str,
     cases: list[dict[str, Any]],
     config: EvalRunStaticRequest,
+    progress_callback: ProgressCallback | None = None,
 ) -> EvalResult:
     metrics = [metric for metric in config.ragas_metrics if metric in SUPPORTED_METRICS]
     metric_scores_by_id: dict[str, dict[str, float | None]] = {}
     errors: list[str] = []
     ragas_cases = select_ragas_cases(cases, config.skip_no_result_for_ragas)
+    _notify_progress(progress_callback, 5, f"Loaded {len(cases)} evaluation cases.")
 
     if metrics and ragas_cases:
         try:
-            metric_scores_by_id = run_ragas_for_cases(ragas_cases, metrics)
+            _notify_progress(
+                progress_callback,
+                10,
+                f"Running RAGAS for {len(ragas_cases)} cases with {len(metrics)} metrics.",
+            )
+            metric_scores_by_id = run_ragas_for_cases(ragas_cases, metrics, progress_callback)
         except Exception as exc:  # pragma: no cover - covered with dependency-specific integration tests
             errors.append(f"ragas_error: {type(exc).__name__}: {exc}")
+            _notify_progress(progress_callback, 90, "RAGAS scoring failed; building deterministic results.")
+    else:
+        _notify_progress(progress_callback, 90, "No RAGAS cases selected; building deterministic results.")
 
     results = [
         build_case_result(
@@ -200,6 +211,7 @@ def run_static_evaluation(
         )
         for case in cases
     ]
+    _notify_progress(progress_callback, 100, "Evaluation completed.")
     return EvalResult(
         evaluationId=evaluation_id,
         status="completed",
@@ -414,6 +426,7 @@ def _is_expired_text(value: str) -> bool:
 def run_ragas_for_cases(
     cases: list[dict[str, Any]],
     metrics: list[str],
+    progress_callback: ProgressCallback | None = None,
 ) -> dict[str, dict[str, float | None]]:
     try:
         from datasets import Dataset
@@ -446,6 +459,10 @@ def run_ragas_for_cases(
         metrics=selected,
         llm=_get_ragas_llm(),
         embeddings=_get_ragas_embeddings(),
+        _pbar=RagasProgressBar(
+            total=max(len(rows) * len(selected), 1),
+            callback=progress_callback,
+        ) if progress_callback else None,
     )
     dataframe = result.to_pandas()
     scores: dict[str, dict[str, float | None]] = {}
@@ -456,6 +473,39 @@ def run_ragas_for_cases(
             for metric in metrics
         }
     return scores
+
+
+class RagasProgressBar:
+    def __init__(self, total: int, callback: ProgressCallback | None) -> None:
+        self.total = total
+        self.callback = callback
+        self.n = 0
+
+    def update(self, amount: int = 1) -> None:
+        self.n = min(self.total, self.n + amount)
+        if not self.callback:
+            return
+        ragas_percent = self.n / self.total
+        overall_percent = min(90, 10 + round(ragas_percent * 80))
+        self.callback(overall_percent, f"RAGAS scoring {self.n}/{self.total} metric jobs complete.")
+
+    def close(self) -> None:
+        return None
+
+    def __enter__(self) -> "RagasProgressBar":
+        return self
+
+    def __exit__(self, *_args: Any) -> None:
+        self.close()
+
+
+def _notify_progress(
+    callback: ProgressCallback | None,
+    progress_percent: int,
+    progress_message: str,
+) -> None:
+    if callback:
+        callback(max(0, min(100, progress_percent)), progress_message)
 
 
 def calculate_summary(results: list[EvalCaseResult]) -> EvalSummary:

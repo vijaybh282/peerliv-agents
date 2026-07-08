@@ -3,6 +3,7 @@ from unittest.mock import patch
 
 from app.schemas.evals import EvalRunStaticRequest
 from app.services.evaluation_workbench import (
+    RagasProgressBar,
     build_import_summary,
     load_cases_from_export,
     run_deterministic_checks,
@@ -167,6 +168,56 @@ class EvaluationWorkbenchTests(unittest.TestCase):
         self.assertIsNone(result.cases[0].ragas)
         self.assertTrue(result.errors)
         self.assertIn("ragas_error: TimeoutError", result.errors[0])
+
+    def test_static_evaluation_reports_ragas_progress(self) -> None:
+        cases = load_cases_from_export([
+            {
+                "id": "case-1",
+                "query": "diabetes meal timing",
+                "answer": "I found posts about meal timing.",
+                "contexts": ["Meal timing: members discussed dinner and glucose."],
+            }
+        ])
+        request = EvalRunStaticRequest(
+            evaluationId="eval-1",
+            content=[],
+            ragasMetrics=["faithfulness", "context_precision"],
+            includeDeterministicChecks=True,
+            skipNoResultForRagas=True,
+        )
+        progress: list[tuple[int, str]] = []
+
+        def fake_ragas(_cases, _metrics, progress_callback=None):
+            if progress_callback:
+                progress_callback(50, "RAGAS scoring 1/2 metric jobs complete.")
+            return {"case-1": {"faithfulness": 0.9, "context_precision": 0.8}}
+
+        with patch("app.services.evaluation_workbench.run_ragas_for_cases", side_effect=fake_ragas):
+            result = run_static_evaluation(
+                "eval-1",
+                cases,
+                request,
+                progress_callback=lambda percent, message: progress.append((percent, message)),
+            )
+
+        self.assertEqual("completed", result.status)
+        self.assertIn((50, "RAGAS scoring 1/2 metric jobs complete."), progress)
+        self.assertEqual(100, progress[-1][0])
+
+    def test_ragas_progress_bar_reports_metric_job_completion_percent(self) -> None:
+        progress: list[tuple[int, str]] = []
+        pbar = RagasProgressBar(
+            total=4,
+            callback=lambda percent, message: progress.append((percent, message)),
+        )
+
+        pbar.update(1)
+        pbar.update(3)
+
+        self.assertEqual(30, progress[0][0])
+        self.assertEqual("RAGAS scoring 1/4 metric jobs complete.", progress[0][1])
+        self.assertEqual(90, progress[-1][0])
+        self.assertEqual("RAGAS scoring 4/4 metric jobs complete.", progress[-1][1])
 
     def test_trusted_source_attribution_and_refresh_are_checked(self) -> None:
         result = run_deterministic_checks({
