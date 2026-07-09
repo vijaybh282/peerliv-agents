@@ -25,6 +25,12 @@ configure_langsmith_environment(settings)   # MUST run before workflow import
 
 # ── LangChain / workflow imports AFTER tracing is configured ──────────────────
 from app.graph.workflow import run_workflow
+from app.graph.appointment_workflow import run_appointment_workflow
+from app.schemas.appointment_requests import (
+    ClassifyPrepItemRequest,
+    PlainLanguageRequest,
+    SuggestQuestionsRequest,
+)
 from app.metrics.registry import (
     content_type as metrics_content_type,
     metrics_response_body,
@@ -605,4 +611,95 @@ async def chat_stream(
         event_stream(),
         media_type=STREAM_MEDIA_TYPE,
         headers={"x-trace-id": trace_id, "Cache-Control": "no-cache"},
+    )
+
+
+# ── Appointment Companion routes ───────────────────────────────────────────────
+# Separate from /v1/agent/chat: these are request/response AI steps for a
+# specific appointment phase, not chat turns, so they get their own small
+# graph (app/graph/appointment_workflow.py) rather than reusing AgentState.
+
+@app.post("/v1/appointments/prep-items/classify")
+async def classify_prep_item_route(
+    request: ClassifyPrepItemRequest,
+    x_service_token: str | None = Header(default=None),
+    x_trace_id: str | None = Header(default=None),
+):
+    validate_service_token(x_service_token)
+    trace_id = _trace_id(x_trace_id or request.trace_id)
+
+    result = await run_appointment_workflow(
+        appointment_id=request.appointment_id,
+        step="classify_prep_item",
+        trace_id=trace_id,
+        raw_text=request.raw_text,
+        prep_item_id=request.prep_item_id,
+    )
+
+    return JSONResponse(
+        content={
+            "itemType": result.result.get("itemType", "QUESTION"),
+            "priority": result.result.get("priority"),
+            "normalizedText": result.result.get("normalizedText"),
+            "blocked": result.blocked,
+            "crisis": result.crisis,
+        },
+        headers={"x-trace-id": result.trace_id},
+    )
+
+
+@app.post("/v1/appointments/questions/suggest")
+async def suggest_questions_route(
+    request: SuggestQuestionsRequest,
+    x_service_token: str | None = Header(default=None),
+    x_trace_id: str | None = Header(default=None),
+):
+    validate_service_token(x_service_token)
+    trace_id = _trace_id(x_trace_id or request.trace_id)
+
+    result = await run_appointment_workflow(
+        appointment_id=request.appointment_id,
+        step="suggest_questions",
+        trace_id=trace_id,
+    )
+
+    questions = [
+        {"questionText": q.get("question_text", ""), "priority": q.get("priority", "GOOD_TO_ASK")}
+        for q in (result.result.get("questions") or [])
+    ]
+
+    return JSONResponse(
+        content={
+            "questions": questions,
+            "blocked": result.blocked,
+            "crisis": result.crisis,
+        },
+        headers={"x-trace-id": result.trace_id},
+    )
+
+
+@app.post("/v1/appointments/visit/plain-language")
+async def plain_language_route(
+    request: PlainLanguageRequest,
+    x_service_token: str | None = Header(default=None),
+    x_trace_id: str | None = Header(default=None),
+):
+    validate_service_token(x_service_token)
+    trace_id = _trace_id(x_trace_id or request.trace_id)
+
+    result = await run_appointment_workflow(
+        appointment_id=request.appointment_id,
+        step="plain_language",
+        trace_id=trace_id,
+        doctor_raw_notes=request.doctor_raw_notes,
+    )
+
+    return JSONResponse(
+        content={
+            "plainLanguage": result.result.get("plainLanguage", ""),
+            "deferred": bool(result.result.get("deferred", False)),
+            "crisisDetected": bool(result.result.get("crisisDetected", result.crisis)),
+            "blocked": result.blocked,
+        },
+        headers={"x-trace-id": result.trace_id},
     )
