@@ -9,6 +9,11 @@ on:
 jobs:
   ai-evals:
     runs-on: ubuntu-latest
+    # Required for the job to see the "dev" environment's secrets
+    # (PEERLIV_API_BASE_URL, PEERLIV_INTERNAL_API_KEY, MCP_SERVER_URL,
+    # MCP_SERVICE_TOKEN) -- without this, ${{ secrets.* }} below silently
+    # resolves to empty strings even though the secrets exist.
+    environment: dev
 
     defaults:
       run:
