@@ -38,6 +38,7 @@ jobs:
       MCP_SERVICE_TOKEN: ${{ secrets.MCP_SERVICE_TOKEN }}
       QDRANT_URL: ${{ secrets.QDRANT_URL }}
       QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+      QDRANT_POSTS_COLLECTION: peerliv_posts_semantic_dev
 
     steps:
       - name: Checkout
