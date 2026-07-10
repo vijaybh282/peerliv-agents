@@ -24,6 +24,21 @@ health-nav:
     provider: azure_openai
     model: gpt-4o-mini
     deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  appointment_classify_prep:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  appointment_suggest_questions:
+    tier: expensive
+    provider: azure_openai
+    model: gpt-4o
+    deploymentEnv: AZURE_OPENAI_DEPLOYMENT
+  appointment_plain_language:
+    tier: expensive
+    provider: azure_openai
+    model: gpt-4o
+    deploymentEnv: AZURE_OPENAI_DEPLOYMENT
 
 moderation:
   classify:

@@ -7,6 +7,7 @@ from app.tools.engagement import (
     get_member_recent_posts,
     get_unanswered_posts,
 )
+from app.tools.appointments import get_appointment_context
 from app.resources.guidelines import COMMUNITY_GUIDELINES, CRISIS_PROTOCOL
 from app.services.langsmith_tracing import summarize_text_output, traceable
 
@@ -19,6 +20,7 @@ mcp.tool()(get_author_context)
 mcp.tool()(get_unanswered_posts)
 mcp.tool()(get_member_recent_posts)
 mcp.tool()(get_member_notification_cooldown)
+mcp.tool()(get_appointment_context)
 
 # ── Resources ─────────────────────────────────────────────────────────────────
 @mcp.resource("peerliv://guidelines/{community_slug}")
