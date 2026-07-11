@@ -237,7 +237,7 @@ async def run_case(case: dict[str, Any], args: argparse.Namespace) -> dict[str, 
 
     metric_failures = evaluate_metric_thresholds(case, ragas_scores)
     failures = [*deterministic_failures, *metric_failures]
-    latency_ms = round((time.perf_counter() - started) * 1000)
+    latency_ms = None if args.mode == "static" else round((time.perf_counter() - started) * 1000)
     status = "passed" if not failures else "failed"
 
     if ragas_skipped and not failures and not actual["contexts"] and not case.get("expected_no_results"):
