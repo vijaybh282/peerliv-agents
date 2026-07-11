@@ -46,6 +46,8 @@ async def classify_prep_item(state: AppointmentState) -> dict:
     return {
         "context": context,
         "steps": state.steps + ["classify_prep_item"],
+        "tool_usage": state.tool_usage
+        + ["mcp:get_appointment_context", f"{route.provider}:{route.model}:appointment_classify_prep"],
         "result": {
             "itemType": parsed["item_type"],
             "priority": parsed["priority"],
