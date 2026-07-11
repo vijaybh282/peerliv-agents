@@ -16,6 +16,7 @@ class AppointmentState(BaseModel):
     safety_metadata: dict[str, Any] = Field(default_factory=dict)
     result: dict[str, Any] = Field(default_factory=dict)
     steps: list[str] = Field(default_factory=list)
+    tool_usage: list[str] = Field(default_factory=list)
 
 
 def coerce_state(state: AppointmentState | dict) -> AppointmentState:

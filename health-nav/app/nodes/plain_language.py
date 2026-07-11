@@ -46,6 +46,7 @@ async def plain_language(state: AppointmentState) -> dict:
 
     return {
         "steps": state.steps + ["plain_language"],
+        "tool_usage": state.tool_usage + [f"{route.provider}:{route.model}:appointment_plain_language"],
         "result": {
             "plainLanguage": parsed["plain_language"],
             "deferred": parsed["deferred"],

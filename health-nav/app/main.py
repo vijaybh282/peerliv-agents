@@ -643,6 +643,8 @@ async def classify_prep_item_route(
             "normalizedText": result.result.get("normalizedText"),
             "blocked": result.blocked,
             "crisis": result.crisis,
+            "steps": result.steps,
+            "toolUsage": result.tool_usage,
         },
         headers={"x-trace-id": result.trace_id},
     )
@@ -673,6 +675,8 @@ async def suggest_questions_route(
             "questions": questions,
             "blocked": result.blocked,
             "crisis": result.crisis,
+            "steps": result.steps,
+            "toolUsage": result.tool_usage,
         },
         headers={"x-trace-id": result.trace_id},
     )
@@ -700,6 +704,8 @@ async def plain_language_route(
             "deferred": bool(result.result.get("deferred", False)),
             "crisisDetected": bool(result.result.get("crisisDetected", result.crisis)),
             "blocked": result.blocked,
+            "steps": result.steps,
+            "toolUsage": result.tool_usage,
         },
         headers={"x-trace-id": result.trace_id},
     )

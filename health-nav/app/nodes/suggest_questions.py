@@ -68,6 +68,12 @@ async def suggest_questions(state: AppointmentState) -> dict:
     return {
         "context": context,
         "steps": state.steps + ["suggest_questions"],
+        "tool_usage": state.tool_usage
+        + [
+            "mcp:get_appointment_context",
+            "qdrant:trusted_knowledge_search",
+            f"{route.provider}:{route.model}:appointment_suggest_questions",
+        ],
         "result": {
             "questions": questions,
             "trustedSourcesUsed": len(trusted_context),
