@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 env:
-  ACR_NAME: peerlivregistry
+  ACR_NAME: peerlivprodregistry
   CONTAINER_APP: peerliv-grafana
   RESOURCE_GROUP: hc-dev-rg
   PROMETHEUS_URL: https://peerliv-prometheus.internal.happycliff-03373c5d.eastus.azurecontainerapps.io
