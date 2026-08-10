@@ -18,6 +18,7 @@ from app.prototypes.semantic_posts.qdrant_store import (
     QDRANT_PAYLOAD_FIELDS,
     delete_posts,
     ensure_collection,
+    get_embedding_content_hashes,
     search_posts,
     upsert_posts,
 )
@@ -150,13 +151,50 @@ def index_posts(
         }
 
     texts = [build_post_embedding_text(post) for post in searchable_posts]
-    vectors = embed_documents(texts)
+    fingerprint_prefix = "|".join(
+        (
+            "semantic-post-v1",
+            settings.azure_openai_embedding_deployment,
+            settings.azure_openai_embedding_model,
+            settings.azure_openai_embedding_dimensions,
+        )
+    )
+    hashes = [sha256_hex(f"{fingerprint_prefix}|{text}") for text in texts]
+
+    existing_hashes = (
+        {}
+        if recreate_collection
+        else get_embedding_content_hashes(
+            [post.post_id for post in searchable_posts],
+            collection_name=collection_name,
+        )
+    )
+    changed = [
+        (post, text, content_hash)
+        for post, text, content_hash in zip(searchable_posts, texts, hashes)
+        if existing_hashes.get(post.post_id) != content_hash
+    ]
+    unchanged = len(searchable_posts) - len(changed)
+    if not changed:
+        return {
+            "collection": collection_name or settings.qdrant_posts_collection,
+            "indexed": 0,
+            "skipped": len(posts),
+            "unchanged": unchanged,
+            "vectorSize": 0,
+        }
+
+    changed_posts = [item[0] for item in changed]
+    changed_texts = [item[1] for item in changed]
+    changed_hashes = [item[2] for item in changed]
+    vectors = embed_documents(changed_texts)
 
     if not vectors:
         return {
             "collection": collection_name or settings.qdrant_posts_collection,
             "indexed": 0,
-            "skipped": len(posts) - len(searchable_posts),
+            "skipped": len(posts) - len(changed_posts),
+            "unchanged": unchanged,
             "vectorSize": 0,
         }
 
@@ -166,12 +204,18 @@ def index_posts(
         collection_name=collection_name,
         recreate=recreate_collection,
     )
-    indexed = upsert_posts(searchable_posts, vectors, collection_name=collection_name)
+    indexed = upsert_posts(
+        changed_posts,
+        vectors,
+        embedding_content_hashes=changed_hashes,
+        collection_name=collection_name,
+    )
 
     return {
         "collection": collection_name or settings.qdrant_posts_collection,
         "indexed": indexed,
-        "skipped": len(posts) - len(searchable_posts),
+        "skipped": len(posts) - len(changed_posts),
+        "unchanged": unchanged,
         "vectorSize": vector_size,
     }
 

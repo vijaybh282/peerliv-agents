@@ -3,7 +3,7 @@ import logging
 import time
 import uuid
 import asyncio
-from contextlib import asynccontextmanager, suppress
+from contextlib import asynccontextmanager
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException
@@ -71,13 +71,23 @@ async def check_langsmith_connectivity() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await check_langsmith_connectivity()
-    task = asyncio.create_task(_incremental_indexer())
+    task = None
+    if settings.incremental_post_indexer_enabled:
+        task = asyncio.create_task(_incremental_indexer())
+        logger.warning(
+            "Fallback semantic post poller enabled; run only one worker replica"
+        )
+    else:
+        logger.info("Fallback semantic post poller disabled; using event/manual sync")
     try:
         yield
     finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
+        if task is not None:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 async def _incremental_indexer() -> None:
@@ -85,9 +95,12 @@ async def _incremental_indexer() -> None:
     from app.prototypes.semantic_posts.service import index_posts
 
     while True:
-        await asyncio.sleep(600)
+        await asyncio.sleep(max(settings.incremental_post_indexer_interval_seconds, 60))
         try:
-            posts = await fetch_indexable_posts(limit=50, offset=0)
+            posts = await fetch_indexable_posts(
+                limit=max(settings.incremental_post_indexer_batch_size, 1),
+                offset=0,
+            )
             if not posts:
                 continue
             result = await asyncio.to_thread(
@@ -96,8 +109,9 @@ async def _incremental_indexer() -> None:
                 recreate_collection=False,
             )
             logger.info(
-                "Incremental semantic index completed indexed=%s collection=%s",
+                "Incremental semantic index completed indexed=%s unchanged=%s collection=%s",
                 result.get("indexed"),
+                result.get("unchanged", 0),
                 result.get("collection"),
             )
         except Exception as exc:

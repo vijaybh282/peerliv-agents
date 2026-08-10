@@ -1,10 +1,8 @@
 name: Deploy peerliv-grafana
 
 on:
-  push:
-    branches: [dev]
-    paths:
-      - 'observability/grafana/**'
+  # Monitoring is intentionally stopped to avoid idle Container Apps charges.
+  # Start it explicitly only when a troubleshooting session needs it.
   workflow_dispatch:
 
 env:

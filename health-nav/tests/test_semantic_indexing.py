@@ -99,6 +99,10 @@ class SemanticIndexingTests(unittest.TestCase):
 
         with (
             patch("app.prototypes.semantic_posts.service.embed_documents", return_value=[[0.1], [0.2]]) as embed,
+            patch(
+                "app.prototypes.semantic_posts.service.get_embedding_content_hashes",
+                return_value={},
+            ),
             patch("app.prototypes.semantic_posts.service.ensure_collection") as ensure,
             patch("app.prototypes.semantic_posts.service.upsert_posts", return_value=1) as upsert,
         ):
@@ -109,6 +113,25 @@ class SemanticIndexingTests(unittest.TestCase):
         self.assertEqual(1, len(embed.call_args.args[0]))
         ensure.assert_called_once()
         self.assertEqual(["1"], [post.post_id for post in upsert.call_args.args[0]])
+
+    def test_unchanged_post_does_not_call_embedding_provider(self):
+        post = _post("1", title="Already indexed")
+
+        with (
+            patch("app.prototypes.semantic_posts.service.sha256_hex", return_value="same-hash"),
+            patch(
+                "app.prototypes.semantic_posts.service.get_embedding_content_hashes",
+                return_value={"1": "same-hash"},
+            ),
+            patch("app.prototypes.semantic_posts.service.embed_documents") as embed,
+            patch("app.prototypes.semantic_posts.service.upsert_posts") as upsert,
+        ):
+            result = index_posts([post])
+
+        self.assertEqual(0, result["indexed"])
+        self.assertEqual(1, result["unchanged"])
+        embed.assert_not_called()
+        upsert.assert_not_called()
 
     def test_updated_post_sync_upserts_searchable_post(self):
         post = _post("10", title="Updated thyroid discussion")

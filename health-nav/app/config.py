@@ -71,6 +71,15 @@ class Settings:
         "member_profiles",
     )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
+    incremental_post_indexer_enabled: bool = (
+        os.getenv("INCREMENTAL_POST_INDEXER_ENABLED", "false").lower() == "true"
+    )
+    incremental_post_indexer_interval_seconds: int = int(
+        os.getenv("INCREMENTAL_POST_INDEXER_INTERVAL_SECONDS", "600")
+    )
+    incremental_post_indexer_batch_size: int = int(
+        os.getenv("INCREMENTAL_POST_INDEXER_BATCH_SIZE", "50")
+    )
     use_hybrid_search: bool = os.getenv("USE_HYBRID_SEARCH", "false").lower() == "true"
     default_search_mode: str = os.getenv("DEFAULT_SEARCH_MODE", "qdrant_semantic")
     hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))

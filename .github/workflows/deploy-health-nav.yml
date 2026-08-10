@@ -52,10 +52,16 @@ jobs:
 
       - name: Deploy to Container App
         run: |
+          SCALE_ARGS=""
+          if [ "${{ github.ref_name }}" = "dev" ]; then
+            SCALE_ARGS="--min-replicas 0"
+          fi
           az containerapp update \
             --name ${{ env.CONTAINER_APP }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
-            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-health-nav:${{ github.sha }}
+            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-health-nav:${{ github.sha }} \
+            --set-env-vars INCREMENTAL_POST_INDEXER_ENABLED=false \
+            $SCALE_ARGS
 
       - name: Verify deployment
         run: |
