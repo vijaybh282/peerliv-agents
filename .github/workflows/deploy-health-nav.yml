@@ -55,6 +55,11 @@ jobs:
           SCALE_ARGS=""
           if [ "${{ github.ref_name }}" = "dev" ]; then
             SCALE_ARGS="--min-replicas 0"
+            az containerapp registry set \
+              --name ${{ env.CONTAINER_APP }} \
+              --resource-group ${{ env.RESOURCE_GROUP }} \
+              --server ${{ env.ACR_NAME }}.azurecr.io \
+              --identity system
           fi
           az containerapp update \
             --name ${{ env.CONTAINER_APP }} \
