@@ -148,6 +148,7 @@ def upsert_posts(
     posts: Sequence[IndexablePost],
     vectors: Sequence[Sequence[float]],
     *,
+    embedding_content_hashes: Sequence[str] | None = None,
     collection_name: str | None = None,
 ) -> int:
     if len(posts) != len(vectors):
@@ -157,19 +158,53 @@ def upsert_posts(
     client = create_client()
     _, models = _qdrant_imports()
 
+    hashes = list(embedding_content_hashes or [""] * len(posts))
+    if len(hashes) != len(posts):
+        raise ValueError("posts and embedding_content_hashes must have the same length.")
+
     points = [
         models.PointStruct(
             id=_point_id(post.post_id),
             vector=list(vector),
-            payload=post.payload,
+            payload={**post.payload, "embeddingContentHash": content_hash},
         )
-        for post, vector in zip(posts, vectors)
+        for post, vector, content_hash in zip(posts, vectors, hashes)
     ]
 
     if points:
         client.upsert(collection_name=collection, points=points)
 
     return len(points)
+
+
+def get_embedding_content_hashes(
+    post_ids: Sequence[str],
+    *,
+    collection_name: str | None = None,
+) -> dict[str, str]:
+    """Return stored embedding fingerprints without reading vectors."""
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_client()
+    if not client.collection_exists(collection):
+        return {}
+
+    point_ids = [_point_id(str(post_id)) for post_id in post_ids if str(post_id).strip()]
+    if not point_ids:
+        return {}
+
+    points = client.retrieve(
+        collection_name=collection,
+        ids=point_ids,
+        with_payload=["postId", "embeddingContentHash"],
+        with_vectors=False,
+    )
+    return {
+        str((point.payload or {}).get("postId") or ""): str(
+            (point.payload or {}).get("embeddingContentHash") or ""
+        )
+        for point in points
+        if (point.payload or {}).get("postId")
+    }
 
 
 def delete_posts(
