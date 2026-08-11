@@ -12,8 +12,10 @@ from fastapi import FastAPI, Header, HTTPException
 # silently does nothing.
 from app.config import settings
 from app.services.langsmith_tracing import configure_langsmith_environment
+from shared.observability import configure_azure_observability, install_fastapi_observability
 
 configure_langsmith_environment(settings)
+configure_azure_observability("peerliv-moderation")
 
 # ── LangChain imports AFTER tracing is configured ────────────────────────────
 from app.graph.workflow import moderation_graph
@@ -53,6 +55,7 @@ async def lifespan(_: FastAPI):
 
 # ── Single app instance ───────────────────────────────────────────────────────
 app = FastAPI(title="PeerLiv Moderation Agent", lifespan=lifespan)
+install_fastapi_observability(app, "peerliv-moderation")
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────

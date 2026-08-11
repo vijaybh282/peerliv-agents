@@ -20,8 +20,10 @@ load_dotenv()
 
 from app.config import settings
 from app.services.langsmith_tracing import configure_langsmith_environment
+from shared.observability import configure_azure_observability, install_fastapi_observability
 
 configure_langsmith_environment(settings)   # MUST run before workflow import
+configure_azure_observability("peerliv-health-nav")
 
 # ── LangChain / workflow imports AFTER tracing is configured ──────────────────
 from app.graph.workflow import run_workflow
@@ -121,6 +123,7 @@ async def _incremental_indexer() -> None:
 
 
 app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
+install_fastapi_observability(app, "peerliv-health-nav")
 app.include_router(semantic_posts_router)
 app.include_router(evals_router)
 app.include_router(cost_rollups_router)
