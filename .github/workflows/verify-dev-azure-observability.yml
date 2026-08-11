@@ -1,0 +1,99 @@
+name: Verify dev Azure observability
+
+on:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      id-token: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: peerliv-health-nav
+            service: peerliv-health-nav
+          - app: peerliv-moderation
+            service: peerliv-moderation
+          - app: peerliv-engagement
+            service: peerliv-engagement
+          - app: peerliv-mcp-server
+            service: peerliv-mcp-server
+
+    steps:
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Start dev app temporarily
+        run: |
+          az containerapp start \
+            --name "${{ matrix.app }}" \
+            --resource-group hc-dev-rg \
+            --output none
+
+      - name: Generate a health trace
+        run: |
+          FQDN="$(az containerapp show \
+            --name "${{ matrix.app }}" \
+            --resource-group hc-dev-rg \
+            --query properties.configuration.ingress.fqdn \
+            --output tsv)"
+
+          if [[ -z "$FQDN" ]]; then
+            echo "No ingress FQDN is configured for ${{ matrix.app }}." >&2
+            exit 1
+          fi
+
+          for attempt in {1..20}; do
+            if curl --fail --silent --show-error \
+              --max-time 15 \
+              "https://$FQDN/v1/health" >/dev/null; then
+              echo "Health trace generated for ${{ matrix.service }}."
+              exit 0
+            fi
+            sleep 10
+          done
+
+          echo "The health endpoint did not become ready for ${{ matrix.app }}." >&2
+          exit 1
+
+      - name: Verify Application Insights trace
+        run: |
+          QUERY="requests
+          | where timestamp > ago(20m)
+          | where cloud_RoleName == '${{ matrix.service }}'
+          | summarize TraceCount=count()"
+
+          for attempt in {1..12}; do
+            TRACE_COUNT="$(az monitor app-insights query \
+              --app hc-api-dev \
+              --resource-group hc-dev-rg \
+              --analytics-query "$QUERY" \
+              --query 'tables[0].rows[0][0]' \
+              --output tsv 2>/dev/null || true)"
+
+            if [[ "$TRACE_COUNT" =~ ^[0-9]+$ ]] && (( TRACE_COUNT > 0 )); then
+              echo "Verified $TRACE_COUNT request trace(s) for ${{ matrix.service }}."
+              exit 0
+            fi
+            sleep 15
+          done
+
+          echo "No Application Insights request trace found for ${{ matrix.service }}." >&2
+          exit 1
+
+      - name: Restore stopped cost-control state
+        if: always()
+        run: |
+          az containerapp stop \
+            --name "${{ matrix.app }}" \
+            --resource-group hc-dev-rg \
+            --output none
