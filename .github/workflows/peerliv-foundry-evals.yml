@@ -1,0 +1,71 @@
+name: PeerLiv Foundry Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      validate_only:
+        description: Validate approved dataset without calling Foundry evaluators
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  foundry-evals:
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      id-token: write
+      contents: read
+
+    defaults:
+      run:
+        working-directory: health-nav
+
+    env:
+      APP_ENV: dev
+      AZURE_AI_PROJECT_ENDPOINT: https://peerliv-ai-dev.services.ai.azure.com/api/projects/peerliv-ai-dev
+      AZURE_OPENAI_ENDPOINT: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      AZURE_OPENAI_API_KEY: ${{ secrets.AZURE_OPENAI_API_KEY }}
+      AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
+      AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Azure Login
+        if: ${{ !inputs.validate_only }}
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.PEERLIVHEALTHNAV_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Install Foundry evaluation dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Validate approved Foundry dataset
+        run: python evals/foundry/run_foundry_evals.py --validate-only
+
+      - name: Run native Foundry evaluation
+        if: ${{ !inputs.validate_only }}
+        run: |
+          python evals/foundry/run_foundry_evals.py \
+            --environment dev \
+            --name peerliv-retrieval-quality \
+            --output reports/foundry/foundry_evaluation_results.json
+
+      - name: Upload Foundry evaluation result
+        if: always() && !inputs.validate_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: peerliv-foundry-evaluation-result
+          path: health-nav/reports/foundry/foundry_evaluation_results.json
+          if-no-files-found: warn

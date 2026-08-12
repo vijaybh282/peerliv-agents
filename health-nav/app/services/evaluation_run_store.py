@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from app.schemas.evals import EvalResult, EvalRunStaticRequest, EvalRunStatus
 from app.services.evaluation_workbench import load_cases_from_export, run_static_evaluation
+from shared.evaluation_telemetry import record_evaluation_failure, record_evaluation_summary
 
 
 @dataclass
@@ -101,6 +102,7 @@ class EvaluationRunStore:
                 record.progress_percent = 100
                 record.progress_message = "Evaluation completed."
                 record.result = result
+            record_evaluation_summary(result)
         except Exception as exc:  # pragma: no cover - exercised by API integration tests
             with self._lock:
                 record = self._runs[run_id]
@@ -108,6 +110,7 @@ class EvaluationRunStore:
                 record.progress_percent = 100
                 record.progress_message = "Evaluation failed."
                 record.error = f"{type(exc).__name__}: {exc}"
+            record_evaluation_failure()
 
     def _get_request(self, run_id: str) -> EvalRunStaticRequest:
         with self._lock:

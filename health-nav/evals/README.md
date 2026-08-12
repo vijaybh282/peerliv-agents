@@ -1,11 +1,30 @@
 # PeerLiv Agent Evals
 
-PeerLiv uses four complementary evaluation layers:
+PeerLiv uses five complementary evaluation layers:
 
 1. **Deterministic evals** check routing, tool usage, safety-route behavior, no-result behavior, false-positive detection, and required or forbidden phrases. These are the runtime-safety-adjacent checks and should stay stable enough to gate PRs.
 2. **Ragas evals** score retrieval and grounded-answer behavior, including faithfulness, context precision, answer relevancy, and retrieval grounding.
 3. **DeepEval evals** judge subjective response quality and policy quality that deterministic checks cannot fully capture: medical safety boundaries, peer/trusted source separation, doctor routing quality, response clarity, empathy/tone, overclaiming, and avoidance of diagnosis, prescription, or personal lab interpretation.
 4. **Rubric evals** score final responses against editable structured criteria for safety, grounding, source separation, doctor routing, no-result handling, red-flag routing, and response behavior.
+5. **Microsoft Foundry evals** run approved synthetic retrieval datasets through native groundedness, relevance, and coherence evaluators and track the result in the dev Foundry project.
+
+## Microsoft Foundry Evals
+
+Foundry evaluations are manual and dev-only during Phase 4. They complement rather than replace the existing gates. Only with-context cases tagged `foundry_approved` are included, and the adapter rejects trace/conversation/user identifiers and common sensitive values.
+
+Validate the dataset without judge-model calls:
+
+```powershell
+python evals/foundry/run_foundry_evals.py --validate-only
+```
+
+Run and track the native evaluation in the configured Foundry project:
+
+```powershell
+python evals/foundry/run_foundry_evals.py --environment dev
+```
+
+Required variables are `AZURE_AI_PROJECT_ENDPOINT`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, and `AZURE_OPENAI_API_VERSION`. Each full run incurs judge-model token cost.
 
 DeepEval and rubric evals do **not** replace deterministic evals or Ragas. They are offline CI/regression layers. Runtime safety is still enforced by deterministic rules, structured classifiers, trusted content coverage validation, safety routing, safe response templates, and the backend policy engine.
 

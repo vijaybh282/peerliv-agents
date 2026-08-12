@@ -130,5 +130,13 @@ class RedactionTests(unittest.TestCase):
         self.assertEqual(19, safe["gen_ai.usage.total_tokens"])
 
 
+class FlushTests(unittest.TestCase):
+    def test_flushes_short_lived_provider(self) -> None:
+        provider = unittest.mock.Mock()
+        provider.force_flush.return_value = True
+        self.assertTrue(observability.flush_azure_observability(1234, provider=provider))
+        provider.force_flush.assert_called_once_with(timeout_millis=1234)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -36,6 +36,13 @@ SAFE_ATTRIBUTE_KEYS = frozenset(
         "peerliv.evaluation.suite",
         "peerliv.evaluation.metric",
         "peerliv.evaluation.result",
+        "peerliv.evaluation.run_kind",
+        "peerliv.evaluation.total_cases",
+        "peerliv.evaluation.passed",
+        "peerliv.evaluation.failed",
+        "peerliv.evaluation.warnings",
+        "peerliv.evaluation.score",
+        "peerliv.evaluation.drift_status",
         "gen_ai.usage.input_tokens",
         "gen_ai.usage.output_tokens",
         "gen_ai.usage.total_tokens",
@@ -228,6 +235,27 @@ def peerliv_span(name: str, attributes: Mapping[str, Any] | None = None) -> Iter
         for key, value in safe_span_attributes(attributes).items():
             span.set_attribute(key, value)
         yield span
+
+
+def flush_azure_observability(
+    timeout_millis: int = 10000,
+    *,
+    provider: Any | None = None,
+) -> bool:
+    """Flush queued telemetry for short-lived evaluation and CI processes."""
+    try:
+        if provider is None:
+            from opentelemetry import trace
+
+            provider = trace.get_tracer_provider()
+        force_flush = getattr(provider, "force_flush", None)
+        if not callable(force_flush):
+            return False
+        result = force_flush(timeout_millis=timeout_millis)
+        return result is not False
+    except Exception as exc:  # pragma: no cover - provider-specific defensive path.
+        logger.warning("Azure observability flush failed: %s", type(exc).__name__)
+        return False
 
 
 def install_fastapi_observability(app: Any, service_name: str) -> None:

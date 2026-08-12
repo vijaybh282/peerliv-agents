@@ -40,6 +40,10 @@ jobs:
       QDRANT_URL: ${{ secrets.QDRANT_URL }}
       QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
       QDRANT_POSTS_COLLECTION: peerliv_posts_semantic_dev
+      APP_ENV: dev
+      AZURE_OBSERVABILITY_ENABLED: "true"
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
+      PEERLIV_TRACE_CONTENT_ENABLED: "false"
 
     steps:
       - name: Checkout
@@ -121,3 +125,12 @@ jobs:
         with:
           name: peerliv-ai-eval-reports
           path: health-nav/reports/
+
+      - name: Publish aggregate eval telemetry to Azure Monitor
+        if: always()
+        run: |
+          python ../scripts/publish_eval_telemetry.py \
+            --suite ci \
+            --report reports/deterministic/agent_eval_results.json \
+            --report reports/ragas/retrieval_deterministic_results.json \
+            --report reports/rubrics/rubric_eval_results.json
