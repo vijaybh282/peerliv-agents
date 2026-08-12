@@ -69,6 +69,7 @@ Forbidden labels:
 - Microsoft Foundry: AI traces, evaluation runs, quality and safety views
 - LangSmith: temporary trace comparison during migration; remove only after Azure parity is proven
 - PeerLiv Admin: operational actions and PeerLiv-specific workflows that Azure does not provide
+- PeerLiv Azure Operations hub: environment-safe navigation to Application Insights and Foundry; it does not proxy or duplicate Azure telemetry
 - Prometheus/Grafana: optional local-only troubleshooting
 
 ## Azure Deployment
