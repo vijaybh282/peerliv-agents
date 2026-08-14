@@ -38,6 +38,17 @@ class AzureObservabilitySettingsTests(unittest.TestCase):
         self.assertEqual("disabled", result.reason)
         self.assertEqual([], calls)
 
+    def test_langsmith_mode_suppresses_azure_even_when_requested(self) -> None:
+        environment = {
+            "PEERLIV_OBSERVABILITY_MODE": "langsmith",
+            "AZURE_OBSERVABILITY_ENABLED": "true",
+            "APPLICATIONINSIGHTS_CONNECTION_STRING": "test-connection",
+        }
+        with patch.dict(os.environ, environment, clear=True):
+            settings = observability.AzureObservabilitySettings.from_environment("service")
+
+        self.assertFalse(settings.enabled)
+
     def test_enabled_configuration_requires_connection_string(self) -> None:
         with patch.dict(
             os.environ,

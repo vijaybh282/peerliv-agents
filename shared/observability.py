@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from threading import Lock
 from typing import Any, Callable, Iterator, Mapping
 
+from .observability_policy import azure_enabled_by_policy
+
 
 logger = logging.getLogger(__name__)
 
@@ -92,7 +94,9 @@ class AzureObservabilitySettings:
         if environment in {"prod", "production"} and capture_content:
             raise ValueError("Trace content capture is prohibited in production")
         return cls(
-            enabled=_truthy(os.getenv("AZURE_OBSERVABILITY_ENABLED")),
+            enabled=azure_enabled_by_policy(
+                _truthy(os.getenv("AZURE_OBSERVABILITY_ENABLED"))
+            ),
             connection_string=os.getenv("APPLICATIONINSIGHTS_CONNECTION_STRING", "").strip(),
             project_endpoint=os.getenv("AZURE_AI_PROJECT_ENDPOINT", "").strip(),
             service_name=os.getenv("OTEL_SERVICE_NAME", service_name).strip() or service_name,

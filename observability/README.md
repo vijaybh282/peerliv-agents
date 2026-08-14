@@ -80,6 +80,7 @@ Forbidden labels:
 - Use a distinct Foundry project and Application Insights resource for dev and prod.
 - Keep prompt and response capture disabled by default. Enable content capture only for an approved, sampled diagnostic session.
 - Production sampling is configured by the deployment, not in source-controlled `.env` files.
+- Use `PEERLIV_OBSERVABILITY_MODE=dual` only during the Phase 6 parity window. Azure-only mode requires seven passing daily aggregate comparisons and a supported replacement for LangSmith-backed cost rollups.
 
 ## Production Constraints
 
