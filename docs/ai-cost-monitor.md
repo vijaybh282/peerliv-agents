@@ -1,4 +1,4 @@
-# PeerLiv AI Cost Monitor MVP
+# PeerLiv AI Cost Rollup (Legacy Admin UI Retired)
 
 This is an observe-first architecture feature. Budgets are alert-only unless a
 future service explicitly enables enforcement.
@@ -102,9 +102,11 @@ These are starter values only. Final budgets should be adjusted after one week
 of clean rollup data. Default enforcement hook should log only and must not
 block AI calls.
 
-## Frontend Contract
+## Frontend status
 
-Angular admin page: `Admin -> AI Cost Monitor`.
+The Angular admin page and route were retired. The backend contracts below are
+retained temporarily for historical exports and reconciliation while operational
+cost reporting moves to Azure Cost Management and Azure Monitor.
 
 Models:
 

@@ -53,7 +53,7 @@ All conditions are required before setting a production service to `azure`:
 2. Azure contains the required failure, latency, token, and evaluation signals.
 3. Privacy review confirms prompt/response content capture remains disabled.
 4. Application Insights ingestion remains within the configured cost cap.
-5. The AI Cost Monitor still has a supported usage source.
+5. Azure Cost Management and Azure Monitor retain the required cost and token signals.
 
 The current cost rollup reads LangSmith. Therefore, keep LangSmith enabled for the services used by the cost rollup even if trace investigation parity passes. Migrating cost attribution to Azure token spans or Azure Cost Management is a separate prerequisite; do not accept missing cost data as a cutover side effect.
 

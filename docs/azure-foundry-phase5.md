@@ -11,7 +11,7 @@ Phase 5 connects PeerLiv's Admin experience to the Azure observability and evalu
 | Benchmark curation, RAGAS, deterministic and rubric evaluation, failed-case review | PeerLiv Evaluation Workbench |
 | Baseline approval and quality/safety/cost/latency regression remediation | PeerLiv Drift Monitor |
 | PeerLiv case diagnostics and governed benchmark export | PeerLiv Diagnostics |
-| Token spend, model allocation, budget status, unresolved pricing | PeerLiv Cost Monitor |
+| Azure resource spend, forecasts, budgets, and cost alerts | Azure Cost Management |
 
 The website now provides a configuration-driven **Azure Operations** hub. It opens the correct development or production Azure views in a separate tab and keeps PeerLiv-specific governance workflows inside the Admin application.
 
@@ -41,7 +41,7 @@ Use Azure Portal or Foundry portal HTTPS links scoped to the matching environmen
 3. Confirm a non-admin cannot access `/admin/ai-operations`.
 4. Confirm Azure links contain no credentials or user/case identifiers.
 5. Keep LangSmith during the comparison window and record any investigation that cannot be completed in Azure.
-6. After seven days of parity, decide whether to retire only the duplicated PeerLiv trace listing. Keep evaluation, drift, cost, baseline, and remediation controls.
+6. After seven days of parity, decide whether to retire only the duplicated PeerLiv trace listing. Keep evaluation, drift, baseline, and remediation controls.
 7. Configure production links only after the dev review passes; production Foundry evaluations remain disabled until separately approved.
 
 ## Rollback

@@ -44,20 +44,18 @@ moderation:
   classify:
     tier: cheap
     provider: azure_openai
-    model: gpt-4o-mini
-    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+    model: gpt-5-mini
+    deploymentEnv: AZURE_OPENAI_GPT5_MINI_DEPLOYMENT
   assess_context:
     tier: cheap
     provider: azure_openai
-    model: gpt-4o-mini
-    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+    model: gpt-5-mini
+    deploymentEnv: AZURE_OPENAI_GPT5_MINI_DEPLOYMENT
   make_decision:
-    tier: adaptive
+    tier: cheap
     provider: azure_openai
-    primaryModel: gpt-4o-mini
-    primaryDeploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
-    escalationModel: gpt-4o
-    escalationDeploymentEnv: AZURE_OPENAI_DEPLOYMENT
+    primaryModel: gpt-5-mini
+    primaryDeploymentEnv: AZURE_OPENAI_GPT5_MINI_DEPLOYMENT
     escalateWhen:
       confidenceBelow: 0.70
       dangerousDimension: true

@@ -7,15 +7,6 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
-def _extract_text_from_anthropic(response: Any) -> str:
-    chunks: list[str] = []
-    for block in getattr(response, "content", []) or []:
-        text = getattr(block, "text", None)
-        if text:
-            chunks.append(text)
-    return "".join(chunks).strip()
-
-
 def _strip_code_fences(text: str) -> str:
     cleaned = (text or "").strip()
     if cleaned.startswith("```json"):
@@ -90,26 +81,7 @@ async def generate_json(
             )
         except Exception as exc:
             logger.warning(
-                "Azure OpenAI request failed; attempting Claude fallback if configured: %s",
-                exc,
-            )
-
-    if settings.anthropic_api_key and settings.fallback_to_direct_claude:
-        try:
-            from anthropic import AsyncAnthropic
-
-            client = AsyncAnthropic(api_key=settings.anthropic_api_key)
-            response = await client.messages.create(
-                model=model or settings.anthropic_model,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                system=system_prompt,
-                messages=[{"role": "user", "content": user_prompt}],
-            )
-            return json.loads(_extract_json_text(_extract_text_from_anthropic(response)))
-        except Exception as exc:
-            logger.warning(
-                "Anthropic request failed: %s",
+                "Azure OpenAI request failed: %s",
                 exc,
             )
 
@@ -139,6 +111,7 @@ async def _generate_json_azure(
         max_retries=2,
         request_timeout=settings.request_timeout_seconds,
         max_tokens=max_tokens,
+        model_kwargs={"response_format": {"type": "json_object"}},
     )
     response = await llm.ainvoke(
         [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]

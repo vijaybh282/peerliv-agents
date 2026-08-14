@@ -19,15 +19,11 @@ class Settings:
     peerliv_internal_api_token: str   = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
     peerliv_api_base:           str   = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
 
-    # ── Anthropic (Claude — used by ModerationAgent fallback) ─────────────────
-    anthropic_api_key:  str = os.getenv("ANTHROPIC_API_KEY", "")
-    anthropic_model:    str = os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001")
-
     # ── Azure OpenAI ──────────────────────────────────────────────────────────
     azure_openai_endpoint:    str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
     azure_openai_api_key:     str = os.getenv("AZURE_OPENAI_API_KEY", "")
-    azure_openai_deployment:  str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")
-    azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
+    azure_openai_deployment:  str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-5-mini")
+    azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-10-21")
 
     # ── Azure Content Safety ──────────────────────────────────────────────────
     azure_content_safety_endpoint: str = os.getenv("AZURE_CONTENT_SAFETY_ENDPOINT", "")
@@ -46,9 +42,6 @@ class Settings:
     )
 
     # ── Agent behaviour ───────────────────────────────────────────────────────
-    fallback_to_direct_claude: bool = (
-        os.getenv("FALLBACK_TO_DIRECT_CLAUDE", "true").lower() == "true"
-    )
     request_timeout_seconds: float = float(
         os.getenv("REQUEST_TIMEOUT_SECONDS", "15")
     )
