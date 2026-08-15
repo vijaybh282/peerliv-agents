@@ -7,6 +7,14 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
+def _azure_openai_v1_base_url(endpoint: str) -> str:
+    """Return an OpenAI v1 base URL for resource or project endpoints."""
+    normalized = endpoint.strip().rstrip("/")
+    if normalized.endswith("/openai/v1"):
+        return f"{normalized}/"
+    return f"{normalized}/openai/v1/"
+
+
 def _strip_code_fences(text: str) -> str:
     cleaned = (text or "").strip()
     if cleaned.startswith("```json"):
@@ -99,34 +107,28 @@ async def _generate_json_azure(
     if not settings.azure_openai_endpoint or not settings.azure_openai_api_key:
         raise RuntimeError("Azure OpenAI is not configured")
 
-    from langchain_core.messages import HumanMessage, SystemMessage
-    from langchain_openai import AzureChatOpenAI
+    from openai import AsyncOpenAI
 
-    client_options: dict[str, Any] = {
-        "azure_endpoint": settings.azure_openai_endpoint,
-        "api_key": settings.azure_openai_api_key,
-        "api_version": settings.azure_openai_api_version,
-        "azure_deployment": deployment,
-        "max_retries": 2,
-        "request_timeout": settings.request_timeout_seconds,
-        "model_kwargs": {"response_format": {"type": "json_object"}},
+    client = AsyncOpenAI(
+        api_key=settings.azure_openai_api_key,
+        base_url=_azure_openai_v1_base_url(settings.azure_openai_endpoint),
+        max_retries=2,
+        timeout=settings.request_timeout_seconds,
+    )
+
+    request_options: dict[str, Any] = {
+        "model": deployment,
+        "instructions": system_prompt,
+        "input": user_prompt,
+        "max_output_tokens": max_tokens,
+        "text": {"format": {"type": "json_object"}},
     }
 
-    # GPT-5 reasoning models reject the legacy max_tokens parameter and do not
-    # accept custom temperature values. Other Azure chat models retain the
-    # existing settings.
-    if deployment.lower().startswith("gpt-5"):
-        client_options["max_completion_tokens"] = max_tokens
-    else:
-        client_options["temperature"] = temperature
-        client_options["max_tokens"] = max_tokens
+    # GPT-5 reasoning models do not accept custom temperature values.
+    if not deployment.lower().startswith("gpt-5"):
+        request_options["temperature"] = temperature
 
-    llm = AzureChatOpenAI(
-        **client_options,
+    response = await client.responses.create(
+        **request_options,
     )
-    response = await llm.ainvoke(
-        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
-    )
-    return json.loads(_extract_json_text(
-        response.content if isinstance(response.content, str) else str(response.content)
-    ))
+    return json.loads(_extract_json_text(response.output_text))

@@ -10,3 +10,4 @@ langsmith
 azure-ai-contentsafety>=1.0.0
 azure-identity
 langchain-openai
+openai>=2.0.0
