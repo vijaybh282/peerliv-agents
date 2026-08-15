@@ -56,6 +56,9 @@ class Gpt5MiniTests(unittest.IsolatedAsyncioTestCase):
         client = _FakeAzureChatOpenAI.instances[-1]
         self.assertEqual(client.options["azure_deployment"], "gpt-5-mini")
         self.assertEqual(client.options["api_version"], "2024-10-21")
+        self.assertEqual(client.options["max_completion_tokens"], 300)
+        self.assertNotIn("max_tokens", client.options)
+        self.assertNotIn("temperature", client.options)
         self.assertEqual(
             client.options["model_kwargs"]["response_format"]["type"],
             "json_object",

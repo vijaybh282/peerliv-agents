@@ -102,16 +102,27 @@ async def _generate_json_azure(
     from langchain_core.messages import HumanMessage, SystemMessage
     from langchain_openai import AzureChatOpenAI
 
+    client_options: dict[str, Any] = {
+        "azure_endpoint": settings.azure_openai_endpoint,
+        "api_key": settings.azure_openai_api_key,
+        "api_version": settings.azure_openai_api_version,
+        "azure_deployment": deployment,
+        "max_retries": 2,
+        "request_timeout": settings.request_timeout_seconds,
+        "model_kwargs": {"response_format": {"type": "json_object"}},
+    }
+
+    # GPT-5 reasoning models reject the legacy max_tokens parameter and do not
+    # accept custom temperature values. Other Azure chat models retain the
+    # existing settings.
+    if deployment.lower().startswith("gpt-5"):
+        client_options["max_completion_tokens"] = max_tokens
+    else:
+        client_options["temperature"] = temperature
+        client_options["max_tokens"] = max_tokens
+
     llm = AzureChatOpenAI(
-        azure_endpoint=settings.azure_openai_endpoint,
-        api_key=settings.azure_openai_api_key,
-        api_version=settings.azure_openai_api_version,
-        azure_deployment=deployment,
-        temperature=temperature,
-        max_retries=2,
-        request_timeout=settings.request_timeout_seconds,
-        max_tokens=max_tokens,
-        model_kwargs={"response_format": {"type": "json_object"}},
+        **client_options,
     )
     response = await llm.ainvoke(
         [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]

@@ -78,6 +78,17 @@ jobs:
         if: github.ref_name == 'dev'
         run: bash scripts/configure_dev_azure_observability.sh "${{ env.CONTAINER_APP }}" peerliv-moderation
 
+      - name: Configure dev external ingress
+        if: github.ref_name == 'dev'
+        run: |
+          az containerapp ingress enable \
+            --name "${{ env.CONTAINER_APP }}" \
+            --resource-group "${{ env.RESOURCE_GROUP }}" \
+            --type external \
+            --target-port 8001 \
+            --transport auto \
+            --allow-insecure false
+
       - name: Verify deployment
         run: |
           STATUS=$(az containerapp show \
