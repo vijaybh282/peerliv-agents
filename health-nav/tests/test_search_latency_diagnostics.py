@@ -446,7 +446,10 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             score=0.51,
         )
 
+        # A 0.46 similarity gap is far larger than the default topic weight can overcome; this test
+        # checks the topic re-ranking mechanism itself, so it uses the legacy dominant weight.
         with (
+            patch.object(settings, "semantic_topic_rerank_weight", 1000.0),
             patch("app.prototypes.semantic_posts.service.embed_query", return_value=[0.1, 0.2]),
             patch("app.prototypes.semantic_posts.service.search_posts", return_value=[sleep_result, hair_result]),
         ):

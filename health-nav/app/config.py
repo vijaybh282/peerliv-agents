@@ -107,6 +107,17 @@ class Settings:
     # (about 0.22-0.26) and below the top hit of every on-topic query (0.43+). Tune it
     # on a labelled set; 0 disables the gate.
     semantic_min_score: float = float(os.getenv("SEMANTIC_MIN_SCORE", "0.30"))
+    # How much the hand-written topic-map score counts next to cosine similarity when ordering
+    # results: rank key = cosine + weight * topic score. 0 orders by cosine alone. The topic score
+    # is a small integer (a few points per matched term), so a large weight such as 1000 makes it
+    # decide the order and use cosine only to break ties, which was the original behaviour.
+    # The default 0.01 lets the topic score nudge close calls without overriding similarity. On the
+    # 64-case draft golden set (evals/retrieval) MRR was 0.68 at 1000, 0.93 at 0.02, 0.96 at 0.01
+    # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
+    # signal in case a larger index needs it. Re-run the benchmark before changing this.
+    semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Show a post once even if the index holds copies of it (reposts, edited duplicates).
+    semantic_dedupe_results: bool = os.getenv("SEMANTIC_DEDUPE_RESULTS", "true").lower() != "false"
 
     # Every RAG_* setting below is read by the code. Do not add a switch for behaviour
     # that has no implementation behind it. The following is fixed in code on purpose

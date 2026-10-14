@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -385,6 +386,8 @@ def semantic_search_posts_with_diagnostics(
         result for result in ranked_results if result.post_id not in excluded_set
     ]
     excluded_result_count = len(ranked_results) - len(available_results)
+    if settings.semantic_dedupe_results:
+        available_results = _drop_duplicate_results(available_results)
     results = available_results[:top_k]
     qdrant_result_mapping_ms = round((time.perf_counter() - mapping_started_at) * 1000)
     quality = evaluate_search_quality(clean_query, results)
@@ -506,17 +509,46 @@ def _rerank_and_validate(
     community_id: str | None,
     detected_topic: DetectedSearchTopic | None,
 ) -> list[SemanticPostResult]:
-    def relevance(result: SemanticPostResult) -> tuple[int, float, int]:
+    weight = settings.semantic_topic_rerank_weight
+
+    def relevance(result: SemanticPostResult) -> tuple[float, float, int]:
         evaluation = evaluate_result(result, detected_topic)
         community_filter_boost = 2 if community_id and result.community_id == community_id else 0
         return (
-            evaluation.relevanceScore + community_filter_boost,
+            result.score + weight * (evaluation.relevanceScore + community_filter_boost),
             result.score,
             len(evaluation.matchedTerms),
         )
 
     ranked = sorted(results, key=relevance, reverse=True)
     return [_with_peer_match_metadata(result, detected_topic) for result in ranked]
+
+
+def _text_signature(value: str | None, length: int) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"<[^>]+>", " ", value or "").lower()).strip()[:length]
+
+
+def _drop_duplicate_results(results: Sequence[SemanticPostResult]) -> list[SemanticPostResult]:
+    """Keep the best-ranked copy of each post.
+
+    Two results are the same post when they share a normalised title or the same opening text,
+    which catches reposts and copies whose title was edited. Results are expected in rank order,
+    so the first copy seen is the best one.
+    """
+    seen_titles: set[str] = set()
+    seen_openings: set[str] = set()
+    kept: list[SemanticPostResult] = []
+    for result in results:
+        title = _text_signature(result.title, 200)
+        opening = _text_signature(result.excerpt, 150)
+        if (title and title in seen_titles) or (opening and opening in seen_openings):
+            continue
+        if title:
+            seen_titles.add(title)
+        if opening:
+            seen_openings.add(opening)
+        kept.append(result)
+    return kept
 
 
 def _with_peer_match_metadata(

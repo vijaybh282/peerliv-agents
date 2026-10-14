@@ -1,0 +1,1770 @@
+{
+  "label": "v2-w0.02",
+  "generatedAtUtc": "2026-10-14T09:05:04Z",
+  "goldenSet": "peerliv-peer-posts-golden-v1",
+  "labelStatus": "DRAFT - labels were written by an AI assistant from the 56 posts in the dev database on 2026-10-14 and have not been reviewed by a person. Treat metrics as a regression signal until a reviewer has checked the labels.",
+  "config": {
+    "collection": "peerliv_peer_posts",
+    "mode": "semantic",
+    "topK": 5,
+    "minScore": 0.3,
+    "topicRerankWeight": 0.02,
+    "dedupe": true,
+    "embeddingDeployment": "peerliv-embeddings"
+  },
+  "summary": {
+    "cases": 72,
+    "answerableCases": 64,
+    "noAnswerCases": 8,
+    "hitRate": 0.9844,
+    "recall": 0.9688,
+    "mrr": 0.9297,
+    "ndcg": 0.9329,
+    "duplicateRate": 0.0,
+    "correctAbstentionRate": 1.0,
+    "avgResultsWhenNoAnswer": 0.0,
+    "byKind": {
+      "hard": {
+        "cases": 14,
+        "hitRate": 0.9286,
+        "recall": 0.8571,
+        "mrr": 0.8452,
+        "ndcg": 0.8294
+      },
+      "keyword": {
+        "cases": 5,
+        "hitRate": 1.0,
+        "recall": 1.0,
+        "mrr": 0.8667,
+        "ndcg": 0.876
+      },
+      "no_answer": {
+        "cases": 8,
+        "correctAbstentionRate": 1.0
+      },
+      "paraphrase": {
+        "cases": 42,
+        "hitRate": 1.0,
+        "recall": 1.0,
+        "mrr": 0.9603,
+        "ndcg": 0.9693
+      },
+      "scoped": {
+        "cases": 3,
+        "hitRate": 1.0,
+        "recall": 1.0,
+        "mrr": 1.0,
+        "ndcg": 1.0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "dia-new-diagnosis",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "How do you explain diabetes to your family without them overreacting",
+        "Diabetes burnout is real and nobody talks about it",
+        "Why does my blood sugar spike even when I eat healthy"
+      ]
+    },
+    {
+      "id": "dia-spike-healthy",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Why does my blood sugar spike even when I eat healthy",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Walking after meals changed my sugar numbers completely",
+        "Diabetes burnout is real and nobody talks about it"
+      ]
+    },
+    {
+      "id": "dia-metformin-gi",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Metformin stomach issues - does it ever get better",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diabetes burnout is real and nobody talks about it",
+        "Walking after meals changed my sugar numbers completely"
+      ]
+    },
+    {
+      "id": "dia-tell-family",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How do you explain diabetes to your family without them overreacting",
+        "Thought I was having a heart attack but it was a panic attack",
+        "First-time poster: acne has wrecked my confidence",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Just got diagnosed with PCOS at 25, feeling lost"
+      ]
+    },
+    {
+      "id": "dia-walk",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Walking after meals changed my sugar numbers completely",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Why does my blood sugar spike even when I eat healthy",
+        "Diabetes burnout is real and nobody talks about it",
+        "How do you explain diabetes to your family without them overreacting"
+      ]
+    },
+    {
+      "id": "dia-burnout",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Diabetes burnout is real and nobody talks about it",
+        "Work anxiety has gotten so bad I dread Monday mornings",
+        "The fatigue from hypothyroidism is not normal tired",
+        "Thyroid brain fog is making me terrible at my job",
+        "How do you explain diabetes to your family without them overreacting"
+      ]
+    },
+    {
+      "id": "dia-a1c-drop",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Walking after meals changed my sugar numbers completely",
+        "Period came after 4 months and I actually cried with relief",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "How often should thyroid levels be tested"
+      ]
+    },
+    {
+      "id": "dia-cgm",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "CGM sensor vs regular glucometer - is the continuous monitor worth the cost",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Diabetes burnout is real and nobody talks about it",
+        "Why does my blood sugar spike even when I eat healthy"
+      ]
+    },
+    {
+      "id": "mh-work-anxiety",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Work anxiety has gotten so bad I dread Monday mornings",
+        "Lost interest in things I used to enjoy",
+        "Meditation apps feel like another thing on my to do list",
+        "Is it normal to feel worse after starting antidepressants",
+        "Cannot sleep without my phone and I know its a problem"
+      ]
+    },
+    {
+      "id": "mh-therapy",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 2,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Finally started therapy after years of putting it off",
+        "Period came after 4 months and I actually cried with relief"
+      ]
+    },
+    {
+      "id": "mh-phone-sleep",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Cannot sleep without my phone and I know its a problem"
+      ]
+    },
+    {
+      "id": "mh-panic",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 4,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thought I was having a heart attack but it was a panic attack",
+        "Work anxiety has gotten so bad I dread Monday mornings",
+        "Meditation apps feel like another thing on my to do list",
+        "Is it normal to feel worse after starting antidepressants"
+      ]
+    },
+    {
+      "id": "mh-anhedonia",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 2,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Lost interest in things I used to enjoy",
+        "Meditation apps feel like another thing on my to do list"
+      ]
+    },
+    {
+      "id": "mh-family-boundaries",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 2,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How to set boundaries with family without being the bad person",
+        "How do you explain diabetes to your family without them overreacting"
+      ]
+    },
+    {
+      "id": "mh-meditation",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 4,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Meditation apps feel like another thing on my to do list",
+        "Work anxiety has gotten so bad I dread Monday mornings",
+        "Cannot sleep without my phone and I know its a problem",
+        "How to set boundaries with family without being the bad person"
+      ]
+    },
+    {
+      "id": "mh-ssri-start",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Is it normal to feel worse after starting antidepressants",
+        "Metformin stomach issues - does it ever get better",
+        "Isotretinoin diary month 2: better acne, rough side effects",
+        "Work anxiety has gotten so bad I dread Monday mornings",
+        "First-time poster: acne has wrecked my confidence"
+      ]
+    },
+    {
+      "id": "pcos-new-diagnosis",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "PCOS and fertility - anyone here gotten pregnant naturally?",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "What actually works for PCOS weight management",
+        "Cystic acne from PCOS ruining my confidence"
+      ]
+    },
+    {
+      "id": "pcos-weight",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "What actually works for PCOS weight management",
+        "PCOS and fertility - anyone here gotten pregnant naturally?",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "Inositol supplement - is it actually worth it for PCOS",
+        "Hair thinning is the worst part of PCOS for me"
+      ]
+    },
+    {
+      "id": "pcos-hair",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Hair thinning is the worst part of PCOS for me",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "PCOS and fertility - anyone here gotten pregnant naturally?",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "Cystic acne from PCOS ruining my confidence"
+      ]
+    },
+    {
+      "id": "pcos-period-returns",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 4,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Period came after 4 months and I actually cried with relief",
+        "Hormonal acne before periods and possible PCOS",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "Finally started therapy after years of putting it off"
+      ]
+    },
+    {
+      "id": "pcos-fertility",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "PCOS and fertility - anyone here gotten pregnant naturally?",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "What actually works for PCOS weight management",
+        "Hair thinning is the worst part of PCOS for me"
+      ]
+    },
+    {
+      "id": "pcos-acne",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 0.9502,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Cystic acne from PCOS ruining my confidence",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "Hormonal acne before periods and possible PCOS",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "Hair thinning is the worst part of PCOS for me"
+      ]
+    },
+    {
+      "id": "pcos-inositol",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 3,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Inositol supplement - is it actually worth it for PCOS",
+        "Does it matter when you take your thyroid medication",
+        "Period came after 4 months and I actually cried with relief"
+      ]
+    },
+    {
+      "id": "pcos-ocp",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "Period came after 4 months and I actually cried with relief",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "Hormonal acne before periods and possible PCOS",
+        "Inositol supplement - is it actually worth it for PCOS"
+      ]
+    },
+    {
+      "id": "skin-budget-routine",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Budget acne routine that actually worked for me",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Monsoon skin meltdown: oily, flaky, and breaking out",
+        "Ayurveda and modern skincare: can both work together?",
+        "Fungal acne took 2 years to figure out"
+      ]
+    },
+    {
+      "id": "skin-pigmentation",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Budget acne routine that actually worked for me",
+        "Fungal acne took 2 years to figure out",
+        "cream damage: please do not make my mistake",
+        "Steroid cream damage:"
+      ]
+    },
+    {
+      "id": "skin-derm-bangalore",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Finding a good dermatologist in Bangalore",
+        "Monsoon skin meltdown: oily, flaky, and breaking out",
+        "Back acne help before wedding in 4 months",
+        "Ayurveda and modern skincare: can both work together?",
+        "Budget acne routine that actually worked for me"
+      ]
+    },
+    {
+      "id": "skin-sunscreen",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 3,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "ndcg": 0.6309,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 2,
+      "results": [
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Sunscreen for Indian skin that does not leave a white cast",
+        "Monsoon skin meltdown: oily, flaky, and breaking out"
+      ]
+    },
+    {
+      "id": "skin-fungal",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Fungal acne took 2 years to figure out",
+        "Hormonal acne before periods and possible PCOS",
+        "Monsoon skin meltdown: oily, flaky, and breaking out",
+        "Back acne help before wedding in 4 months",
+        "Cystic acne from PCOS ruining my confidence"
+      ]
+    },
+    {
+      "id": "skin-steroid-cream",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "cream damage: please do not make my mistake",
+        "Steroid cream damage:",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Fungal acne took 2 years to figure out",
+        "Monsoon skin meltdown: oily, flaky, and breaking out"
+      ]
+    },
+    {
+      "id": "skin-isotretinoin",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.3333,
+      "ndcg": 0.5,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 3,
+      "results": [
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Budget acne routine that actually worked for me",
+        "Isotretinoin diary month 2: better acne, rough side effects",
+        "Fungal acne took 2 years to figure out",
+        "Steroid cream damage:"
+      ]
+    },
+    {
+      "id": "skin-monsoon",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 4,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Monsoon skin meltdown: oily, flaky, and breaking out",
+        "Hormonal acne before periods and possible PCOS",
+        "Budget acne routine that actually worked for me",
+        "Isotretinoin diary month 2: better acne, rough side effects"
+      ]
+    },
+    {
+      "id": "skin-ayurveda",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Ayurveda and modern skincare: can both work together?",
+        "Budget acne routine that actually worked for me",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Fungal acne took 2 years to figure out",
+        "cream damage: please do not make my mistake"
+      ]
+    },
+    {
+      "id": "skin-back-acne",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Back acne help before wedding in 4 months",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Budget acne routine that actually worked for me",
+        "Fungal acne took 2 years to figure out",
+        "First-time poster: acne has wrecked my confidence"
+      ]
+    },
+    {
+      "id": "thy-fatigue",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "ndcg": 0.6309,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 2,
+      "results": [
+        "Thyroid brain fog is making me terrible at my job",
+        "The fatigue from hypothyroidism is not normal tired",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "How often should thyroid levels be tested",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism"
+      ]
+    },
+    {
+      "id": "thy-weight-gain",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "How often should thyroid levels be tested",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Thyroid brain fog is making me terrible at my job",
+        "The fatigue from hypothyroidism is not normal tired"
+      ]
+    },
+    {
+      "id": "thy-med-timing",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Does it matter when you take your thyroid medication",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid brain fog is making me terrible at my job",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Thyroid and hair fall - what actually helps"
+      ]
+    },
+    {
+      "id": "thy-hashimotos",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+        "How often should thyroid levels be tested",
+        "Thyroid brain fog is making me terrible at my job",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid"
+      ]
+    },
+    {
+      "id": "thy-pregnancy",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thyroid levels keep fluctuating during pregnancy",
+        "How often should thyroid levels be tested",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+        "Thyroid brain fog is making me terrible at my job"
+      ]
+    },
+    {
+      "id": "thy-brain-fog",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thyroid brain fog is making me terrible at my job",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "The fatigue from hypothyroidism is not normal tired",
+        "How often should thyroid levels be tested"
+      ]
+    },
+    {
+      "id": "thy-test-frequency",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How often should thyroid levels be tested",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid brain fog is making me terrible at my job",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism"
+      ]
+    },
+    {
+      "id": "thy-hair",
+      "kind": "paraphrase",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thyroid and hair fall - what actually helps",
+        "Hair thinning is the worst part of PCOS for me",
+        "Thyroid brain fog is making me terrible at my job",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid"
+      ]
+    },
+    {
+      "id": "kw-hba1c",
+      "kind": "keyword",
+      "answerable": true,
+      "returned": 3,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Why does my blood sugar spike even when I eat healthy"
+      ]
+    },
+    {
+      "id": "kw-isotretinoin",
+      "kind": "keyword",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Isotretinoin diary month 2: better acne, rough side effects",
+        "Steroid cream damage:",
+        "First-time poster: acne has wrecked my confidence",
+        "Steroid cream damage: please do not make my mistake",
+        "Budget acne routine that actually worked for me"
+      ]
+    },
+    {
+      "id": "kw-tsh",
+      "kind": "keyword",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How often should thyroid levels be tested",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism",
+        "Thyroid brain fog is making me terrible at my job"
+      ]
+    },
+    {
+      "id": "kw-metformin",
+      "kind": "keyword",
+      "answerable": true,
+      "returned": 4,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.3333,
+      "ndcg": 0.3801,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 3,
+      "results": [
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Metformin stomach issues - does it ever get better",
+        "Walking after meals changed my sugar numbers completely"
+      ]
+    },
+    {
+      "id": "kw-sunscreen",
+      "kind": "keyword",
+      "answerable": true,
+      "returned": 2,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Sunscreen for Indian skin that does not leave a white cast",
+        "Monsoon skin meltdown: oily, flaky, and breaking out"
+      ]
+    },
+    {
+      "id": "hard-typo-thyroid",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "The fatigue from hypothyroidism is not normal tired",
+        "Thyroid brain fog is making me terrible at my job",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "How often should thyroid levels be tested",
+        "Thyroid and hair fall - what actually helps"
+      ]
+    },
+    {
+      "id": "hard-typo-pcod",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Hair thinning is the worst part of PCOS for me",
+        "Hormonal acne before periods and possible PCOS",
+        "Cystic acne from PCOS ruining my confidence",
+        "Thyroid and hair fall - what actually helps",
+        "Steroid cream damage:"
+      ]
+    },
+    {
+      "id": "hard-hinglish-sugar",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "ndcg": 0.6697,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 2,
+      "results": [
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Why does my blood sugar spike even when I eat healthy",
+        "Walking after meals changed my sugar numbers completely",
+        "How do you explain diabetes to your family without them overreacting",
+        "Thyroid levels keep fluctuating during pregnancy"
+      ]
+    },
+    {
+      "id": "hard-hinglish-skin",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Budget acne routine that actually worked for me",
+        "First-time poster: acne has wrecked my confidence",
+        "Fungal acne took 2 years to figure out",
+        "Back acne help before wedding in 4 months"
+      ]
+    },
+    {
+      "id": "hard-two-causes",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 0.5,
+      "mrr": 1.0,
+      "ndcg": 0.6131,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thyroid and hair fall - what actually helps",
+        "How often should thyroid levels be tested",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid brain fog is making me terrible at my job"
+      ]
+    },
+    {
+      "id": "hard-weight-gain",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 0.5,
+      "mrr": 0.3333,
+      "ndcg": 0.3066,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 3,
+      "results": [
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "What actually works for PCOS weight management",
+        "Hair thinning is the worst part of PCOS for me",
+        "Inositol supplement - is it actually worth it for PCOS"
+      ]
+    },
+    {
+      "id": "hard-ambiguous-acne",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 0.8185,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Budget acne routine that actually worked for me",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Fungal acne took 2 years to figure out",
+        "First-time poster: acne has wrecked my confidence",
+        "Back acne help before wedding in 4 months"
+      ]
+    },
+    {
+      "id": "hard-short-sleep",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Cannot sleep without my phone and I know its a problem"
+      ]
+    },
+    {
+      "id": "hard-brand-name",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Does it matter when you take your thyroid medication",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "The fatigue from hypothyroidism is not normal tired",
+        "How often should thyroid levels be tested"
+      ]
+    },
+    {
+      "id": "hard-hopeless",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Lost interest in things I used to enjoy"
+      ]
+    },
+    {
+      "id": "hard-rambling",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.443,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": null,
+      "results": [
+        "How often should thyroid levels be tested",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "Thyroid brain fog is making me terrible at my job",
+        "Diagnosed with Hashimotos - is it different from regular hypothyroidism"
+      ]
+    },
+    {
+      "id": "hard-question-form",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Metformin stomach issues - does it ever get better",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Diagnosed Type 2 at 38, scared and confused",
+        "Why does my blood sugar spike even when I eat healthy",
+        "Diabetes burnout is real and nobody talks about it"
+      ]
+    },
+    {
+      "id": "hard-seasonal",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Monsoon skin meltdown: oily, flaky, and breaking out",
+        "Hormonal acne before periods and possible PCOS",
+        "Cystic acne from PCOS ruining my confidence",
+        "First-time poster: acne has wrecked my confidence",
+        "Steroid cream damage:"
+      ]
+    },
+    {
+      "id": "hard-cross-pcos-skin",
+      "kind": "hard",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 0.7602,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Hormonal acne before periods and possible PCOS",
+        "Post-acne pigmentation on dusky skin is taking forever",
+        "Budget acne routine that actually worked for me",
+        "Fungal acne took 2 years to figure out",
+        "Back acne help before wedding in 4 months"
+      ]
+    },
+    {
+      "id": "scoped-pcos-hair",
+      "kind": "scoped",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Hair thinning is the worst part of PCOS for me"
+      ]
+    },
+    {
+      "id": "scoped-thyroid-hair",
+      "kind": "scoped",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Thyroid and hair fall - what actually helps"
+      ]
+    },
+    {
+      "id": "scoped-skin-wedding",
+      "kind": "scoped",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Back acne help before wedding in 4 months"
+      ]
+    },
+    {
+      "id": "scoped-thyroid-no-acne",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-crypto",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-bicycle",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-python",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-visa",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-cake",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-knee",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    },
+    {
+      "id": "no-cricket-score",
+      "kind": "no_answer",
+      "answerable": false,
+      "returned": 0,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": true,
+      "firstRelevantRank": null,
+      "results": []
+    }
+  ],
+  "timings": [
+    {
+      "id": "dia-new-diagnosis",
+      "latencyMs": 6188,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-spike-healthy",
+      "latencyMs": 639,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-metformin-gi",
+      "latencyMs": 563,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-tell-family",
+      "latencyMs": 601,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-walk",
+      "latencyMs": 593,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-burnout",
+      "latencyMs": 599,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-a1c-drop",
+      "latencyMs": 674,
+      "status": "succeeded"
+    },
+    {
+      "id": "dia-cgm",
+      "latencyMs": 708,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-work-anxiety",
+      "latencyMs": 714,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-therapy",
+      "latencyMs": 816,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-phone-sleep",
+      "latencyMs": 552,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-panic",
+      "latencyMs": 620,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-anhedonia",
+      "latencyMs": 656,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-family-boundaries",
+      "latencyMs": 604,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-meditation",
+      "latencyMs": 633,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-ssri-start",
+      "latencyMs": 624,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-new-diagnosis",
+      "latencyMs": 583,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-weight",
+      "latencyMs": 772,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-hair",
+      "latencyMs": 884,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-period-returns",
+      "latencyMs": 530,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-fertility",
+      "latencyMs": 560,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-acne",
+      "latencyMs": 808,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-inositol",
+      "latencyMs": 590,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-ocp",
+      "latencyMs": 629,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-budget-routine",
+      "latencyMs": 615,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-pigmentation",
+      "latencyMs": 556,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-derm-bangalore",
+      "latencyMs": 529,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-sunscreen",
+      "latencyMs": 642,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-fungal",
+      "latencyMs": 604,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-steroid-cream",
+      "latencyMs": 652,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-isotretinoin",
+      "latencyMs": 738,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-monsoon",
+      "latencyMs": 618,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-ayurveda",
+      "latencyMs": 555,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-back-acne",
+      "latencyMs": 553,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-fatigue",
+      "latencyMs": 687,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-weight-gain",
+      "latencyMs": 743,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-med-timing",
+      "latencyMs": 560,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-hashimotos",
+      "latencyMs": 597,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-pregnancy",
+      "latencyMs": 829,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-brain-fog",
+      "latencyMs": 645,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-test-frequency",
+      "latencyMs": 545,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-hair",
+      "latencyMs": 543,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-hba1c",
+      "latencyMs": 636,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-isotretinoin",
+      "latencyMs": 532,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-tsh",
+      "latencyMs": 1129,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-metformin",
+      "latencyMs": 553,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-sunscreen",
+      "latencyMs": 598,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-typo-thyroid",
+      "latencyMs": 524,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-typo-pcod",
+      "latencyMs": 1149,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hinglish-sugar",
+      "latencyMs": 562,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hinglish-skin",
+      "latencyMs": 581,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-two-causes",
+      "latencyMs": 1069,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-weight-gain",
+      "latencyMs": 581,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-ambiguous-acne",
+      "latencyMs": 792,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-short-sleep",
+      "latencyMs": 607,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-brand-name",
+      "latencyMs": 564,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hopeless",
+      "latencyMs": 531,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-rambling",
+      "latencyMs": 975,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-question-form",
+      "latencyMs": 571,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-seasonal",
+      "latencyMs": 599,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-cross-pcos-skin",
+      "latencyMs": 582,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-pcos-hair",
+      "latencyMs": 520,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-thyroid-hair",
+      "latencyMs": 179,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-skin-wedding",
+      "latencyMs": 643,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-thyroid-no-acne",
+      "latencyMs": 663,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-crypto",
+      "latencyMs": 594,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-bicycle",
+      "latencyMs": 527,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-python",
+      "latencyMs": 523,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-visa",
+      "latencyMs": 1305,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-cake",
+      "latencyMs": 805,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-knee",
+      "latencyMs": 1509,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-cricket-score",
+      "latencyMs": 589,
+      "status": "succeeded"
+    }
+  ]
+}
