@@ -66,6 +66,9 @@ class Settings:
         os.getenv("RAG_TRUSTED_KNOWLEDGE_COLLECTION", "peerliv_trusted_knowledge"),
     )
     qdrant_timeout_seconds: float = float(os.getenv("QDRANT_TIMEOUT_SECONDS", "2.0"))
+    # Index writes (bulk upserts, collection setup) take far longer than a search, so they
+    # get their own client rather than sharing the 2 second interactive timeout.
+    qdrant_indexing_timeout_seconds: float = float(os.getenv("QDRANT_INDEXING_TIMEOUT_SECONDS", "30.0"))
     search_posts_timeout_seconds: float = float(
         os.getenv("SEARCH_POSTS_TIMEOUT_SECONDS", "15.0")
     )
