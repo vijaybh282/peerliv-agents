@@ -706,6 +706,8 @@ def _search_tool_timing(
         "resultEvaluations": diagnostics.get("resultEvaluations"),
         "errorType": diagnostics.get("errorType"),
         "queryVectorSize": diagnostics.get("queryVectorSize"),
+        "minScore": diagnostics.get("minScore"),
+        "belowThresholdCount": diagnostics.get("belowThresholdCount"),
         "searchMode": diagnostics.get("searchMode"),
         "ragMode": diagnostics.get("ragMode"),
         "sourceType": "peer_post",

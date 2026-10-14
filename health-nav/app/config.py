@@ -99,6 +99,12 @@ class Settings:
     )
     semantic_candidate_top_k: int = int(os.getenv("SEMANTIC_CANDIDATE_TOP_K", "20"))
     semantic_final_top_k: int = int(os.getenv("SEMANTIC_FINAL_TOP_K", "5"))
+    # Relevance floor on raw cosine similarity. Qdrant always returns its nearest
+    # neighbours, so without a floor an unrelated query still gets results. 0.30 sits
+    # above the scores unrelated queries produced in the checked-in comparison report
+    # (about 0.22-0.26) and below the top hit of every on-topic query (0.43+). Tune it
+    # on a labelled set; 0 disables the gate.
+    semantic_min_score: float = float(os.getenv("SEMANTIC_MIN_SCORE", "0.30"))
 
     rag_mode_default: str = os.getenv("RAG_MODE_DEFAULT", "dual_trusted_peer")
     rag_peer_posts_enabled: bool = os.getenv("RAG_PEER_POSTS_ENABLED", "true").lower() == "true"

@@ -72,6 +72,8 @@ class SemanticSearchDiagnostics:
     result_evaluations: tuple[dict[str, Any], ...] = ()
     error_type: str | None = None
     query_vector_size: int | None = None
+    min_score: float = 0.0
+    below_threshold_count: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -107,6 +109,8 @@ class SemanticSearchDiagnostics:
             "resultEvaluations": list(self.result_evaluations),
             "errorType": self.error_type,
             "queryVectorSize": self.query_vector_size,
+            "minScore": self.min_score,
+            "belowThresholdCount": self.below_threshold_count,
         }
 
 
@@ -373,7 +377,9 @@ def semantic_search_posts_with_diagnostics(
         ) from exc
     mapping_started_at = time.perf_counter()
     detected_topic = detect_search_topic(clean_query)
-    ranked_results = _rerank_and_validate(raw_results, clean_query, community_id, detected_topic)
+    min_score = settings.semantic_min_score
+    relevant_results, below_threshold_count = _apply_relevance_floor(raw_results, min_score)
+    ranked_results = _rerank_and_validate(relevant_results, clean_query, community_id, detected_topic)
     excluded_set = set(excluded_ids)
     available_results = [
         result for result in ranked_results if result.post_id not in excluded_set
@@ -382,6 +388,12 @@ def semantic_search_posts_with_diagnostics(
     results = available_results[:top_k]
     qdrant_result_mapping_ms = round((time.perf_counter() - mapping_started_at) * 1000)
     quality = evaluate_search_quality(clean_query, results)
+    quality_reason = quality.qualityReason
+    if not results and below_threshold_count:
+        quality_reason = (
+            f"All {below_threshold_count} candidates scored below the relevance floor "
+            f"of {min_score:.2f}."
+        )
     diagnostics = SemanticSearchDiagnostics(
         embedding_ms=embedding_ms,
         embedding_cache_hit=embedding_cache_hit,
@@ -412,9 +424,11 @@ def semantic_search_posts_with_diagnostics(
         matched_terms=tuple(quality.matchedTerms),
         unmatched_expected_terms=tuple(quality.unmatchedExpectedTerms),
         quality_score=quality.qualityScore,
-        quality_reason=quality.qualityReason,
+        quality_reason=quality_reason,
         result_evaluations=tuple(item.to_dict() for item in quality.resultEvaluations),
         query_vector_size=len(query_vector),
+        min_score=min_score,
+        below_threshold_count=below_threshold_count,
     )
     SEMANTIC_SEARCH_CACHE.set(
         result_cache_key,
@@ -469,6 +483,21 @@ def _normalize_excluded_post_ids(values: list[str] | None) -> tuple[str, ...]:
         seen.add(post_id)
         normalized.append(post_id)
     return tuple(normalized)
+
+
+def _apply_relevance_floor(
+    results: Sequence[SemanticPostResult],
+    min_score: float,
+) -> tuple[list[SemanticPostResult], int]:
+    """Drop candidates whose cosine similarity is below ``min_score``.
+
+    Returns the kept results and how many were dropped. A non-positive floor
+    disables the gate.
+    """
+    if min_score <= 0:
+        return list(results), 0
+    kept = [result for result in results if result.score >= min_score]
+    return kept, len(results) - len(kept)
 
 
 def _rerank_and_validate(

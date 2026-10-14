@@ -268,6 +268,8 @@ async def handle_intent(state: AgentState) -> dict:
             "qualityScore": _search_metadata_value(search_tool_detail, "qualityScore"),
             "qualityReason": _search_metadata_value(search_tool_detail, "qualityReason"),
             "resultEvaluations": _search_metadata_value(search_tool_detail, "resultEvaluations") or [],
+            "minScore": _search_metadata_value(search_tool_detail, "minScore"),
+            "belowThresholdCount": _search_metadata_value(search_tool_detail, "belowThresholdCount"),
             "results": _search_debug_results(results, results_text),
             "noResult": result_count == 0,
             "deterministicFormatting": True,
