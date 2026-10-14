@@ -270,13 +270,16 @@ async def search_posts(
     trace_id: str | None = None,
     user_id: str | None = None,
     exclude_post_ids: Optional[list[str]] = None,
+    safety_metadata: Optional[dict[str, Any]] = None,
 ) -> SearchPostsToolResult:
     from app.prototypes.semantic_posts.service import SemanticSearchError
 
+    # Routing normally sends red flags and crisis messages away before any search. Passing
+    # the safety state through makes the search policy a second, independent line of defence.
     decision = choose_search_mode(
         query=query,
         intent="search_posts",
-        safety_classification={},
+        safety_classification=safety_metadata or {},
         config=_search_config(),
     )
     normalized_query = decision.normalizedQuery

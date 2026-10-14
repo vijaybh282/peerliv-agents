@@ -153,6 +153,7 @@ async def handle_intent(state: AgentState) -> dict:
                 community_id,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
+                safety_metadata=_safety_classification(state),
             )
             search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
             response = _format_newly_diagnosed_response(community, _search_text(starter_results))
@@ -227,6 +228,7 @@ async def handle_intent(state: AgentState) -> dict:
             trace_id=state.trace_id,
             user_id=state.request.user_id,
             exclude_post_ids=excluded_post_ids,
+            safety_metadata=_safety_classification(state),
         )
         search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
         results_text = _search_text(results)
@@ -276,7 +278,10 @@ async def handle_intent(state: AgentState) -> dict:
             "deterministicFormatting": True,
         }
 
-        if state.use_case == "emotional_support":
+        if search_tool_detail.get("status") == "safety_route":
+            # Retrieval was skipped for safety. Say so instead of "no matching posts".
+            response = _format_safety_route_response(state.safety_metadata)
+        elif state.use_case == "emotional_support":
             response = _format_emotional_support_response(results_text)
         elif search_tool_detail.get("status") == "failed":
             response = results_text
@@ -399,6 +404,7 @@ async def handle_intent(state: AgentState) -> dict:
                 community_id,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
+                safety_metadata=_safety_classification(state),
             )
             peer_latency_ms = round((time.perf_counter() - peer_started_at) * 1000)
 
@@ -593,6 +599,11 @@ async def handle_intent(state: AgentState) -> dict:
         "steps": state.steps + ["handle_unknown"],
         "tool_usage": state.tool_usage,
     }
+
+
+def _safety_classification(state: AgentState) -> dict[str, Any]:
+    """What the search policy needs to know to refuse a search for safety reasons."""
+    return {**state.safety_metadata, "crisis": state.crisis}
 
 
 def _log_handler_completed(
