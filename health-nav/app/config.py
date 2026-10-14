@@ -126,9 +126,10 @@ class Settings:
     # to the original text.
     query_translation_enabled: bool = os.getenv("QUERY_TRANSLATION_ENABLED", "true").lower() != "false"
     # Also embed a short digest of each post's best active replies (never displayed, only used to
-    # find the post). Off until it has been measured with the retrieval benchmark on a set that has
-    # replies; the dev index has none. Turning it on changes every post's embedding text, so rebuild
-    # the index afterwards.
+    # find the post). Measured on the dev index (44 of 56 posts have replies, 11 queries written
+    # about reply-only content): no gain (MRR 0.864 either way) and a slight loss on paraphrase
+    # queries (1.000 to 0.988), so it is off. Worth re-testing on a larger index. Turning it on
+    # changes every post's embedding text, so rebuild the index afterwards.
     index_post_replies: bool = os.getenv("INDEX_POST_REPLIES", "false").lower() == "true"
     # Before showing posts, ask the PeerLiv API which of them are still visible, so a post that was
     # deleted, removed or unpublished after it was indexed is not quoted back to a member. If the
