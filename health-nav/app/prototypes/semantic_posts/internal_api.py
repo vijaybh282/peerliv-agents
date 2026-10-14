@@ -65,14 +65,21 @@ async def fetch_indexable_posts(
     offset: int = 0,
     community_id: str | None = None,
     post_id: str | int | None = None,
+    after_post_id: int | None = None,
     trace_id: str | None = None,
 ) -> list[IndexablePost]:
+    """One page of posts to index.
+
+    Pass ``after_post_id`` (0 for the first page, then the last id returned) to page by id, which
+    stays correct if posts are added or removed during a long rebuild; ``offset`` is ignored then.
+    """
     url = f"{settings.peerliv_api_base}/api/internal/ai/posts/index-candidates"
     payload = {
         "communityId": community_id,
         "limit": limit,
         "offset": offset,
         "postId": int(post_id) if post_id is not None and str(post_id).isdigit() else None,
+        "afterPostId": after_post_id,
     }
 
     async with httpx.AsyncClient(

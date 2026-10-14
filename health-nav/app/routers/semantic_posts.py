@@ -132,40 +132,69 @@ async def index_all_posts(
     _validate_service_token(x_service_token, require_configured=True)
 
     from app.prototypes.semantic_posts.internal_api import fetch_indexable_posts
+    from app.prototypes.semantic_posts.rebuild import abandon_rebuild, finish_rebuild, new_versioned_name
     from app.prototypes.semantic_posts.service import index_posts
+
+    base = settings.qdrant_posts_collection
+    # A full rebuild (no community filter) writes to a new collection and swaps it in at the end,
+    # so search never sees an empty or half-built index and a failed run changes nothing. A
+    # community-scoped run only adds to the live index.
+    full_rebuild = request.community_id is None
+    target = new_versioned_name(base) if full_rebuild else base
 
     total_indexed = 0
     batches = 0
-    offset = 0
-    collection: str | None = None
+    after_post_id = 0
 
-    while True:
-        posts = await fetch_indexable_posts(
-            limit=request.batch_size,
-            offset=offset,
-            community_id=request.community_id,
-        )
-        if not posts:
-            break
+    try:
+        while True:
+            posts = await fetch_indexable_posts(
+                limit=request.batch_size,
+                community_id=request.community_id,
+                after_post_id=after_post_id,
+            )
+            if not posts:
+                break
 
-        result = await asyncio.to_thread(
-            index_posts,
-            posts,
-            recreate_collection=(batches == 0 and request.community_id is None),
-        )
-        collection = result["collection"]
-        total_indexed += int(result["indexed"])
-        batches += 1
-        offset += len(posts)
+            result = await asyncio.to_thread(
+                index_posts,
+                posts,
+                recreate_collection=(full_rebuild and batches == 0),
+                collection_name=target,
+            )
+            total_indexed += int(result["indexed"])
+            batches += 1
+            last_id = max(_numeric_post_id(post.post_id) for post in posts)
 
-        if len(posts) < request.batch_size:
-            break
+            if len(posts) < request.batch_size or last_id <= after_post_id:
+                break
+            after_post_id = last_id
+
+        if full_rebuild:
+            if total_indexed == 0:
+                # Nothing to index (empty database, wrong environment): keep the live index.
+                raise HTTPException(
+                    status_code=409,
+                    detail={"error": "rebuild_empty", "message": "No posts were indexed; the live index was left unchanged."},
+                )
+            await asyncio.to_thread(finish_rebuild, base, target)
+    except BaseException:
+        if full_rebuild:
+            await asyncio.to_thread(abandon_rebuild, target)
+        raise
 
     return IndexPostsResponse(
         total_indexed=total_indexed,
         batches=batches,
-        collection=collection or settings.qdrant_posts_collection,
+        collection=base if full_rebuild else target,
     )
+
+
+def _numeric_post_id(value: str) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
 
 
 @router.post("/reconcile")

@@ -39,7 +39,7 @@ Useful options:
 - `--limit 0` indexes all eligible posts. This is the default.
 - `--batch-size 500` controls API fetch and indexing batch size.
 - `--community-id diabetes` indexes only one community/category.
-- `--recreate` recreates the Qdrant collection before the first indexed batch.
+- `--recreate` rebuilds the whole index safely: it indexes every post into a new collection named `<QDRANT_POSTS_COLLECTION>_v<timestamp>` and only then points the `<QDRANT_POSTS_COLLECTION>` alias at it, so search keeps working throughout and a failed run changes nothing. The previous version is kept as a rollback and older ones are deleted. The first run after upgrading replaces the old plain collection with the alias, which takes a moment. It cannot be combined with `--limit` or `--community-id`.
 - `--api-base <url>` overrides `PEERLIV_API_BASE` for this run.
 
 ## `backfill_qdrant_posts.py`

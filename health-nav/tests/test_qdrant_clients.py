@@ -82,6 +82,7 @@ class RecreatedCollectionMetadataTests(unittest.TestCase):
         client = Mock()
         client.collection_exists.return_value = True
         client.get_collection.return_value = _collection_info(3)
+        client.get_aliases.return_value = Mock(aliases=[])  # a plain collection, not an alias
         store.get_collection_vector_size.cache_clear()
 
         with (
