@@ -36,7 +36,7 @@ Copy values from qdrant.env.sample into your local .env. At minimum set:
     AZURE_OPENAI_EMBEDDING_DEPLOYMENT=<your embedding deployment name>
     AZURE_OPENAI_EMBEDDING_MODEL=text-embedding-3-small
     QDRANT_URL=http://localhost:6333
-    QDRANT_POSTS_COLLECTION=peerliv_posts_semantic_dev
+    QDRANT_POSTS_COLLECTION=peerliv_peer_posts
 
 The .NET API must be running because the indexer reuses the internal PeerLiv
 data access path.
