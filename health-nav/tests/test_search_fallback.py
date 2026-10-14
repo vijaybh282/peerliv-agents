@@ -42,6 +42,23 @@ class KeywordFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("RuntimeError", result.diagnostics["fallbackReason"])
         self.assertEqual("keyword_fallback", result.items[0]["source"])
 
+    async def test_trace_metadata_says_how_the_search_actually_ran(self) -> None:
+        from app.prototypes.semantic_posts.service import (
+            SemanticSearchDiagnostics,
+            SemanticSearchResponse,
+        )
+
+        in_process = SemanticSearchResponse(items=[], diagnostics=SemanticSearchDiagnostics())
+        with patch(SEMANTIC, return_value=in_process):
+            semantic = await search_posts("Search posts about hair fall", "pcos")
+        with patch(SEMANTIC, side_effect=RuntimeError("qdrant down")), patch(
+            KEYWORD, AsyncMock(return_value=[_keyword_item("40")])
+        ):
+            fallback = await search_posts("Search posts about hair fall", "pcos")
+
+        self.assertEqual("in_process", semantic.timing["metadata"]["transport"])
+        self.assertEqual("http", fallback.timing["metadata"]["transport"])
+
     async def test_fallback_keeps_the_community_scope_and_normalized_query(self) -> None:
         keyword = AsyncMock(return_value=[_keyword_item("40")])
         with patch(SEMANTIC, side_effect=RuntimeError("qdrant down")), patch(KEYWORD, keyword):

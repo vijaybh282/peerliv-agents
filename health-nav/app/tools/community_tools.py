@@ -22,6 +22,11 @@ from shared.mcp_client import call_mcp_tool
 
 logger = logging.getLogger(__name__)
 
+# Legacy tool name. Peer search used to go through the MCP server and now runs in this
+# process (see _run_semantic_post_search); only match_community still calls MCP. The
+# "mcp:search_community_posts" label is kept because traces, dashboards and tests key on
+# it. Trace metadata carries a `transport` field ("in_process" or "http") that says how
+# the search really ran.
 SEARCH_TOOL_NAME = "search_community_posts"
 SEARCH_WARNING_THRESHOLD_MS = 1500
 SEARCH_SLOW_THRESHOLD_MS = 2000
@@ -676,6 +681,7 @@ async def _run_keyword_fallback(
         items,
         {
             "searchMode": "sql_fallback",
+            "transport": "http",
             "fallbackUsed": True,
             "fallbackReason": reason,
             "keywordFallbackMs": keyword_ms,
@@ -779,6 +785,7 @@ def _search_tool_timing(
         "queryVectorSize": diagnostics.get("queryVectorSize"),
         "minScore": diagnostics.get("minScore"),
         "belowThresholdCount": diagnostics.get("belowThresholdCount"),
+        "transport": diagnostics.get("transport") or "in_process",
         "searchMode": diagnostics.get("searchMode"),
         "ragMode": diagnostics.get("ragMode"),
         "sourceType": "peer_post",
