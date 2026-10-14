@@ -208,6 +208,7 @@ def _response_recent_context(result, started_at_utc) -> dict:
 def _structured_context_for_response(result) -> dict | None:
     if result.intent == "search_posts" and result.search_debug:
         search_results = result.search_debug.get("results") or []
+        shown_post_ids = _shown_post_ids(result, search_results)
         if result.follow_up_action == "search_more":
             search_results = _merge_search_results(
                 search_results,
@@ -225,6 +226,7 @@ def _structured_context_for_response(result) -> dict | None:
                     else result.search_debug.get("resultCount", 0)
                 ),
                 "results": search_results[:10],
+                "shownPostIds": shown_post_ids,
             }
         }
 
@@ -233,6 +235,27 @@ def _structured_context_for_response(result) -> dict | None:
         return {"search": inherited_search}
 
     return None
+
+
+MAX_SHOWN_POST_IDS = 100
+
+
+def _shown_post_ids(result, current_results: list[dict]) -> list[str]:
+    """Every post shown for this search so far, oldest first, capped at the most recent 100.
+
+    A "show more" turn adds to the ids carried from earlier turns; a fresh search starts over.
+    """
+    ids: list[str] = []
+    if result.follow_up_action == "search_more":
+        context = result.request.recent_context
+        search = context.structured_context.search if context and context.structured_context else None
+        if search:
+            ids.extend(search.shown_post_ids)
+            ids.extend(item.post_id or "" for item in search.results)
+    ids.extend(str(item.get("postId") or "") for item in current_results)
+
+    unique = list(dict.fromkeys(post_id.strip() for post_id in ids if post_id and post_id.strip()))
+    return unique[-MAX_SHOWN_POST_IDS:]
 
 
 def _inherited_search_results(result) -> list[dict]:
@@ -290,6 +313,7 @@ def _inherited_search_context(result) -> dict | None:
             }
             for item in search.results[:10]
         ],
+        "shownPostIds": list(search.shown_post_ids),
     }
 
 

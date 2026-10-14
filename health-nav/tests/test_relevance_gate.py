@@ -9,11 +9,12 @@ from app.prototypes.semantic_posts.models import SemanticPostResult
 from app.prototypes.semantic_posts.service import semantic_search_posts_with_diagnostics
 
 
-def _result(post_id: str, score: float, title: str = "Hair fall and PCOS") -> SemanticPostResult:
+def _result(post_id: str, score: float, title: str | None = None) -> SemanticPostResult:
+    # Titles and excerpts differ per post, otherwise duplicate suppression would merge them.
     return SemanticPostResult(
         post_id=post_id,
-        title=title,
-        excerpt="People shared what helped with shedding.",
+        title=title or f"Hair fall and PCOS, story {post_id}",
+        excerpt=f"People shared what helped with shedding, account {post_id}.",
         community_id="pcos",
         community_name="PCOS",
         category_id=2,

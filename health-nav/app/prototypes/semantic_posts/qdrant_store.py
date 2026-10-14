@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -102,6 +103,9 @@ def ensure_collection(
 
     exists = client.collection_exists(collection)
     if exists and recreate:
+        # An alias cannot be deleted as a collection. Recreate what it points at, under that
+        # collection's own name, so the alias stays valid.
+        collection = resolve_alias(collection) or collection
         client.delete_collection(collection)
         exists = False
 
@@ -222,6 +226,87 @@ def get_embedding_content_hashes(
         for point in points
         if (point.payload or {}).get("postId")
     }
+
+
+def resolve_alias(alias: str) -> str | None:
+    """The collection an alias points at, or None if there is no such alias."""
+    client = create_indexing_client()
+    for item in client.get_aliases().aliases:
+        if item.alias_name == alias:
+            return item.collection_name
+    return None
+
+
+def swap_alias(alias: str, new_collection: str) -> dict[str, Any]:
+    """Point ``alias`` at ``new_collection`` in one atomic step.
+
+    Qdrant will not create an alias with the name of an existing collection. The first rebuild
+    after moving to aliases therefore has to remove the old plain collection of that name first;
+    that is a one-time gap of a moment, reported as ``replacedPlainCollection``.
+    """
+    client = create_indexing_client()
+    _, models = _qdrant_imports()
+    previous = resolve_alias(alias)
+    replaced_plain = False
+
+    if previous is None and client.collection_exists(alias):
+        client.delete_collection(alias)
+        replaced_plain = True
+
+    operations = []
+    if previous is not None:
+        operations.append(models.DeleteAliasOperation(delete_alias=models.DeleteAlias(alias_name=alias)))
+    operations.append(
+        models.CreateAliasOperation(
+            create_alias=models.CreateAlias(collection_name=new_collection, alias_name=alias)
+        )
+    )
+    client.update_collection_aliases(change_aliases_operations=operations)
+    clear_collection_metadata_caches()
+    return {"previous": previous, "replacedPlainCollection": replaced_plain}
+
+
+def list_versioned_collections(base: str) -> list[str]:
+    """Collections built by a rebuild of ``base``, oldest first (their names sort by timestamp)."""
+    client = create_indexing_client()
+    # Only names a rebuild produced (a 14-digit timestamp), so a collection someone created by
+    # hand with a similar name is never mistaken for an old version and pruned.
+    pattern = re.compile(rf"^{re.escape(base)}_v\d{{14}}$")
+    return sorted(item.name for item in client.get_collections().collections if pattern.match(item.name))
+
+
+def delete_collection(name: str) -> None:
+    client = create_indexing_client()
+    if client.collection_exists(name):
+        client.delete_collection(name)
+
+
+def iter_indexed_post_ids(
+    *,
+    collection_name: str | None = None,
+    page_size: int = 256,
+) -> Iterator[str]:
+    """Every post id stored in the collection, read without vectors."""
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_indexing_client()
+    if not client.collection_exists(collection):
+        return
+
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=collection,
+            limit=page_size,
+            offset=offset,
+            with_payload=["postId"],
+            with_vectors=False,
+        )
+        for point in points:
+            post_id = str((point.payload or {}).get("postId") or "")
+            if post_id:
+                yield post_id
+        if offset is None:
+            break
 
 
 def delete_posts(

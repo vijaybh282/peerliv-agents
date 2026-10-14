@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -22,6 +24,8 @@ from app.prototypes.semantic_posts.qdrant_store import (
     search_posts,
     upsert_posts,
 )
+from app.prototypes.semantic_posts.internal_api import fetch_visible_post_ids
+from app.prototypes.semantic_posts.llm_rerank import llm_rerank
 from app.prototypes.semantic_posts.text import build_post_embedding_text, normalize_text
 from app.services.search_topic_map import (
     DetectedSearchTopic,
@@ -30,6 +34,8 @@ from app.services.search_topic_map import (
     evaluate_result,
     evaluate_search_quality,
 )
+
+logger = logging.getLogger(__name__)
 
 DELETE_EVENTS = {"PostDeleted", "PostModerationStatusChanged"}
 UPSERT_EVENTS = {"PostPublished", "PostUpdated", "PostModerationStatusChanged"}
@@ -74,6 +80,8 @@ class SemanticSearchDiagnostics:
     query_vector_size: int | None = None
     min_score: float = 0.0
     below_threshold_count: int = 0
+    stale_removed_count: int = 0
+    visibility_check: str = "disabled"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -111,6 +119,8 @@ class SemanticSearchDiagnostics:
             "queryVectorSize": self.query_vector_size,
             "minScore": self.min_score,
             "belowThresholdCount": self.below_threshold_count,
+            "staleRemovedCount": self.stale_removed_count,
+            "visibilityCheck": self.visibility_check,
         }
 
 
@@ -157,7 +167,7 @@ def index_posts(
     texts = [build_post_embedding_text(post) for post in searchable_posts]
     fingerprint_prefix = "|".join(
         (
-            "semantic-post-v1",
+            "semantic-post-v2",
             settings.azure_openai_embedding_deployment,
             settings.azure_openai_embedding_model,
             settings.azure_openai_embedding_dimensions,
@@ -385,6 +395,16 @@ def semantic_search_posts_with_diagnostics(
         result for result in ranked_results if result.post_id not in excluded_set
     ]
     excluded_result_count = len(ranked_results) - len(available_results)
+    if settings.semantic_dedupe_results:
+        available_results = _drop_duplicate_results(available_results)
+    stale_removed_count = 0
+    visibility_check = "disabled"
+    if settings.semantic_validate_posts and available_results:
+        available_results, stale_removed_count, visibility_check = _drop_stale_posts(available_results)
+    if settings.semantic_llm_rerank_enabled:
+        available_results = llm_rerank(
+            clean_query, available_results, max_candidates=settings.semantic_llm_rerank_candidates
+        )
     results = available_results[:top_k]
     qdrant_result_mapping_ms = round((time.perf_counter() - mapping_started_at) * 1000)
     quality = evaluate_search_quality(clean_query, results)
@@ -429,6 +449,8 @@ def semantic_search_posts_with_diagnostics(
         query_vector_size=len(query_vector),
         min_score=min_score,
         below_threshold_count=below_threshold_count,
+        stale_removed_count=stale_removed_count,
+        visibility_check=visibility_check,
     )
     SEMANTIC_SEARCH_CACHE.set(
         result_cache_key,
@@ -506,17 +528,62 @@ def _rerank_and_validate(
     community_id: str | None,
     detected_topic: DetectedSearchTopic | None,
 ) -> list[SemanticPostResult]:
-    def relevance(result: SemanticPostResult) -> tuple[int, float, int]:
+    weight = settings.semantic_topic_rerank_weight
+
+    def relevance(result: SemanticPostResult) -> tuple[float, float, int]:
         evaluation = evaluate_result(result, detected_topic)
         community_filter_boost = 2 if community_id and result.community_id == community_id else 0
         return (
-            evaluation.relevanceScore + community_filter_boost,
+            result.score + weight * (evaluation.relevanceScore + community_filter_boost),
             result.score,
             len(evaluation.matchedTerms),
         )
 
     ranked = sorted(results, key=relevance, reverse=True)
     return [_with_peer_match_metadata(result, detected_topic) for result in ranked]
+
+
+def _drop_stale_posts(
+    results: Sequence[SemanticPostResult],
+) -> tuple[list[SemanticPostResult], int, str]:
+    """Remove posts the PeerLiv API no longer shows to members.
+
+    Returns the kept results, how many were removed, and how the check went: ``ok`` or
+    ``unavailable`` (the API could not be asked, so nothing was removed).
+    """
+    visible = fetch_visible_post_ids([result.post_id for result in results])
+    if visible is None:
+        logger.warning("post_visibility_check_unavailable candidates=%d", len(results))
+        return list(results), 0, "unavailable"
+    kept = [result for result in results if result.post_id in visible]
+    return kept, len(results) - len(kept), "ok"
+
+
+def _text_signature(value: str | None, length: int) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", re.sub(r"<[^>]+>", " ", value or "").lower()).strip()[:length]
+
+
+def _drop_duplicate_results(results: Sequence[SemanticPostResult]) -> list[SemanticPostResult]:
+    """Keep the best-ranked copy of each post.
+
+    Two results are the same post when they share a normalised title or the same opening text,
+    which catches reposts and copies whose title was edited. Results are expected in rank order,
+    so the first copy seen is the best one.
+    """
+    seen_titles: set[str] = set()
+    seen_openings: set[str] = set()
+    kept: list[SemanticPostResult] = []
+    for result in results:
+        title = _text_signature(result.title, 200)
+        opening = _text_signature(result.excerpt, 150)
+        if (title and title in seen_titles) or (opening and opening in seen_openings):
+            continue
+        if title:
+            seen_titles.add(title)
+        if opening:
+            seen_openings.add(opening)
+        kept.append(result)
+    return kept
 
 
 def _with_peer_match_metadata(

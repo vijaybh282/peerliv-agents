@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from app.schemas.chat import ConversationTurnContext
 from app.schemas.state import AgentState
+from shared.communities import KNOWN_COMMUNITY_SLUGS, canonical_slug, find_mentioned_community
 
 
 _MORE_SEARCH_RE = re.compile(
@@ -59,30 +60,6 @@ _SIMPLIFY_RE = re.compile(
     r"\b(simple|simpler|simply|plain|easier|rephrase|clarify|explain|what do you mean)\b",
     re.IGNORECASE,
 )
-
-_COMMUNITY_ALIASES = {
-    "acne": "skin-acne",
-    "acne skin": "skin-acne",
-    "acne-skin": "skin-acne",
-    "skin": "skin-acne",
-    "skin acne": "skin-acne",
-    "skin health": "skin-acne",
-    "skincare": "skin-acne",
-    "diabetes": "diabetes",
-    "blood sugar": "diabetes",
-    "glucose": "diabetes",
-    "pcos": "pcos",
-    "polycystic": "pcos",
-    "thyroid": "thyroid",
-    "mental health": "mental-health",
-    "anxiety": "mental-health",
-    "depression": "mental-health",
-    "heart": "heart-health",
-    "cardiac": "heart-health",
-    "weight": "weight-management",
-    "fitness": "fitness",
-    "nutrition": "nutrition",
-}
 
 
 @dataclass(frozen=True)
@@ -267,19 +244,23 @@ def _alternate_community_message(context: ConversationTurnContext) -> str:
 
 
 def _extract_community_id(message: str) -> str | None:
-    lowered = message.lower()
-    for phrase, community_id in _COMMUNITY_ALIASES.items():
-        if phrase in lowered:
-            return community_id
+    """The community a message asks to narrow the search to, if it names one that exists.
 
-    match = _COMMUNITY_FILTER_RE.search(lowered)
+    A phrase like "in the morning" matches the "in <words>" pattern but is not a community, so
+    the fallback only counts when the words are a known community (or an alias of one).
+    """
+    mentioned = find_mentioned_community(message)
+    if mentioned:
+        return mentioned
+
+    match = _COMMUNITY_FILTER_RE.search(message.lower())
     if not match:
         return None
 
     raw = match.group(1) or match.group(2) or ""
     raw = re.sub(r"\b(posts?|threads?|discussions?|community|category|please|now)\b", " ", raw)
-    raw = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
-    return raw or None
+    slug = canonical_slug(raw)
+    return slug if slug in KNOWN_COMMUNITY_SLUGS else None
 
 
 def _clean(value: str | None) -> str:
