@@ -14,6 +14,7 @@ from app.schemas.evals import (
     EvalRunStaticRequest,
     EvalRunStatus,
 )
+from shared.service_auth import check_service_token
 from app.services.evaluation_run_store import evaluation_run_store
 from app.services.evaluation_workbench import (
     build_import_summary,
@@ -25,9 +26,7 @@ router = APIRouter(prefix="/internal/evals/retrieval", tags=["internal-evals"])
 
 
 def _validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+    check_service_token(token, expected=settings.service_token, app_env=settings.app_env)
 
 
 @router.post("/import-preview")

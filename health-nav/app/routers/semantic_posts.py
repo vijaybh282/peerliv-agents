@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost
 from app.prototypes.trusted_knowledge.models import TrustedKnowledgeChunk
+from shared.service_auth import check_service_token
 
 router = APIRouter(prefix="/v1/experimental/posts", tags=["semantic-posts-prototype"])
 
@@ -73,10 +74,15 @@ class IndexTrustedKnowledgeRequest(BaseModel):
     batch_size: int = Field(default=500, ge=1, le=500)
 
 
-def _validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+def _validate_service_token(token: str | None, *, require_configured: bool = False) -> None:
+    # Endpoints that can recreate or bulk-rewrite a collection set require_configured,
+    # so they stay locked even in an environment that allows unauthenticated calls.
+    check_service_token(
+        token,
+        expected=settings.service_token,
+        app_env=settings.app_env,
+        require_configured=require_configured,
+    )
 
 
 @router.post("/search-semantic")
@@ -103,7 +109,7 @@ async def index_all_posts(
     request: IndexPostsRequest,
     x_service_token: str | None = Header(default=None),
 ) -> IndexPostsResponse:
-    _validate_service_token(x_service_token)
+    _validate_service_token(x_service_token, require_configured=True)
 
     from app.prototypes.semantic_posts.internal_api import fetch_indexable_posts
     from app.prototypes.semantic_posts.service import index_posts
@@ -194,7 +200,7 @@ async def index_trusted_knowledge(
     request: TrustedKnowledgeIndexRequest,
     x_service_token: str | None = Header(default=None),
 ) -> TrustedKnowledgeIndexResponse:
-    _validate_service_token(x_service_token)
+    _validate_service_token(x_service_token, require_configured=True)
 
     from app.prototypes.trusted_knowledge.service import (
         TrustedKnowledgeValidationError,
@@ -227,7 +233,7 @@ async def index_all_trusted_knowledge(
     request: IndexTrustedKnowledgeRequest,
     x_service_token: str | None = Header(default=None),
 ) -> IndexPostsResponse:
-    _validate_service_token(x_service_token)
+    _validate_service_token(x_service_token, require_configured=True)
 
     from app.prototypes.trusted_knowledge.internal_api import fetch_indexable_trusted_chunks
     from app.prototypes.trusted_knowledge.service import index_trusted_chunks

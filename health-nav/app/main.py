@@ -6,7 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header
 from fastapi.responses import JSONResponse, Response, StreamingResponse
 from dotenv import load_dotenv
 
@@ -21,6 +21,7 @@ load_dotenv()
 from app.config import settings
 from app.services.langsmith_tracing import configure_langsmith_environment
 from shared.observability import configure_azure_observability, install_fastapi_observability
+from shared.service_auth import check_service_token
 
 configure_langsmith_environment(settings)   # MUST run before workflow import
 configure_azure_observability("peerliv-health-nav")
@@ -142,9 +143,7 @@ except Exception as exc:  # pragma: no cover - dependency may be absent in local
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 def validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+    check_service_token(token, expected=settings.service_token, app_env=settings.app_env)
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────

@@ -36,7 +36,7 @@ async def fetch_indexable_posts(
 
     async with httpx.AsyncClient(
         timeout=30.0,
-        verify=False,
+        verify=settings.internal_api_verify_ssl,
         follow_redirects=True,
     ) as client:
         try:
@@ -54,7 +54,8 @@ async def fetch_indexable_posts(
                 "Could not connect to the PeerLiv .NET API at "
                 f"{settings.peerliv_api_base}. Start the API, verify "
                 f"{settings.peerliv_api_base}/health responds, or pass "
-                "--api-base with the reachable local API URL."
+                "--api-base with the reachable local API URL. For a self-signed "
+                "dev certificate set INTERNAL_API_VERIFY_SSL=false."
             ) from exc
         except httpx.ReadTimeout as exc:
             raise RuntimeError(
@@ -93,7 +94,7 @@ async def fetch_current_search(
 
     async with httpx.AsyncClient(
         timeout=15.0,
-        verify=False,
+        verify=settings.internal_api_verify_ssl,
         follow_redirects=True,
     ) as client:
         try:

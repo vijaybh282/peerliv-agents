@@ -15,7 +15,7 @@ class Settings:
     service_token:              str   = os.getenv("SERVICE_TOKEN", "")
     mcp_server_url:             str   = os.getenv("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token:          str   = os.getenv("MCP_SERVICE_TOKEN", "")
-    mcp_verify_ssl:             bool  = os.getenv("MCP_VERIFY_SSL", "false").lower() == "true"
+    mcp_verify_ssl:             bool  = os.getenv("MCP_VERIFY_SSL", "true").lower() != "false"
     peerliv_internal_api_token: str   = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
     peerliv_api_base:           str   = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
 

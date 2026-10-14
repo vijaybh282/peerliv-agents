@@ -4,7 +4,7 @@ import uuid
 from contextlib import asynccontextmanager
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header
 
 # ── Configure LangSmith BEFORE any LangChain imports ─────────────────────────
 # LangChain reads LANGCHAIN_TRACING_V2 and LANGCHAIN_API_KEY at import time.
@@ -13,6 +13,7 @@ from fastapi import FastAPI, Header, HTTPException
 from app.config import settings
 from app.services.langsmith_tracing import configure_langsmith_environment
 from shared.observability import configure_azure_observability, install_fastapi_observability
+from shared.service_auth import check_service_token
 
 configure_langsmith_environment(settings)
 configure_azure_observability("peerliv-moderation")
@@ -60,9 +61,7 @@ install_fastapi_observability(app, "peerliv-moderation")
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
 def validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+    check_service_token(token, expected=settings.service_token, app_env=settings.app_env)
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────

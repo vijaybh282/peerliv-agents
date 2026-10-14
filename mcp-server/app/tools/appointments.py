@@ -24,7 +24,9 @@ def _internal_headers() -> dict:
 def _http_client() -> httpx.AsyncClient:
     global _HTTP_CLIENT
     if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
-        _HTTP_CLIENT = httpx.AsyncClient(timeout=4.0, verify=False, follow_redirects=True)
+        _HTTP_CLIENT = httpx.AsyncClient(
+            timeout=4.0, verify=settings.internal_api_verify_ssl, follow_redirects=True
+        )
     return _HTTP_CLIENT
 
 
