@@ -22,6 +22,8 @@ class IndexablePost:
     visibility: str = "public"
     moderation_status: str = "approved"
     is_deleted: bool = False
+    # A short digest of the post's best active replies, supplied by the API only when asked for.
+    reply_text: str = ""
 
     @classmethod
     def from_api(cls, value: dict[str, Any]) -> "IndexablePost":
@@ -48,6 +50,7 @@ class IndexablePost:
             visibility=str(value.get("visibility") or "public").lower(),
             moderation_status=str(value.get("moderationStatus") or value.get("moderation_status") or "approved").lower(),
             is_deleted=bool(value.get("isDeleted") or value.get("is_deleted") or False),
+            reply_text=str(value.get("replyText") or value.get("reply_text") or ""),
         )
 
     @property

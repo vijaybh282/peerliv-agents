@@ -120,6 +120,11 @@ class Settings:
     # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
     # signal in case a larger index needs it. Re-run the benchmark before changing this.
     semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Also embed a short digest of each post's best active replies (never displayed, only used to
+    # find the post). Off until it has been measured with the retrieval benchmark on a set that has
+    # replies; the dev index has none. Turning it on changes every post's embedding text, so rebuild
+    # the index afterwards.
+    index_post_replies: bool = os.getenv("INDEX_POST_REPLIES", "false").lower() == "true"
     # Before showing posts, ask the PeerLiv API which of them are still visible, so a post that was
     # deleted, removed or unpublished after it was indexed is not quoted back to a member. If the
     # API cannot be reached the results are shown unchanged (a search outage is worse than a

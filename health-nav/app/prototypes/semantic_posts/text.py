@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost
 from app.prototypes.semantic_posts.plain_text import normalize_text
 
@@ -25,5 +26,10 @@ def build_post_embedding_text(post: IndexablePost) -> str:
     body = normalize_text(post.body or post.excerpt)
     if body:
         parts.append(f"Post: {body}")
+
+    # What people answered is part of what the post is about. Never shown, only used to find it.
+    replies = normalize_text(post.reply_text) if settings.index_post_replies else ""
+    if replies:
+        parts.append(f"Replies: {replies}")
 
     return "\n".join(parts)[:_MAX_EMBEDDING_TEXT_CHARS]

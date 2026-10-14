@@ -80,6 +80,7 @@ async def fetch_indexable_posts(
         "offset": offset,
         "postId": int(post_id) if post_id is not None and str(post_id).isdigit() else None,
         "afterPostId": after_post_id,
+        "includeReplies": settings.index_post_replies,
     }
 
     async with httpx.AsyncClient(

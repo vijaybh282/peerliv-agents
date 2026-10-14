@@ -1,7 +1,10 @@
 from __future__ import annotations
 
 import unittest
+from dataclasses import replace
+from unittest.mock import patch
 
+from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost, SemanticPostResult
 from app.prototypes.semantic_posts.plain_text import make_excerpt, normalize_text
 from app.prototypes.semantic_posts.text import build_post_embedding_text
@@ -64,6 +67,40 @@ class EmbeddingTextTests(unittest.TestCase):
 
     def test_html_never_reaches_the_embedding_input(self) -> None:
         self.assertNotIn("<", build_post_embedding_text(_post()))
+
+
+class ReplyTextTests(unittest.TestCase):
+    def _post_with_replies(self) -> IndexablePost:
+        return replace(_post(), reply_text="<p>Inositol helped my cycles</p> | Cutting sugar too")
+
+    def test_replies_are_not_embedded_by_default(self) -> None:
+        with patch.object(settings, "index_post_replies", False):
+            text = build_post_embedding_text(self._post_with_replies())
+
+        self.assertNotIn("Replies:", text)
+        self.assertNotIn("Cutting sugar", text)
+
+    def test_replies_are_embedded_as_plain_text_when_enabled(self) -> None:
+        with patch.object(settings, "index_post_replies", True):
+            text = build_post_embedding_text(self._post_with_replies())
+
+        self.assertIn("Replies: Inositol helped my cycles | Cutting sugar too", text)
+        self.assertNotIn("<", text)
+
+    def test_a_post_without_replies_is_unchanged_when_enabled(self) -> None:
+        with patch.object(settings, "index_post_replies", True):
+            self.assertNotIn("Replies:", build_post_embedding_text(_post()))
+
+    def test_the_api_field_is_read(self) -> None:
+        post = IndexablePost.from_api({"postId": "9", "title": "t", "replyText": "a reply"})
+
+        self.assertEqual("a reply", post.reply_text)
+
+    def test_reply_text_is_never_stored_for_display(self) -> None:
+        payload = self._post_with_replies().payload
+
+        self.assertNotIn("replyText", payload)
+        self.assertNotIn("Cutting sugar", str(payload))
 
 
 class StoredPayloadTests(unittest.TestCase):
