@@ -8,7 +8,11 @@ from app.config import settings
 from app.services.followups import requires_search_memory_follow_up, resolve_follow_up
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
-from app.services.use_cases import detect_priority_use_case, intent_for_use_case
+from app.services.use_cases import (
+    detect_priority_use_case,
+    intent_for_use_case,
+    is_peer_oriented_message,
+)
 from shared.cost.model_routing import route_for
 
 logger = logging.getLogger(__name__)
@@ -326,7 +330,7 @@ def _classify_simple_search_request(message: str | None) -> str | None:
         return None
 
     simple_search = re.match(
-        r"^(?:search|find|show)\s+(?:posts?|threads?|discussions?)\s+(?:about|on|for|from|by)\s+.{2,}$",
+        r"^(?:search|find|show)\s+(?:for\s+)?(?:me\s+)?(?:some\s+)?(?:posts?|threads?|discussions?)\s+(?:about|on|for|from|by)\s+.{2,}$",
         text,
         re.IGNORECASE,
     )
@@ -368,6 +372,8 @@ def _classify_health_education_request(message: str | None) -> str | None:
     if not text:
         return None
     if re.search(r"\b(search|find|show)\s+(posts?|discussions?|threads?)\b", text):
+        return None
+    if is_peer_oriented_message(text):
         return None
     if re.search(
         r"\b(what is|what are|what does .* mean|why does|why do|when to see|when should .* see|questions? to ask|what to track|how to prepare|doctor mean|hba1c|tsh|t3|t4|pcos|hypothyroidism|anxiety|panic attack|insulin resistance|ovulation|ssri)\b",

@@ -10,6 +10,7 @@ TOOL_POLICY: dict[str, set[str]] = {
     "get_unanswered_posts": {"engagement-agent"},
     "get_member_recent_posts": {"engagement-agent"},
     "get_member_notification_cooldown": {"engagement-agent"},
+    "get_appointment_context": {"health-nav-agent"},
 }
 
 

@@ -37,7 +37,7 @@ async def get_author_context(
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/moderation/author/{user_id}"
-    async with httpx.AsyncClient(timeout=8.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=8.0, verify=settings.internal_api_verify_ssl) as client:
         r = await client.get(
             url,
             headers={"x-service-token": settings.peerliv_internal_api_token},

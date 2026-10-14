@@ -18,8 +18,11 @@ class ClassificationResult(BaseModel):
     is_spam:              float = 0.0
     is_promotional:       float = 0.0
     is_harassment:        float = 0.0
+    is_sexual:            float = 0.0
+    is_violence:          float = 0.0
     is_medical_advice:    float = 0.0
     is_community_content: float = 0.0
+    content_safety_checked: bool = False
 
 
 class ModerationState(BaseModel):

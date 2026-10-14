@@ -1,15 +1,19 @@
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header
 from pydantic import BaseModel
 
 from app.config import settings
 from app.services.langsmith_tracing import configure_langsmith_environment
+from shared.observability import configure_azure_observability, install_fastapi_observability
+from shared.service_auth import check_service_token
 
 configure_langsmith_environment(settings)
+configure_azure_observability("peerliv-engagement")
 
 from run_job import run_once
 
 
 app = FastAPI(title="PeerLiv Engagement Agent")
+install_fastapi_observability(app, "peerliv-engagement")
 
 
 class MemberProfileUpsertRequest(BaseModel):
@@ -18,9 +22,7 @@ class MemberProfileUpsertRequest(BaseModel):
 
 
 def validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+    check_service_token(token, expected=settings.service_token, app_env=settings.app_env)
 
 
 @app.get("/v1/health")

@@ -5,6 +5,7 @@ from contextlib import nullcontext
 from typing import Any, Callable, Literal
 
 from app.config import settings as _default_settings
+from shared.observability_policy import langsmith_enabled_by_policy
 
 logger = logging.getLogger(__name__)
 
@@ -33,7 +34,9 @@ def configure_langsmith_environment(cfg=None) -> bool:
 
     s = cfg if cfg is not None else _default_settings
 
-    requested = _is_truthy(getattr(s, "langsmith_tracing", "false"))
+    requested = langsmith_enabled_by_policy(
+        _is_truthy(getattr(s, "langsmith_tracing", "false"))
+    )
     api_key   = (getattr(s, "langsmith_api_key",  None) or "").strip()
     endpoint  = (getattr(s, "langsmith_endpoint", None) or "").strip()
     enabled   = requested and bool(api_key)

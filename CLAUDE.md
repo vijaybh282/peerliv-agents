@@ -80,8 +80,8 @@ Conditional routing uses `add_conditional_edges(source, route_fn, {key: node})`.
 **engagement** workflow: `fetch_posts → process_posts → send → END`
 
 ### LLM Providers
-- **Primary:** Azure OpenAI (gpt-4o, text-embedding-3-small) via `langchain-openai`
-- **Fallback:** Anthropic Claude (claude-haiku-4-5) in the moderation agent via the `anthropic` SDK
+- **Primary:** Azure OpenAI (`gpt-5-mini` for moderation, plus the configured health-nav and embedding deployments) via `langchain-openai`
+- **Moderation safety layer:** Azure AI Content Safety runs before `gpt-5-mini`; unavailable safety analysis fails closed to human review
 - **Vector store:** Qdrant for semantic search (health-nav retrieval, engagement matching)
 
 ### Observability

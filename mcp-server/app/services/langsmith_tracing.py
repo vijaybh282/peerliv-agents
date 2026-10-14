@@ -7,6 +7,7 @@ from functools import wraps
 from typing import Any, Callable
 
 from app.config import settings as _default_settings
+from shared.observability_policy import langsmith_enabled_by_policy
 
 try:
     from langsmith import traceable as _langsmith_traceable
@@ -26,7 +27,9 @@ def configure_langsmith_environment(cfg: Any = None) -> bool:
     global _missing_config_warned
 
     s = cfg if cfg is not None else _default_settings
-    requested = _is_truthy(getattr(s, "langsmith_tracing", "false"))
+    requested = langsmith_enabled_by_policy(
+        _is_truthy(getattr(s, "langsmith_tracing", "false"))
+    )
     api_key = (getattr(s, "langsmith_api_key", "") or "").strip()
     project = (getattr(s, "langsmith_project", "") or "").strip()
     endpoint = (getattr(s, "langsmith_endpoint", "") or "").strip()

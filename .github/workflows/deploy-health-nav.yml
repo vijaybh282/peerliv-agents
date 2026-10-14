@@ -6,6 +6,7 @@ on:
     paths:
       - 'health-nav/**'    # only trigger on health-nav changes
       - 'shared/**'        # shared changes affect both agents
+      - 'scripts/configure_dev_azure_observability.sh'
   workflow_dispatch:
 
 env:
@@ -67,6 +68,10 @@ jobs:
             --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-health-nav:${{ github.sha }} \
             --set-env-vars INCREMENTAL_POST_INDEXER_ENABLED=false \
             $SCALE_ARGS
+
+      - name: Configure dev Azure observability
+        if: github.ref_name == 'dev'
+        run: bash scripts/configure_dev_azure_observability.sh "${{ env.CONTAINER_APP }}" peerliv-health-nav
 
       - name: Verify deployment
         run: |

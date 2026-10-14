@@ -9,6 +9,11 @@ on:
 jobs:
   ai-evals:
     runs-on: ubuntu-latest
+    # Required for the job to see the "dev" environment's secrets
+    # (PEERLIV_API_BASE_URL, PEERLIV_INTERNAL_API_KEY, MCP_SERVER_URL,
+    # MCP_SERVICE_TOKEN) -- without this, ${{ secrets.* }} below silently
+    # resolves to empty strings even though the secrets exist.
+    environment: dev
 
     defaults:
       run:
@@ -21,6 +26,8 @@ jobs:
       AZURE_OPENAI_API_VERSION: ${{ secrets.AZURE_OPENAI_API_VERSION }}
       AZURE_OPENAI_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_DEPLOYMENT }}
       AZURE_OPENAI_MODEL: ${{ secrets.AZURE_OPENAI_MODEL }}
+      AZURE_OPENAI_EMBEDDING_DEPLOYMENT: ${{ secrets.AZURE_OPENAI_EMBEDDING_DEPLOYMENT }}
+      AZURE_OPENAI_EMBEDDING_MODEL: ${{ secrets.AZURE_OPENAI_EMBEDDING_MODEL }}
       DEEPEVAL_JUDGE_MODEL: ${{ secrets.DEEPEVAL_JUDGE_MODEL }}
       CONFIDENT_API_KEY: ${{ secrets.CONFIDENT_API_KEY }}
       DEEPEVAL_TELEMETRY_OPT_OUT: "true"
@@ -30,6 +37,13 @@ jobs:
       PEERLIV_INTERNAL_API_TOKEN: ${{ secrets.PEERLIV_INTERNAL_API_KEY }}
       MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
       MCP_SERVICE_TOKEN: ${{ secrets.MCP_SERVICE_TOKEN }}
+      QDRANT_URL: ${{ secrets.QDRANT_URL }}
+      QDRANT_API_KEY: ${{ secrets.QDRANT_API_KEY }}
+      QDRANT_POSTS_COLLECTION: peerliv_peer_posts
+      APP_ENV: dev
+      AZURE_OBSERVABILITY_ENABLED: "true"
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
+      PEERLIV_TRACE_CONTENT_ENABLED: "false"
 
     steps:
       - name: Checkout
@@ -111,3 +125,12 @@ jobs:
         with:
           name: peerliv-ai-eval-reports
           path: health-nav/reports/
+
+      - name: Publish aggregate eval telemetry to Azure Monitor
+        if: always()
+        run: |
+          python ../scripts/publish_eval_telemetry.py \
+            --suite ci \
+            --report reports/deterministic/agent_eval_results.json \
+            --report reports/ragas/retrieval_deterministic_results.json \
+            --report reports/rubrics/rubric_eval_results.json

@@ -5,8 +5,10 @@ from app.config import settings
 from app.fastmcp_compat import build_mcp_app
 
 from app.services.langsmith_tracing import configure_langsmith_environment
+from shared.observability import configure_azure_observability, install_fastapi_observability
 
 configure_langsmith_environment(settings)
+configure_azure_observability("peerliv-mcp-server")
 
 logging.basicConfig(
     level=logging.INFO,
@@ -31,6 +33,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="PeerLiv MCP Server", lifespan=lifespan)
+install_fastapi_observability(app, "peerliv-mcp-server")
 
 
 @app.get("/v1/health")

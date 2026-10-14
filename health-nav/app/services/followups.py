@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from app.schemas.chat import ConversationTurnContext
 from app.schemas.state import AgentState
+from shared.communities import KNOWN_COMMUNITY_SLUGS, canonical_slug, find_mentioned_community
 
 
 _MORE_SEARCH_RE = re.compile(
@@ -41,34 +42,24 @@ _WHY_RE = re.compile(r"\b(why|how come|reason)\b", re.IGNORECASE)
 _ANOTHER_RE = re.compile(r"\b(another|different|alternative|else|other|suitable)\b", re.IGNORECASE)
 _COMPARE_RE = re.compile(r"\b(compare|difference|versus|vs\.?|which one)\b", re.IGNORECASE)
 _TAGS_RE = re.compile(r"\b(tags?|topics?|labels?)\b", re.IGNORECASE)
+# Used only to decide that a message *needs* earlier search results. Deliberately
+# narrower than _MORE_SEARCH_RE: "find/show/get/give ... posts" is how a brand-new
+# search is phrased, so those verbs must not count as a reference to a prior search.
+_MORE_FOLLOW_UP_RE = re.compile(
+    r"\b(more|another|similar)\b.*\b(more|similar|like that|results?|posts?|threads?|discussions?)\b|"
+    r"^\s*(show\s+)?more(\s+like\s+that)?\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
+# A message that is nothing but a community filter ("only in PCOS", "diabetes only").
+_COMMUNITY_REFINEMENT_ONLY_RE = re.compile(
+    r"^\s*(?:(?:only|just)\s+)?(?:in|within|under|from)\s+[a-z][a-z0-9 -]{1,40}\s*[?.!]?\s*$|"
+    r"^\s*[a-z][a-z0-9 -]{1,40}\s+only\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
 _SIMPLIFY_RE = re.compile(
     r"\b(simple|simpler|simply|plain|easier|rephrase|clarify|explain|what do you mean)\b",
     re.IGNORECASE,
 )
-
-_COMMUNITY_ALIASES = {
-    "acne": "skin-acne",
-    "acne skin": "skin-acne",
-    "acne-skin": "skin-acne",
-    "skin": "skin-acne",
-    "skin acne": "skin-acne",
-    "skin health": "skin-acne",
-    "skincare": "skin-acne",
-    "diabetes": "diabetes",
-    "blood sugar": "diabetes",
-    "glucose": "diabetes",
-    "pcos": "pcos",
-    "polycystic": "pcos",
-    "thyroid": "thyroid",
-    "mental health": "mental-health",
-    "anxiety": "mental-health",
-    "depression": "mental-health",
-    "heart": "heart-health",
-    "cardiac": "heart-health",
-    "weight": "weight-management",
-    "fitness": "fitness",
-    "nutrition": "nutrition",
-}
 
 
 @dataclass(frozen=True)
@@ -198,12 +189,15 @@ def requires_search_memory_follow_up(message: str | None) -> bool:
     if not cleaned:
         return False
 
+    # Without conversation memory, only messages that refer back to earlier results
+    # qualify. A fresh question that merely names a condition ("I was just diagnosed
+    # with diabetes...") is not a follow-up and must reach intent/use-case detection.
     return bool(
         _SUMMARIZE_SEARCH_RE.search(cleaned)
         or _EXPLAIN_RESULTS_RE.search(cleaned)
         or _SEARCH_RELATED_RE.search(cleaned)
-        or _MORE_SEARCH_RE.search(cleaned)
-        or _extract_community_id(cleaned)
+        or _MORE_FOLLOW_UP_RE.search(cleaned)
+        or _COMMUNITY_REFINEMENT_ONLY_RE.match(cleaned)
     )
 
 
@@ -250,19 +244,23 @@ def _alternate_community_message(context: ConversationTurnContext) -> str:
 
 
 def _extract_community_id(message: str) -> str | None:
-    lowered = message.lower()
-    for phrase, community_id in _COMMUNITY_ALIASES.items():
-        if phrase in lowered:
-            return community_id
+    """The community a message asks to narrow the search to, if it names one that exists.
 
-    match = _COMMUNITY_FILTER_RE.search(lowered)
+    A phrase like "in the morning" matches the "in <words>" pattern but is not a community, so
+    the fallback only counts when the words are a known community (or an alias of one).
+    """
+    mentioned = find_mentioned_community(message)
+    if mentioned:
+        return mentioned
+
+    match = _COMMUNITY_FILTER_RE.search(message.lower())
     if not match:
         return None
 
     raw = match.group(1) or match.group(2) or ""
     raw = re.sub(r"\b(posts?|threads?|discussions?|community|category|please|now)\b", " ", raw)
-    raw = re.sub(r"[^a-z0-9]+", "-", raw.strip().lower()).strip("-")
-    return raw or None
+    slug = canonical_slug(raw)
+    return slug if slug in KNOWN_COMMUNITY_SLUGS else None
 
 
 def _clean(value: str | None) -> str:

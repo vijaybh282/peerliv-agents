@@ -61,7 +61,9 @@ async def persist_agent_trace(
     }
 
     try:
-        async with httpx.AsyncClient(timeout=2.0, verify=False) as client:
+        async with httpx.AsyncClient(
+            timeout=2.0, verify=settings.internal_api_verify_ssl
+        ) as client:
             response = await client.post(url, json=payload, headers=headers)
             response.raise_for_status()
     except Exception as exc:

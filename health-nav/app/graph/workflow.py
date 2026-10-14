@@ -7,6 +7,7 @@ from app.nodes.safety import safety_check
 from app.nodes.classify import classify_intent
 from app.nodes.handlers import handle_intent
 from app.nodes.output_safety import output_safety_check
+from app.services.query_language import prepare_message
 from app.services.langsmith_tracing import (
     TraceKind,
     build_langsmith_config,
@@ -77,24 +78,30 @@ async def run_workflow(
     langsmith_tags: list[str] | None = None,
     langsmith_metadata: dict | None = None,
 ) -> AgentState:
-    initial_state = AgentState(
-        request=request,
-        trace_id=trace_id or uuid.uuid4().hex[:12],
-        effective_message=request.message,
-        effective_community_id=request.community_id,
-        memory_loaded=request.recent_context is not None,
-        memory_source=_memory_source(request),
-        previous_intent=(
-            request.recent_context.previous_intent or request.recent_context.intent
-            if request.recent_context
-            else None
-        ),
-        previous_trace_id=request.recent_context.trace_id if request.recent_context else None,
-    )
-
     token_collector = TokenUsageCallback()
     token_context = set_current_token_collector(token_collector)
     try:
+        # A message in another script is translated once here, so the safety check, intent rules,
+        # search and templates all run on English. Counted in the same token usage as the rest.
+        language = await prepare_message(request.message)
+        if language.translated:
+            request = request.model_copy(update={"message": language.text})
+        initial_state = AgentState(
+            request=request,
+            trace_id=trace_id or uuid.uuid4().hex[:12],
+            effective_message=request.message,
+            original_message=language.original,
+            source_script=language.script,
+            effective_community_id=request.community_id,
+            memory_loaded=request.recent_context is not None,
+            memory_source=_memory_source(request),
+            previous_intent=(
+                request.recent_context.previous_intent or request.recent_context.intent
+                if request.recent_context
+                else None
+            ),
+            previous_trace_id=request.recent_context.trace_id if request.recent_context else None,
+        )
         with langsmith_run_context(langsmith_trace_kind):
             result = await compiled_graph.ainvoke(
                 initial_state,

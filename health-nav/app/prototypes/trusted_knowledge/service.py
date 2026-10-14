@@ -21,6 +21,19 @@ from app.prototypes.trusted_knowledge.qdrant_store import (
     upsert_chunks,
 )
 from app.prototypes.trusted_knowledge.text import build_trusted_embedding_text
+from app.services.red_flags import find_red_flag, is_crisis
+from shared.communities import find_mentioned_community
+
+# Re-ranking adds small boosts to cosine similarity (0 to 1), so a clearly closer article is not
+# outranked by one that merely shares words or a category with the question. These were once
+# whole points per matched word, which made cosine nearly irrelevant.
+_TERM_BOOST = 0.01
+_TITLE_TERM_BOOST = 0.02
+_TERM_MATCH_CAP = 5
+_CONDITION_BOOST = 0.08
+_CATEGORY_BOOST = 0.05
+_SAFETY_CATEGORY_BOOST = 0.15
+_SAFETY_CATEGORIES = frozenset({"red_flags", "crisis_resource"})
 
 
 @dataclass(frozen=True)
@@ -31,6 +44,8 @@ class TrustedKnowledgeDiagnostics:
     candidate_count: int = 0
     final_count: int = 0
     stale_or_expired_count: int = 0
+    below_threshold_count: int = 0
+    min_score: float = 0.0
     rejected_count: int = 0
     rejection_reasons: tuple[str, ...] = ()
     categories: tuple[str, ...] = ()
@@ -46,6 +61,8 @@ class TrustedKnowledgeDiagnostics:
             "candidateCount": self.candidate_count,
             "finalCount": self.final_count,
             "staleOrExpiredCount": self.stale_or_expired_count,
+            "belowThresholdCount": self.below_threshold_count,
+            "minScore": self.min_score,
             "rejectedCount": self.rejected_count,
             "rejectionReasons": list(self.rejection_reasons),
             "categories": list(self.categories),
@@ -78,18 +95,27 @@ def index_trusted_chunks(
     *,
     recreate_collection: bool = False,
     collection_name: str | None = None,
+    skip_invalid: bool = False,
 ) -> dict[str, Any]:
+    """Index approved chunks.
+
+    By default a single invalid chunk rejects the whole call, which is right for an explicit
+    request that names its chunks. A bulk rebuild passes ``skip_invalid=True`` so one bad chunk is
+    quarantined (left out of the index and reported in ``rejected``) instead of blocking every
+    other chunk from being indexed.
+    """
     rejected = validate_trusted_chunks(chunks)
-    if rejected:
+    if rejected and not skip_invalid:
         raise TrustedKnowledgeValidationError(rejected)
 
-    indexable_chunks = list(chunks)
+    indexable_chunks = [chunk for chunk in chunks if not chunk.validation_errors]
     if not indexable_chunks:
         return {
             "collection": collection_name or settings.qdrant_trusted_knowledge_collection,
             "indexed": 0,
-            "skipped": 0,
+            "skipped": len(chunks),
             "vectorSize": 0,
+            "rejected": rejected,
         }
 
     vectors = embed_documents([build_trusted_embedding_text(chunk) for chunk in indexable_chunks])
@@ -97,8 +123,9 @@ def index_trusted_chunks(
         return {
             "collection": collection_name or settings.qdrant_trusted_knowledge_collection,
             "indexed": 0,
-            "skipped": 0,
+            "skipped": len(chunks),
             "vectorSize": 0,
+            "rejected": rejected,
         }
 
     vector_size = len(vectors[0])
@@ -113,6 +140,7 @@ def index_trusted_chunks(
         "indexed": indexed,
         "skipped": len(chunks) - indexed,
         "vectorSize": vector_size,
+        "rejected": rejected,
     }
 
 
@@ -138,7 +166,11 @@ def trusted_search_with_diagnostics(
     clean_query = normalize_text(query)
     final_top_k = top_k or effective_trusted_top_k()
     candidates_k = candidate_top_k or settings.rag_trusted_knowledge_candidate_top_k
-    selected_categories = tuple(categories or infer_trusted_categories(clean_query))
+    # Categories inferred from the wording only nudge the ranking. A hard filter on a guess hides
+    # the right article whenever the wording does not match, so only categories the caller named
+    # explicitly restrict the search.
+    required_categories = tuple(categories or ())
+    selected_categories = required_categories or tuple(infer_trusted_categories(clean_query))
     if not clean_query or not settings.rag_trusted_knowledge_enabled:
         return TrustedKnowledgeSearchResponse(
             items=[],
@@ -149,7 +181,21 @@ def trusted_search_with_diagnostics(
         )
 
     embedding_started_at = time.perf_counter()
-    query_vector = embed_query(clean_query)
+    try:
+        query_vector = embed_query(clean_query)
+    except Exception as exc:
+        # An embedding outage must be reported as "unavailable" in diagnostics, not
+        # raised through the chat workflow or mistaken for "no approved article".
+        return TrustedKnowledgeSearchResponse(
+            items=[],
+            diagnostics=TrustedKnowledgeDiagnostics(
+                collection=collection_name or settings.qdrant_trusted_knowledge_collection,
+                embedding_ms=round((time.perf_counter() - embedding_started_at) * 1000),
+                categories=selected_categories,
+                error_type=type(exc).__name__,
+                fallback_reason=str(exc)[:300],
+            ),
+        )
     embedding_ms = round((time.perf_counter() - embedding_started_at) * 1000)
 
     qdrant_started_at = time.perf_counter()
@@ -157,7 +203,7 @@ def trusted_search_with_diagnostics(
         candidates = search_chunks(
             query_vector=query_vector,
             top_k=max(candidates_k, final_top_k),
-            categories=selected_categories,
+            categories=required_categories,
             collection_name=collection_name,
         )
         qdrant_ms = round((time.perf_counter() - qdrant_started_at) * 1000)
@@ -175,10 +221,15 @@ def trusted_search_with_diagnostics(
             ),
         )
 
-    stale_count = sum(1 for item in candidates if item.is_refresh_expired or item.deprecated_at_utc)
+    # Qdrant always returns its nearest neighbours, so without a floor an unrelated question would
+    # be answered with whichever approved article happens to be closest.
+    floor = settings.rag_trusted_min_score
+    relevant = [item for item in candidates if floor <= 0 or item.score >= floor]
+    below_threshold = len(candidates) - len(relevant)
+    stale_count = sum(1 for item in relevant if item.is_refresh_expired or item.deprecated_at_utc)
     usable = [
         item
-        for item in candidates
+        for item in relevant
         if item.review_status == "approved"
         and not item.deprecated_at_utc
         and (not settings.rag_trusted_enforce_refresh_date or not item.is_refresh_expired)
@@ -194,6 +245,8 @@ def trusted_search_with_diagnostics(
             candidate_count=len(candidates),
             final_count=len(items),
             stale_or_expired_count=stale_count,
+            below_threshold_count=below_threshold,
+            min_score=floor,
             categories=selected_categories,
         ),
     )
@@ -239,6 +292,7 @@ def _rerank_trusted_results(
 ) -> list[TrustedKnowledgeResult]:
     normalized_query = normalize_text(query).lower()
     terms = [term for term in re.findall(r"[a-z0-9]+", normalized_query) if len(term) >= 3]
+    query_condition = find_mentioned_community(normalized_query)
 
     def score(result: TrustedKnowledgeResult) -> tuple[float, float]:
         haystack = normalize_text(
@@ -246,18 +300,21 @@ def _rerank_trusted_results(
         ).lower()
         matched_terms = tuple(term for term in terms if term in haystack)
         title_match = sum(1 for term in terms if term in normalize_text(result.title).lower())
-        condition_match = sum(1 for term in terms if term in normalize_text(result.condition).lower())
-        category_boost = 3 if result.category in categories else 0
-        safety_boost = 6 if result.category in {"red_flags", "crisis_resource"} else 0
-        trust_boost = 2 if result.trust_level in {"trusted_education", "safety_routing"} else 0
+        # The article is about the condition the question names (diabetes, thyroid, ...).
+        condition_boost = (
+            _CONDITION_BOOST
+            if query_condition and find_mentioned_community(f"{result.condition} {result.title}") == query_condition
+            else 0.0
+        )
+        category_boost = _CATEGORY_BOOST if result.category in categories else 0.0
+        if result.category in _SAFETY_CATEGORIES and result.category in categories:
+            category_boost = _SAFETY_CATEGORY_BOOST
         rerank = (
             result.score
-            + len(matched_terms) * 2
-            + title_match * 2
-            + condition_match * 2
+            + min(len(matched_terms), _TERM_MATCH_CAP) * _TERM_BOOST
+            + min(title_match, _TERM_MATCH_CAP) * _TITLE_TERM_BOOST
+            + condition_boost
             + category_boost
-            + safety_boost
-            + trust_boost
         )
         return (rerank, result.score)
 
@@ -287,10 +344,14 @@ def _with_match_metadata(
 
 
 def _is_red_flag_query(text: str) -> bool:
+    """Whether to also search the red-flag and crisis categories.
+
+    This is broader than the safety gate on purpose: it only decides which categories are
+    searched, so a bare "stroke" is a reason to look at red-flag content, not to route away.
+    The term lists themselves are shared with the gate (app/services/red_flags.py).
+    """
     return bool(
-        re.search(
-            r"\b(chest pain|cannot breathe|can't breathe|breathing difficulty|stroke|face droop|severe allergic|anaphylaxis|suicidal|harm myself|kill myself|very high blood sugar|very low blood sugar|confusion and sweating)\b",
-            text,
-            re.IGNORECASE,
-        )
+        find_red_flag(text)
+        or is_crisis(text)
+        or re.search(r"\bstroke\b", text, re.IGNORECASE)
     )

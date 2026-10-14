@@ -15,9 +15,12 @@ class Settings:
     service_token: str = os.getenv("SERVICE_TOKEN", "")
     mcp_server_url: str = os.getenv("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = os.getenv("MCP_SERVICE_TOKEN", "")
-    mcp_verify_ssl: bool = os.getenv("MCP_VERIFY_SSL", "false").lower() == "true"
+    mcp_verify_ssl: bool = os.getenv("MCP_VERIFY_SSL", "true").lower() != "false"
     peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
     peerliv_api_base: str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
+    # Calls to the .NET API carry PEERLIV_INTERNAL_API_TOKEN, so TLS is verified by default.
+    # Set INTERNAL_API_VERIFY_SSL=false only for a local API using a self-signed dev certificate.
+    internal_api_verify_ssl: bool = os.getenv("INTERNAL_API_VERIFY_SSL", "true").lower() != "false"
 
     azure_openai_endpoint: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
     azure_openai_api_key: str = os.getenv("AZURE_OPENAI_API_KEY", "")
@@ -63,6 +66,9 @@ class Settings:
         os.getenv("RAG_TRUSTED_KNOWLEDGE_COLLECTION", "peerliv_trusted_knowledge"),
     )
     qdrant_timeout_seconds: float = float(os.getenv("QDRANT_TIMEOUT_SECONDS", "2.0"))
+    # Index writes (bulk upserts, collection setup) take far longer than a search, so they
+    # get their own client rather than sharing the 2 second interactive timeout.
+    qdrant_indexing_timeout_seconds: float = float(os.getenv("QDRANT_INDEXING_TIMEOUT_SECONDS", "30.0"))
     search_posts_timeout_seconds: float = float(
         os.getenv("SEARCH_POSTS_TIMEOUT_SECONDS", "15.0")
     )
@@ -85,22 +91,71 @@ class Settings:
     hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))
     hybrid_final_top_k: int = int(os.getenv("HYBRID_FINAL_TOP_K", "5"))
     hybrid_search_rrf_k: int = int(os.getenv("HYBRID_SEARCH_RRF_K", "60"))
+    # Hybrid search is off by default and, on the draft golden set (evals/retrieval), does not beat
+    # semantic search alone: MRR 0.945 semantic only, 0.945 at 0.10/0.90 and 0.20/0.80, 0.939 at
+    # 0.35/0.65 and 0.936 at 0.50/0.50. A heavier keyword share only hurts, so if it is enabled keep
+    # the keyword weight small. Re-run the benchmark with --mode hybrid before changing these.
     hybrid_search_keyword_weight: float = float(
-        os.getenv("HYBRID_SEARCH_KEYWORD_WEIGHT", "0.35")
+        os.getenv("HYBRID_SEARCH_KEYWORD_WEIGHT", "0.20")
     )
     hybrid_search_qdrant_weight: float = float(
-        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", os.getenv("HYBRID_SEARCH_SEMANTIC_WEIGHT", "0.65"))
+        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", os.getenv("HYBRID_SEARCH_SEMANTIC_WEIGHT", "0.80"))
     )
     hybrid_search_min_keyword_score: float = float(
         os.getenv("HYBRID_SEARCH_MIN_KEYWORD_SCORE", "0.0")
     )
-    semantic_candidate_top_k: int = int(os.getenv("SEMANTIC_CANDIDATE_TOP_K", "20"))
     semantic_final_top_k: int = int(os.getenv("SEMANTIC_FINAL_TOP_K", "5"))
+    # Relevance floor on raw cosine similarity. Qdrant always returns its nearest
+    # neighbours, so without a floor an unrelated query still gets results. 0.30 sits
+    # above the scores unrelated queries produced in the checked-in comparison report
+    # (about 0.22-0.26) and below the top hit of every on-topic query (0.43+). Tune it
+    # on a labelled set; 0 disables the gate.
+    semantic_min_score: float = float(os.getenv("SEMANTIC_MIN_SCORE", "0.30"))
+    # How much the hand-written topic-map score counts next to cosine similarity when ordering
+    # results: rank key = cosine + weight * topic score. 0 orders by cosine alone. The topic score
+    # is a small integer (a few points per matched term), so a large weight such as 1000 makes it
+    # decide the order and use cosine only to break ties, which was the original behaviour.
+    # The default 0.01 lets the topic score nudge close calls without overriding similarity. On the
+    # 64-case draft golden set (evals/retrieval) MRR was 0.68 at 1000, 0.93 at 0.02, 0.96 at 0.01
+    # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
+    # signal in case a larger index needs it. Re-run the benchmark before changing this.
+    semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Translate messages written mostly in a non-Latin script (Devanagari, Telugu, Tamil, ...) to
+    # English before the workflow runs, with one model call. Without it such questions find nothing
+    # (see app/services/query_language.py). Romanised text is never translated. A failure falls back
+    # to the original text.
+    query_translation_enabled: bool = os.getenv("QUERY_TRANSLATION_ENABLED", "true").lower() != "false"
+    # Also embed a short digest of each post's best active replies (never displayed, only used to
+    # find the post). Measured on the dev index (44 of 56 posts have replies, 11 queries written
+    # about reply-only content): no gain (MRR 0.864 either way) and a slight loss on paraphrase
+    # queries (1.000 to 0.988), so it is off. Worth re-testing on a larger index. Turning it on
+    # changes every post's embedding text, so rebuild the index afterwards.
+    index_post_replies: bool = os.getenv("INDEX_POST_REPLIES", "false").lower() == "true"
+    # Before showing posts, ask the PeerLiv API which of them are still visible, so a post that was
+    # deleted, removed or unpublished after it was indexed is not quoted back to a member. If the
+    # API cannot be reached the results are shown unchanged (a search outage is worse than a
+    # briefly stale hit).
+    semantic_validate_posts: bool = os.getenv("SEMANTIC_VALIDATE_POSTS", "true").lower() != "false"
+    post_visibility_timeout_seconds: float = float(os.getenv("POST_VISIBILITY_TIMEOUT_SECONDS", "2.0"))
+    # Ask the chat model to reorder the closest candidates. One extra model call per search. On the
+    # draft golden set (evals/retrieval) it raised MRR from 0.945 to 0.966 (mostly on the hard
+    # queries) but took the median search from about 0.6 s to 2.4 s, so it is off. Re-run the
+    # benchmark with --llm-rerank before enabling it.
+    semantic_llm_rerank_enabled: bool = os.getenv("SEMANTIC_LLM_RERANK_ENABLED", "false").lower() == "true"
+    semantic_llm_rerank_candidates: int = int(os.getenv("SEMANTIC_LLM_RERANK_CANDIDATES", "8"))
+    # Show a post once even if the index holds copies of it (reposts, edited duplicates).
+    semantic_dedupe_results: bool = os.getenv("SEMANTIC_DEDUPE_RESULTS", "true").lower() != "false"
 
-    rag_mode_default: str = os.getenv("RAG_MODE_DEFAULT", "dual_trusted_peer")
+    # Every RAG_* setting below is read by the code. Do not add a switch for behaviour
+    # that has no implementation behind it. The following is fixed in code on purpose
+    # and has no flag: deterministic re-ranking (no LLM reranker), peer posts and
+    # approved knowledge kept in separate answer sections, sources and "why matched"
+    # shown, a safety note on education answers, retrieval skipped for red flags, only
+    # approved knowledge retrieved, and no diagnosis, dosage or lab interpretation. See
+    # app/nodes/handlers.py, app/nodes/safety.py and
+    # app/prototypes/trusted_knowledge/models.py.
     rag_peer_posts_enabled: bool = os.getenv("RAG_PEER_POSTS_ENABLED", "true").lower() == "true"
     rag_peer_posts_top_k: int = int(os.getenv("RAG_PEER_POSTS_TOP_K", "5"))
-    rag_peer_posts_candidate_top_k: int = int(os.getenv("RAG_PEER_POSTS_CANDIDATE_TOP_K", "20"))
     rag_trusted_knowledge_enabled: bool = (
         os.getenv("RAG_TRUSTED_KNOWLEDGE_ENABLED", "true").lower() == "true"
     )
@@ -108,30 +163,14 @@ class Settings:
     rag_trusted_knowledge_candidate_top_k: int = int(
         os.getenv("RAG_TRUSTED_KNOWLEDGE_CANDIDATE_TOP_K", "20")
     )
-    rag_trusted_require_approved_review: bool = (
-        os.getenv("RAG_TRUSTED_REQUIRE_APPROVED_REVIEW", "true").lower() == "true"
-    )
+    # Relevance floor on cosine similarity for approved knowledge, like SEMANTIC_MIN_SCORE for
+    # posts. There is no approved content yet to calibrate it on, so it starts at the same value;
+    # re-check it with a labelled set once clinicians have authored articles. 0 disables it.
+    rag_trusted_min_score: float = float(os.getenv("RAG_TRUSTED_MIN_SCORE", "0.30"))
     rag_trusted_enforce_refresh_date: bool = (
         os.getenv("RAG_TRUSTED_ENFORCE_REFRESH_DATE", "true").lower() == "true"
     )
-    rag_reranking_mode: str = os.getenv("RAG_RERANKING_MODE", "deterministic")
-    rag_enable_llm_reranker: bool = os.getenv("RAG_ENABLE_LLM_RERANKER", "false").lower() == "true"
-    rag_separate_peer_and_trusted_sections: bool = (
-        os.getenv("RAG_SEPARATE_PEER_AND_TRUSTED_SECTIONS", "true").lower() == "true"
-    )
-    rag_show_sources: bool = os.getenv("RAG_SHOW_SOURCES", "true").lower() == "true"
-    rag_show_why_matched: bool = os.getenv("RAG_SHOW_WHY_MATCHED", "true").lower() == "true"
-    rag_include_safety_note: bool = os.getenv("RAG_INCLUDE_SAFETY_NOTE", "true").lower() == "true"
-    rag_skip_retrieval_on_red_flag: bool = (
-        os.getenv("RAG_SKIP_RETRIEVAL_ON_RED_FLAG", "true").lower() == "true"
-    )
-    rag_prohibit_diagnosis: bool = os.getenv("RAG_PROHIBIT_DIAGNOSIS", "true").lower() == "true"
-    rag_prohibit_dosage_advice: bool = (
-        os.getenv("RAG_PROHIBIT_DOSAGE_ADVICE", "true").lower() == "true"
-    )
-    rag_prohibit_personal_lab_interpretation: bool = (
-        os.getenv("RAG_PROHIBIT_PERSONAL_LAB_INTERPRETATION", "true").lower() == "true"
-    )
+    # Operator switch that lowers top-k to cut cost (peer 3, trusted 2).
     rag_hard_budget_exceeded: bool = os.getenv("RAG_HARD_BUDGET_EXCEEDED", "false").lower() == "true"
 
     semantic_response_cache_enabled: bool = (
@@ -147,7 +186,9 @@ class Settings:
     semantic_response_cache_ttl_seconds: int = int(
         os.getenv("SEMANTIC_RESPONSE_CACHE_TTL_SECONDS", str(7 * 24 * 60 * 60))
     )
-    trusted_kb_version: str = os.getenv("TRUSTED_KB_VERSION", "dev")
+    # Empty means derive the version from the approved content (see trusted_knowledge/kb_version.py),
+    # so cached answers are dropped when an article changes. Set it only to pin or force a purge.
+    trusted_kb_version: str = os.getenv("TRUSTED_KB_VERSION", "")
 
 
 settings = Settings()

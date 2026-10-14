@@ -58,6 +58,21 @@ class LangSmithTracingTests(unittest.TestCase):
         self.assertEqual("false", os.environ["LANGSMITH_TRACING"])
         self.assertEqual("false", os.environ["LANGSMITH_TRACING_V2"])
 
+    def test_azure_mode_suppresses_langsmith_with_api_key(self) -> None:
+        settings.langsmith_tracing = "true"
+        settings.langsmith_api_key = "test-key"
+        settings.langsmith_runtime_project = "peerliv-agent-test"
+
+        with unittest.mock.patch.dict(
+            os.environ,
+            {"PEERLIV_OBSERVABILITY_MODE": "azure"},
+            clear=True,
+        ):
+            enabled = configure_langsmith_environment()
+            self.assertEqual("false", os.environ["LANGSMITH_TRACING"])
+
+        self.assertFalse(enabled)
+
     def test_builds_langsmith_config_with_safe_metadata(self) -> None:
         settings.app_env = "test"
         settings.langsmith_tracing = "true"

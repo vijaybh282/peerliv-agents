@@ -4,7 +4,7 @@ import asyncio
 import logging
 from datetime import date
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
 from app.config import settings
@@ -13,6 +13,7 @@ from shared.cost.rollup import (
     check_payload_budgets,
     post_rollup,
 )
+from shared.service_auth import check_service_token
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +28,7 @@ class CostRollupRunRequest(BaseModel):
 
 
 def _validate_service_token(token: str | None) -> None:
-    expected = settings.service_token
-    if expected and token != expected:
-        raise HTTPException(status_code=401, detail="Invalid service token")
+    check_service_token(token, expected=settings.service_token, app_env=settings.app_env)
 
 
 @router.post("/rollups/run")
