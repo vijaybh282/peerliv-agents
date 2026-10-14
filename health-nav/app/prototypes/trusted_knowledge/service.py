@@ -21,6 +21,7 @@ from app.prototypes.trusted_knowledge.qdrant_store import (
     upsert_chunks,
 )
 from app.prototypes.trusted_knowledge.text import build_trusted_embedding_text
+from app.services.red_flags import find_red_flag, is_crisis
 
 
 @dataclass(frozen=True)
@@ -301,10 +302,14 @@ def _with_match_metadata(
 
 
 def _is_red_flag_query(text: str) -> bool:
+    """Whether to also search the red-flag and crisis categories.
+
+    This is broader than the safety gate on purpose: it only decides which categories are
+    searched, so a bare "stroke" is a reason to look at red-flag content, not to route away.
+    The term lists themselves are shared with the gate (app/services/red_flags.py).
+    """
     return bool(
-        re.search(
-            r"\b(chest pain|cannot breathe|can't breathe|breathing difficulty|stroke|face droop|severe allergic|anaphylaxis|suicidal|harm myself|kill myself|very high blood sugar|very low blood sugar|confusion and sweating)\b",
-            text,
-            re.IGNORECASE,
-        )
+        find_red_flag(text)
+        or is_crisis(text)
+        or re.search(r"\bstroke\b", text, re.IGNORECASE)
     )
