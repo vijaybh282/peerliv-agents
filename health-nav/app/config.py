@@ -120,6 +120,12 @@ class Settings:
     # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
     # signal in case a larger index needs it. Re-run the benchmark before changing this.
     semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Before showing posts, ask the PeerLiv API which of them are still visible, so a post that was
+    # deleted, removed or unpublished after it was indexed is not quoted back to a member. If the
+    # API cannot be reached the results are shown unchanged (a search outage is worse than a
+    # briefly stale hit).
+    semantic_validate_posts: bool = os.getenv("SEMANTIC_VALIDATE_POSTS", "true").lower() != "false"
+    post_visibility_timeout_seconds: float = float(os.getenv("POST_VISIBILITY_TIMEOUT_SECONDS", "2.0"))
     # Ask the chat model to reorder the closest candidates. One extra model call per search. On the
     # draft golden set (evals/retrieval) it raised MRR from 0.945 to 0.966 (mostly on the hard
     # queries) but took the median search from about 0.6 s to 2.4 s, so it is off. Re-run the

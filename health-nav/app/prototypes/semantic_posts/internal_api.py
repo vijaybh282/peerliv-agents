@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 
 import httpx
 
@@ -17,6 +18,45 @@ def _headers(trace_id: str | None = None) -> dict[str, str]:
     if trace_id:
         headers["x-trace-id"] = trace_id
     return headers
+
+
+VISIBLE_IDS_BATCH_SIZE = 500
+
+
+def fetch_visible_post_ids(
+    post_ids: Sequence[str],
+    *,
+    trace_id: str | None = None,
+    timeout: float | None = None,
+) -> set[str] | None:
+    """Which of these post ids are still visible to members, according to the PeerLiv API.
+
+    Returns ``None`` when the API cannot be asked (network error, bad token), so callers can decide
+    whether to fail open. A post id the API does not return is deleted, removed or unpublished.
+    """
+    ids = [str(post_id) for post_id in dict.fromkeys(post_ids) if str(post_id).strip()]
+    if not ids:
+        return set()
+
+    url = f"{settings.peerliv_api_base}/api/internal/ai/posts/visible-ids"
+    visible: set[str] = set()
+    try:
+        with httpx.Client(
+            timeout=timeout or settings.post_visibility_timeout_seconds,
+            verify=settings.internal_api_verify_ssl,
+            follow_redirects=True,
+        ) as client:
+            for start in range(0, len(ids), VISIBLE_IDS_BATCH_SIZE):
+                response = client.post(
+                    url,
+                    json={"postIds": ids[start : start + VISIBLE_IDS_BATCH_SIZE]},
+                    headers=_headers(trace_id),
+                )
+                response.raise_for_status()
+                visible.update(str(item) for item in response.json().get("visibleIds", []))
+    except (httpx.HTTPError, ValueError):
+        return None
+    return visible
 
 
 async def fetch_indexable_posts(

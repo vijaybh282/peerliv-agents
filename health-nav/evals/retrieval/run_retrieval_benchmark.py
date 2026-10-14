@@ -103,6 +103,8 @@ def configure(args: argparse.Namespace) -> dict[str, Any]:
         settings.semantic_topic_rerank_weight = args.topic_weight
     if args.no_dedupe:
         settings.semantic_dedupe_results = False
+    # The benchmark measures ranking, so it does not ask the API which posts are visible.
+    settings.semantic_validate_posts = False
     if args.llm_rerank:
         settings.semantic_llm_rerank_enabled = True
     if args.keyword_weight is not None:

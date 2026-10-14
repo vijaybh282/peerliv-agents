@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 import time
 from collections.abc import Sequence
@@ -23,6 +24,7 @@ from app.prototypes.semantic_posts.qdrant_store import (
     search_posts,
     upsert_posts,
 )
+from app.prototypes.semantic_posts.internal_api import fetch_visible_post_ids
 from app.prototypes.semantic_posts.llm_rerank import llm_rerank
 from app.prototypes.semantic_posts.text import build_post_embedding_text, normalize_text
 from app.services.search_topic_map import (
@@ -32,6 +34,8 @@ from app.services.search_topic_map import (
     evaluate_result,
     evaluate_search_quality,
 )
+
+logger = logging.getLogger(__name__)
 
 DELETE_EVENTS = {"PostDeleted", "PostModerationStatusChanged"}
 UPSERT_EVENTS = {"PostPublished", "PostUpdated", "PostModerationStatusChanged"}
@@ -76,6 +80,8 @@ class SemanticSearchDiagnostics:
     query_vector_size: int | None = None
     min_score: float = 0.0
     below_threshold_count: int = 0
+    stale_removed_count: int = 0
+    visibility_check: str = "disabled"
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -113,6 +119,8 @@ class SemanticSearchDiagnostics:
             "queryVectorSize": self.query_vector_size,
             "minScore": self.min_score,
             "belowThresholdCount": self.below_threshold_count,
+            "staleRemovedCount": self.stale_removed_count,
+            "visibilityCheck": self.visibility_check,
         }
 
 
@@ -389,6 +397,10 @@ def semantic_search_posts_with_diagnostics(
     excluded_result_count = len(ranked_results) - len(available_results)
     if settings.semantic_dedupe_results:
         available_results = _drop_duplicate_results(available_results)
+    stale_removed_count = 0
+    visibility_check = "disabled"
+    if settings.semantic_validate_posts and available_results:
+        available_results, stale_removed_count, visibility_check = _drop_stale_posts(available_results)
     if settings.semantic_llm_rerank_enabled:
         available_results = llm_rerank(
             clean_query, available_results, max_candidates=settings.semantic_llm_rerank_candidates
@@ -437,6 +449,8 @@ def semantic_search_posts_with_diagnostics(
         query_vector_size=len(query_vector),
         min_score=min_score,
         below_threshold_count=below_threshold_count,
+        stale_removed_count=stale_removed_count,
+        visibility_check=visibility_check,
     )
     SEMANTIC_SEARCH_CACHE.set(
         result_cache_key,
@@ -527,6 +541,22 @@ def _rerank_and_validate(
 
     ranked = sorted(results, key=relevance, reverse=True)
     return [_with_peer_match_metadata(result, detected_topic) for result in ranked]
+
+
+def _drop_stale_posts(
+    results: Sequence[SemanticPostResult],
+) -> tuple[list[SemanticPostResult], int, str]:
+    """Remove posts the PeerLiv API no longer shows to members.
+
+    Returns the kept results, how many were removed, and how the check went: ``ok`` or
+    ``unavailable`` (the API could not be asked, so nothing was removed).
+    """
+    visible = fetch_visible_post_ids([result.post_id for result in results])
+    if visible is None:
+        logger.warning("post_visibility_check_unavailable candidates=%d", len(results))
+        return list(results), 0, "unavailable"
+    kept = [result for result in results if result.post_id in visible]
+    return kept, len(results) - len(kept), "ok"
 
 
 def _text_signature(value: str | None, length: int) -> str:

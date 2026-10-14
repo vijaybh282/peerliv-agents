@@ -40,6 +40,21 @@ class IndexTrustedKnowledgeAllResponse(IndexPostsResponse):
     rejected: dict[str, list[str]] = Field(default_factory=dict)
 
 
+class ReconcilePostsRequest(BaseModel):
+    delete: bool = False
+
+
+class ReconcilePostsResponse(BaseModel):
+    collection: str
+    indexed: int
+    orphaned: int
+    orphan_sample: list[str] = Field(alias="orphanSample")
+    deleted: int
+    dry_run: bool = Field(alias="dryRun")
+
+    model_config = {"populate_by_name": True}
+
+
 class SyncPostEventRequest(BaseModel):
     event_type: str = Field(alias="eventType")
     post_id: str | None = Field(default=None, alias="postId")
@@ -151,6 +166,23 @@ async def index_all_posts(
         batches=batches,
         collection=collection or settings.qdrant_posts_collection,
     )
+
+
+@router.post("/reconcile")
+async def reconcile_posts(
+    request: ReconcilePostsRequest,
+    x_service_token: str | None = Header(default=None),
+) -> ReconcilePostsResponse:
+    """Remove index entries for posts that are no longer visible. Dry run unless ``delete`` is set."""
+    _validate_service_token(x_service_token, require_configured=True)
+
+    from app.prototypes.semantic_posts.reconcile import ReconcileError, reconcile_posts as run_reconcile
+
+    try:
+        result = await asyncio.to_thread(run_reconcile, delete=request.delete)
+    except ReconcileError as exc:
+        raise HTTPException(status_code=409, detail={"error": "reconcile_refused", "message": str(exc)}) from exc
+    return ReconcilePostsResponse(**result)
 
 
 @router.post("/sync-event")

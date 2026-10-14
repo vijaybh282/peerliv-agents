@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from functools import lru_cache
 from typing import Any
 
@@ -222,6 +222,34 @@ def get_embedding_content_hashes(
         for point in points
         if (point.payload or {}).get("postId")
     }
+
+
+def iter_indexed_post_ids(
+    *,
+    collection_name: str | None = None,
+    page_size: int = 256,
+) -> Iterator[str]:
+    """Every post id stored in the collection, read without vectors."""
+    collection = collection_name or settings.qdrant_posts_collection
+    client = create_indexing_client()
+    if not client.collection_exists(collection):
+        return
+
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection_name=collection,
+            limit=page_size,
+            offset=offset,
+            with_payload=["postId"],
+            with_vectors=False,
+        )
+        for point in points:
+            post_id = str((point.payload or {}).get("postId") or "")
+            if post_id:
+                yield post_id
+        if offset is None:
+            break
 
 
 def delete_posts(
