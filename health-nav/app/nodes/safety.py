@@ -21,8 +21,12 @@ __all__ = ["CRISIS_TERMS", "RED_FLAG_PATTERNS", "safety_check"]
 def safety_check(state: AgentState) -> dict:
     started_at = time.perf_counter()
     text = state.request.message or ""
-    crisis = is_crisis(text)
-    match = find_red_flag(text)
+    # When the message was translated, also read what the member actually wrote: the translation
+    # can soften or lose a phrase, and the self-harm check knows some words the translation might
+    # not preserve.
+    original = state.original_message or ""
+    crisis = is_crisis(text) or is_crisis(original)
+    match = find_red_flag(text) or find_red_flag(original)
     category = match.category if match else None
     latency_ms = round((time.perf_counter() - started_at) * 1000)
 

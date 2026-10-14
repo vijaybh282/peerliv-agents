@@ -120,6 +120,11 @@ class Settings:
     # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
     # signal in case a larger index needs it. Re-run the benchmark before changing this.
     semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Translate messages written mostly in a non-Latin script (Devanagari, Telugu, Tamil, ...) to
+    # English before the workflow runs, with one model call. Without it such questions find nothing
+    # (see app/services/query_language.py). Romanised text is never translated. A failure falls back
+    # to the original text.
+    query_translation_enabled: bool = os.getenv("QUERY_TRANSLATION_ENABLED", "true").lower() != "false"
     # Also embed a short digest of each post's best active replies (never displayed, only used to
     # find the post). Off until it has been measured with the retrieval benchmark on a set that has
     # replies; the dev index has none. Turning it on changes every post's embedding text, so rebuild
@@ -180,7 +185,9 @@ class Settings:
     semantic_response_cache_ttl_seconds: int = int(
         os.getenv("SEMANTIC_RESPONSE_CACHE_TTL_SECONDS", str(7 * 24 * 60 * 60))
     )
-    trusted_kb_version: str = os.getenv("TRUSTED_KB_VERSION", "dev")
+    # Empty means derive the version from the approved content (see trusted_knowledge/kb_version.py),
+    # so cached answers are dropped when an article changes. Set it only to pin or force a purge.
+    trusted_kb_version: str = os.getenv("TRUSTED_KB_VERSION", "")
 
 
 settings = Settings()

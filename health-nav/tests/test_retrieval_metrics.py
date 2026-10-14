@@ -159,7 +159,7 @@ class GoldenSetIntegrityTests(unittest.TestCase):
         ids = [c["id"] for c in self.cases]
         self.assertEqual(len(ids), len(set(ids)))
         for case in self.cases:
-            self.assertIn(case["kind"], {"paraphrase", "keyword", "scoped", "hard", "late_content", "no_answer"}, case["id"])
+            self.assertIn(case["kind"], {"paraphrase", "keyword", "scoped", "hard", "late_content", "multilingual", "no_answer"}, case["id"])
             self.assertTrue(case["query"].strip(), case["id"])
 
     def test_answerable_cases_have_labels_and_no_answer_cases_have_none(self) -> None:

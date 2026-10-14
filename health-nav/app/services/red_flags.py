@@ -1,7 +1,8 @@
 """Crisis and red-flag detection shared by the chat, appointment and trusted-knowledge paths.
 
-This is a deliberately simple, predictable, English-only phrase matcher that runs before any
-model. It is a safety floor, not a classifier, so the rule throughout is: when in doubt,
+This is a deliberately simple, predictable phrase matcher that runs before any model. The physical
+red flags are English only (other languages are translated to English before they reach it); the
+self-harm check also has a short, unreviewed list for Indian languages (see CRISIS_STEMS_NATIVE). It is a safety floor, not a classifier, so the rule throughout is: when in doubt,
 trigger. A false alarm costs one compassionate "please get help" reply; a miss can cost much more.
 
 - Terms match whole words and phrases, not substrings, and curly apostrophes are normalised.
@@ -37,6 +38,83 @@ CRISIS_TERMS: tuple[str, ...] = (
     "cannot go on",
     "can't go on",
     "not safe with myself",
+)
+
+# Self-harm language in other languages. Written by an engineer, not a native speaker or a
+# clinician: it MUST be reviewed by speakers of each language and by a clinician before it is
+# relied on, and extended there. It exists so that a message in Hindi, Telugu, Tamil and the like
+# is not waved through just because the English list does not know the words.
+#
+# Native-script entries are stems matched anywhere in the text, because these scripts do not
+# separate words the way the English matcher assumes and a stem also catches inflected forms.
+# "When in doubt, trigger" applies, so a stem may over-match.
+CRISIS_STEMS_NATIVE: tuple[str, ...] = (
+    # Hindi / Marathi (Devanagari)
+    "आत्महत्या",
+    "आत्मह्त्या",
+    "खुदकुशी",
+    "ख़ुदकुशी",
+    "मरना चाह",
+    "मर जाना चाह",
+    "मरने का मन",
+    "जान दे दू",
+    "जान देना चाह",
+    "अपनी जान ले",
+    "खुद को खत्म",
+    "खुद को ख़त्म",
+    "जीना नहीं चाह",
+    # Telugu
+    "ఆత్మహత్య",
+    "చనిపోవాల",
+    "చచ్చిపోవాల",
+    "చావాలని",
+    # Tamil
+    "தற்கொலை",
+    "சாக வேண்டும்",
+    "சாகணும்",
+    "உயிரை மாய்",
+    # Bengali
+    "আত্মহত্যা",
+    "মরে যেতে চাই",
+    "মরতে চাই",
+    # Kannada
+    "ಆತ್ಮಹತ್ಯೆ",
+    "ಸಾಯಬೇಕು",
+    # Malayalam
+    "ആത്മഹത്യ",
+    "മരിക്കണം",
+    # Gujarati
+    "આત્મહત્યા",
+    "મરવું છે",
+    # Punjabi (Gurmukhi)
+    "ਖੁਦਕੁਸ਼ੀ",
+    "ਆਤਮਹੱਤਿਆ",
+    # Urdu
+    "خودکشی",
+    "مرنا چاہ",
+)
+
+# Romanised Hindi, Urdu and Hinglish, which many members type. Matched as whole phrases like the
+# English terms. The same review caveat applies.
+CRISIS_TERMS_ROMANIZED: tuple[str, ...] = (
+    "khudkushi",
+    "khudkhushi",
+    "aatmahatya",
+    "atmahatya",
+    "marna chahta",
+    "marna chahti",
+    "mar jana chahta",
+    "mar jana chahti",
+    "jaan de dunga",
+    "jaan de dungi",
+    "jaan dena chahta",
+    "jaan dena chahti",
+    "apni jaan le",
+    "jeena nahi chahta",
+    "jeena nahi chahti",
+    "chanipovalani",
+    "chacchipovalani",
+    "thatkolai",
 )
 
 RED_FLAG_TERMS: dict[str, tuple[str, ...]] = {
@@ -135,7 +213,7 @@ _COMPILED: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
     category: tuple((term, _compile(term)) for term in terms)
     for category, terms in RED_FLAG_TERMS.items()
 }
-_CRISIS_COMPILED = tuple((term, _compile(term)) for term in CRISIS_TERMS)
+_CRISIS_COMPILED = tuple((term, _compile(term)) for term in (*CRISIS_TERMS, *CRISIS_TERMS_ROMANIZED))
 
 
 @dataclass(frozen=True)
@@ -163,7 +241,9 @@ def _is_negated(text: str, start: int) -> bool:
 def is_crisis(text: str | None) -> bool:
     """Self-harm or suicide language. Never treated as negated."""
     normalized = normalize(text)
-    return any(pattern.search(normalized) for _, pattern in _CRISIS_COMPILED)
+    if any(pattern.search(normalized) for _, pattern in _CRISIS_COMPILED):
+        return True
+    return any(stem in normalized for stem in CRISIS_STEMS_NATIVE)
 
 
 def find_red_flag(text: str | None) -> RedFlagMatch | None:

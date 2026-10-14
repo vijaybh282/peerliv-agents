@@ -47,6 +47,7 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--min-score", type=float, default=None, help="Override SEMANTIC_MIN_SCORE for this run.")
     run.add_argument("--topic-weight", type=float, default=None, help="Override SEMANTIC_TOPIC_RERANK_WEIGHT (0 = cosine only).")
     run.add_argument("--no-dedupe", action="store_true", help="Turn off duplicate suppression for this run.")
+    run.add_argument("--translate", action="store_true", help="Translate non-Latin-script queries to English first, as the chat workflow does.")
     run.add_argument("--llm-rerank", action="store_true", help="Reorder the closest candidates with the chat model.")
     run.add_argument("--keyword-weight", type=float, default=None, help="Override HYBRID_SEARCH_KEYWORD_WEIGHT (hybrid mode).")
     run.add_argument("--semantic-weight", type=float, default=None, help="Override HYBRID_SEARCH_QDRANT_WEIGHT (hybrid mode).")
@@ -65,14 +66,20 @@ def load_golden(path: str | Path) -> dict[str, Any]:
     return json.loads(Path(path).read_text(encoding="utf-8-sig"))
 
 
-async def run_cases(cases: Sequence[dict[str, Any]], top_k: int) -> tuple[list[CaseOutcome], list[dict[str, Any]]]:
+async def run_cases(
+    cases: Sequence[dict[str, Any]], top_k: int, *, translate: bool = False
+) -> tuple[list[CaseOutcome], list[dict[str, Any]]]:
+    from app.services.query_language import prepare_message
     from app.tools.community_tools import search_posts
 
     outcomes: list[CaseOutcome] = []
     timings: list[dict[str, Any]] = []
     for case in cases:
         started = time.perf_counter()
-        result = await search_posts(case["query"], case.get("community"))
+        query = case["query"]
+        if translate:
+            query = (await prepare_message(query)).text
+        result = await search_posts(query, case.get("community"))
         latency_ms = round((time.perf_counter() - started) * 1000)
         titles = [str(item.get("title") or "") for item in result.items]
         outcomes.append(
@@ -125,6 +132,7 @@ def configure(args: argparse.Namespace) -> dict[str, Any]:
         "topicRerankWeight": settings.semantic_topic_rerank_weight,
         "dedupe": settings.semantic_dedupe_results,
         "llmRerank": settings.semantic_llm_rerank_enabled,
+        "translateQueries": bool(args.translate),
         "hybridKeywordWeight": settings.hybrid_search_keyword_weight,
         "hybridSemanticWeight": settings.hybrid_search_qdrant_weight,
         "hybridRrfK": settings.hybrid_search_rrf_k,
@@ -212,7 +220,7 @@ async def cmd_run(args: argparse.Namespace) -> int:
         print(f"WARNING: {len(missing)} labelled post(s) are not in collection {config['collection']}; those cases will count as misses:")
         for entry in missing:
             print(f"   {entry}")
-    outcomes, timings = await run_cases(cases, args.top_k)
+    outcomes, timings = await run_cases(cases, args.top_k, translate=args.translate)
     report = {
         "label": args.label,
         "generatedAtUtc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
