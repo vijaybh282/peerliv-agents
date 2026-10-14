@@ -4,6 +4,7 @@ import time
 from app.fastmcp_compat import Context
 from app.config import settings
 from app.auth import require_tool_caller
+from shared.communities import KNOWN_COMMUNITY_SLUGS, canonical_slug
 from app.services.langsmith_tracing import (
     add_current_run_metadata,
     safe_trace_fields,
@@ -13,23 +14,8 @@ from app.services.langsmith_tracing import (
 
 logger = logging.getLogger(__name__)
 
-# Known community slugs — add new communities here as the platform grows
-_KNOWN_COMMUNITIES = {
-    "acne-skin", "acne_skin", "skin-acne", "pcos", "diabetes", "thyroid", "mental-health", "general"
-}
-
-_COMMUNITY_ALIASES = {
-    "acne": "skin-acne",
-    "acne skin": "skin-acne",
-    "acne-skin": "skin-acne",
-    "acne_skin": "skin-acne",
-    "skin": "skin-acne",
-    "skin acne": "skin-acne",
-    "skin-acne": "skin-acne",
-    "skin health": "skin-acne",
-    "skincare": "skin-acne",
-}
-
+# The community list and aliases live in shared/communities.py, so health-nav and this server
+# cannot disagree. Add new communities there.
 _HTTP_CLIENT: httpx.AsyncClient | None = None
 
 
@@ -57,20 +43,15 @@ def _http_client() -> httpx.AsyncClient:
 
 
 def _validate_community_id(community_id: str) -> None:
-    if community_id not in _KNOWN_COMMUNITIES:
+    if community_id not in KNOWN_COMMUNITY_SLUGS:
         raise ValueError(
             f"Unknown community_id '{community_id}'. "
-            f"Valid values: {sorted(_KNOWN_COMMUNITIES)}"
+            f"Valid values: {sorted(KNOWN_COMMUNITY_SLUGS)}"
         )
 
 
 def _normalize_community_id(community_id: str) -> str:
-    key = " ".join((community_id or "").strip().lower().split())
-    if key in _COMMUNITY_ALIASES:
-        return _COMMUNITY_ALIASES[key]
-
-    slug = key.replace("_", "-").replace(" ", "-")
-    return _COMMUNITY_ALIASES.get(slug, slug)
+    return canonical_slug(community_id)
 
 
 @traceable(

@@ -54,9 +54,9 @@
   ],
   "community_cases": [
     {
-      "id": "normalizes_skin_alias_to_acne_skin",
+      "id": "normalizes_skin_alias_to_skin_acne",
       "input": "skin health",
-      "expected": "acne-skin",
+      "expected": "skin-acne",
       "expected_valid": true
     },
     {

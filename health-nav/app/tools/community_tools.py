@@ -18,6 +18,7 @@ from app.services.search_mode_policy import (
     choose_search_mode,
     normalize_search_query,
 )
+from shared.communities import KNOWN_COMMUNITY_SLUGS, canonical_slug
 from shared.mcp_client import call_mcp_tool
 
 logger = logging.getLogger(__name__)
@@ -95,34 +96,6 @@ _TOKEN_EXPANSIONS = {
     "tired": ["fatigue", "tiredness", "exhausted", "energy"],
 }
 
-_KNOWN_COMMUNITY_IDS = {
-    "acne-skin",
-    "acne_skin",
-    "diabetes",
-    "general",
-    "mental-health",
-    "pcos",
-    "skin-acne",
-    "thyroid",
-}
-
-_COMMUNITY_ID_ALIASES = {
-    "acne": "skin-acne",
-    "acne skin": "skin-acne",
-    "acne-skin": "skin-acne",
-    "acne_skin": "skin-acne",
-    "skin": "skin-acne",
-    "skin acne": "skin-acne",
-    "skin-acne": "skin-acne",
-    "skin health": "skin-acne",
-    "skincare": "skin-acne",
-    "mental health": "mental-health",
-    "mental-health": "mental-health",
-    "real people not medical websites": "general",
-    "real-people-not-medical-websites": "general",
-}
-
-
 @dataclass
 class SearchPostsToolResult:
     text: str
@@ -154,24 +127,21 @@ async def _call_mcp(
 
 
 def normalize_community_id(community_id: Optional[str]) -> str:
+    """The community slug to search, from an id or name.
+
+    An id that is not in the known list is searched as given and returns nothing if no such
+    community has posts. It is never swapped for another community: silently searching
+    ``general`` instead hid the mistake and returned the wrong posts. An empty input still
+    means ``general``, as before. Text with nothing usable in it returns an empty string,
+    which means no community filter.
+    """
     if not community_id:
         return "general"
 
-    cleaned = re.sub(r"\s+", " ", community_id.strip().lower())
-    if cleaned in _COMMUNITY_ID_ALIASES:
-        return _COMMUNITY_ID_ALIASES[cleaned]
-
-    slug = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")
-    if slug in _COMMUNITY_ID_ALIASES:
-        return _COMMUNITY_ID_ALIASES[slug]
-    if slug in _KNOWN_COMMUNITY_IDS:
-        return slug
-
-    logger.warning(
-        "Unknown community_id received by health-nav; falling back to general community_id=%s",
-        community_id,
-    )
-    return "general"
+    slug = canonical_slug(community_id)
+    if slug and slug not in KNOWN_COMMUNITY_SLUGS:
+        logger.info("Searching a community that is not in the known list community_id=%s", slug)
+    return slug
 
 
 def normalize_post_search_query(message: str) -> str:

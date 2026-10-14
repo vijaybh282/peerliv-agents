@@ -380,7 +380,7 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(0, second.diagnostics.embedding_provider_ms)
         self.assertGreaterEqual(second.diagnostics.embedding_cache_lookup_ms, 0)
 
-    async def test_search_posts_searches_across_communities(self) -> None:
+    async def _community_passed_to_semantic_search(self, community_id):
         settings.use_hybrid_search = False
         qdrant_response = SemanticSearchResponse(
             items=[],
@@ -398,9 +398,18 @@ class SearchLatencyDiagnosticsTests(unittest.IsolatedAsyncioTestCase):
             "app.prototypes.semantic_posts.service.semantic_search_posts_with_diagnostics",
             return_value=qdrant_response,
         ) as semantic_search:
-            await search_posts("Search posts about hair fall", "pcos")
+            await search_posts("Search posts about hair fall", community_id)
 
-        self.assertIsNone(semantic_search.call_args.kwargs["community_id"])
+        return semantic_search.call_args.kwargs["community_id"]
+
+    async def test_search_posts_searches_across_communities_only_when_none_is_given(self) -> None:
+        # A caller that names no community searches every community. Before this was
+        # "searches across communities" even for a scoped call, which contradicted the scope
+        # comment in search_posts and had been failing.
+        self.assertIsNone(await self._community_passed_to_semantic_search(None))
+
+    async def test_search_posts_keeps_the_callers_community_scope(self) -> None:
+        self.assertEqual("pcos", await self._community_passed_to_semantic_search("pcos"))
 
     async def test_search_query_normalization_removes_search_prefix(self) -> None:
         normalized = normalize_post_search_query("Search posts about hair fall")
