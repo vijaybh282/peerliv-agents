@@ -1053,10 +1053,12 @@ def _previous_search_post_ids(context) -> list[str]:
     if not context or not context.structured_context or not context.structured_context.search:
         return []
 
+    search = context.structured_context.search
     seen: set[str] = set()
     post_ids: list[str] = []
-    for result in context.structured_context.search.results:
-        post_id = str(result.post_id or "").strip()
+    candidates = [*search.shown_post_ids, *(result.post_id for result in search.results)]
+    for candidate in candidates:
+        post_id = str(candidate or "").strip()
         if not post_id or post_id in seen:
             continue
         seen.add(post_id)
