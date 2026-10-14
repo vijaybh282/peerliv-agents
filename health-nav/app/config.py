@@ -136,6 +136,10 @@ class Settings:
     rag_trusted_knowledge_candidate_top_k: int = int(
         os.getenv("RAG_TRUSTED_KNOWLEDGE_CANDIDATE_TOP_K", "20")
     )
+    # Relevance floor on cosine similarity for approved knowledge, like SEMANTIC_MIN_SCORE for
+    # posts. There is no approved content yet to calibrate it on, so it starts at the same value;
+    # re-check it with a labelled set once clinicians have authored articles. 0 disables it.
+    rag_trusted_min_score: float = float(os.getenv("RAG_TRUSTED_MIN_SCORE", "0.30"))
     rag_trusted_enforce_refresh_date: bool = (
         os.getenv("RAG_TRUSTED_ENFORCE_REFRESH_DATE", "true").lower() == "true"
     )

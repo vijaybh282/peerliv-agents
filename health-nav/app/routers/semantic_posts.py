@@ -35,6 +35,11 @@ class IndexPostsResponse(BaseModel):
     collection: str
 
 
+class IndexTrustedKnowledgeAllResponse(IndexPostsResponse):
+    # Chunks left out of the index because they fail the indexer's rules, with the reasons.
+    rejected: dict[str, list[str]] = Field(default_factory=dict)
+
+
 class SyncPostEventRequest(BaseModel):
     event_type: str = Field(alias="eventType")
     post_id: str | None = Field(default=None, alias="postId")
@@ -232,7 +237,7 @@ async def index_trusted_knowledge(
 async def index_all_trusted_knowledge(
     request: IndexTrustedKnowledgeRequest,
     x_service_token: str | None = Header(default=None),
-) -> IndexPostsResponse:
+) -> IndexTrustedKnowledgeAllResponse:
     _validate_service_token(x_service_token, require_configured=True)
 
     from app.prototypes.trusted_knowledge.internal_api import fetch_indexable_trusted_chunks
@@ -242,27 +247,37 @@ async def index_all_trusted_knowledge(
     batches = 0
     offset = 0
     collection: str | None = None
+    recreated = False
+    rejected: dict[str, list[str]] = {}
 
     while True:
         chunks = await fetch_indexable_trusted_chunks(limit=request.batch_size, offset=offset)
         if not chunks:
             break
 
+        # A bad chunk is quarantined rather than failing the rebuild. The collection is recreated
+        # with the first batch that has something to index, so a batch of only bad chunks cannot
+        # leave the previous index in place.
         result = await asyncio.to_thread(
             index_trusted_chunks,
             chunks,
-            recreate_collection=(batches == 0),
+            recreate_collection=not recreated,
+            skip_invalid=True,
         )
         collection = result["collection"]
         total_indexed += int(result["indexed"])
+        rejected.update(result.get("rejected") or {})
+        if result["vectorSize"]:
+            recreated = True
         batches += 1
         offset += len(chunks)
 
         if len(chunks) < request.batch_size:
             break
 
-    return IndexPostsResponse(
+    return IndexTrustedKnowledgeAllResponse(
         total_indexed=total_indexed,
         batches=batches,
         collection=collection or settings.qdrant_trusted_knowledge_collection,
+        rejected=rejected,
     )
