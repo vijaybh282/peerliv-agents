@@ -764,15 +764,19 @@ def _format_dual_lane_response(
     else:
         sections.append("General educational information\nI do not have an approved educational article for this topic yet.")
 
-    peer_text = _search_text(peer_results)
-    if _has_search_results(peer_text):
-        sections.append(
-            "Related peer discussions\n"
-            "These are community experiences, not medical advice.\n"
-            f"{peer_text}"
-        )
-    else:
-        sections.append("Related peer discussions\nI did not find close peer discussions for this query.")
+    # peer_results is None when the peer lane was not searched (peer posts disabled, or this
+    # answer comes from the education-only cache). Saying "I did not find" would then be untrue,
+    # so the section is left out.
+    if peer_results is not None:
+        peer_text = _search_text(peer_results)
+        if _has_search_results(peer_text):
+            sections.append(
+                "Related peer discussions\n"
+                "These are community experiences, not medical advice.\n"
+                f"{peer_text}"
+            )
+        else:
+            sections.append("Related peer discussions\nI did not find close peer discussions for this query.")
 
     care_items = [
         item
