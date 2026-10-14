@@ -365,7 +365,10 @@ class SemanticIndexingTests(unittest.TestCase):
             score=0.2,
         )
 
+        # This test is about how a weak, off-topic hit is labelled, so the relevance
+        # floor (which would drop a 0.2 hit before labelling) is switched off here.
         with (
+            patch.object(settings, "semantic_min_score", 0.0),
             patch("app.prototypes.semantic_posts.service.embed_query", return_value=[0.1]),
             patch("app.prototypes.semantic_posts.service.search_posts", return_value=[qdrant_result]),
         ):

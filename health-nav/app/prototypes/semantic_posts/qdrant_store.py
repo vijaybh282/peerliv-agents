@@ -28,15 +28,31 @@ def _point_id(post_id: str) -> int | str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"peerliv-post:{post_id}"))
 
 
-@lru_cache(maxsize=1)
-def create_client():
+@lru_cache(maxsize=4)
+def create_client(timeout: float | None = None):
+    """Shared Qdrant client. ``timeout`` defaults to the short interactive-search timeout."""
     QdrantClient, _ = _qdrant_imports()
     api_key = settings.qdrant_api_key or None
     return QdrantClient(
         url=settings.qdrant_url,
         api_key=api_key,
-        timeout=settings.qdrant_timeout_seconds,
+        timeout=timeout if timeout is not None else settings.qdrant_timeout_seconds,
     )
+
+
+def create_indexing_client():
+    """Client for index writes, which need a longer timeout than a search."""
+    return create_client(settings.qdrant_indexing_timeout_seconds)
+
+
+def clear_collection_metadata_caches() -> None:
+    """Forget cached vector sizes and index setup after a collection is (re)created.
+
+    Without this, a collection recreated with a different embedding dimension keeps
+    failing the vector-size check until the process restarts.
+    """
+    get_collection_vector_size.cache_clear()
+    ensure_search_payload_indexes.cache_clear()
 
 
 def _extract_vector_size(vectors_config: Any) -> int | None:
@@ -81,7 +97,7 @@ def ensure_collection(
     recreate: bool = False,
 ) -> None:
     collection = collection_name or settings.qdrant_posts_collection
-    client = create_client()
+    client = create_indexing_client()
     _, models = _qdrant_imports()
 
     exists = client.collection_exists(collection)
@@ -97,6 +113,7 @@ def ensure_collection(
                 distance=models.Distance.COSINE,
             ),
         )
+        clear_collection_metadata_caches()
 
     _ensure_payload_indexes(client, collection)
 
@@ -155,7 +172,7 @@ def upsert_posts(
         raise ValueError("posts and vectors must have the same length.")
 
     collection = collection_name or settings.qdrant_posts_collection
-    client = create_client()
+    client = create_indexing_client()
     _, models = _qdrant_imports()
 
     hashes = list(embedding_content_hashes or [""] * len(posts))
@@ -184,7 +201,7 @@ def get_embedding_content_hashes(
 ) -> dict[str, str]:
     """Return stored embedding fingerprints without reading vectors."""
     collection = collection_name or settings.qdrant_posts_collection
-    client = create_client()
+    client = create_indexing_client()
     if not client.collection_exists(collection):
         return {}
 
@@ -213,7 +230,7 @@ def delete_posts(
     collection_name: str | None = None,
 ) -> int:
     collection = collection_name or settings.qdrant_posts_collection
-    client = create_client()
+    client = create_indexing_client()
 
     point_ids = [_point_id(str(post_id)) for post_id in post_ids if str(post_id).strip()]
     if point_ids:

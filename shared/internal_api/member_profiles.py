@@ -6,7 +6,7 @@ from app.services.search_indexer import index_member_profile
 
 async def fetch_member_recent_posts(user_id: int) -> list[dict]:
     url = f"{settings.peerliv_api_base}/api/internal/engagement/member/{user_id}/recent-posts"
-    async with httpx.AsyncClient(timeout=8.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=8.0, verify=settings.internal_api_verify_ssl) as client:
         response = await client.get(
             url,
             headers={"x-service-token": settings.peerliv_internal_api_token},

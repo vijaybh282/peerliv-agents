@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -268,6 +269,8 @@ async def handle_intent(state: AgentState) -> dict:
             "qualityScore": _search_metadata_value(search_tool_detail, "qualityScore"),
             "qualityReason": _search_metadata_value(search_tool_detail, "qualityReason"),
             "resultEvaluations": _search_metadata_value(search_tool_detail, "resultEvaluations") or [],
+            "minScore": _search_metadata_value(search_tool_detail, "minScore"),
+            "belowThresholdCount": _search_metadata_value(search_tool_detail, "belowThresholdCount"),
             "results": _search_debug_results(results, results_text),
             "noResult": result_count == 0,
             "deterministicFormatting": True,
@@ -334,7 +337,10 @@ async def handle_intent(state: AgentState) -> dict:
             else None
         )
         if semantic_cache_scope:
-            cache_lookup = lookup_cached_response(query=message, scope=semantic_cache_scope)
+            # Embedding and Qdrant calls are blocking; keep them off the event loop.
+            cache_lookup = await asyncio.to_thread(
+                lookup_cached_response, query=message, scope=semantic_cache_scope
+            )
             if cache_lookup.hit and cache_lookup.response:
                 _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
                 return {
@@ -376,8 +382,9 @@ async def handle_intent(state: AgentState) -> dict:
                 }
 
         trusted_started_at = time.perf_counter()
-        trusted_response = trusted_search_with_diagnostics(query=message)
+        trusted_response = await asyncio.to_thread(trusted_search_with_diagnostics, query=message)
         trusted_latency_ms = round((time.perf_counter() - trusted_started_at) * 1000)
+        trusted_unavailable = bool(trusted_response.diagnostics.error_type)
 
         peer_started_at = time.perf_counter()
         peer_results = None
@@ -395,7 +402,11 @@ async def handle_intent(state: AgentState) -> dict:
             )
             peer_latency_ms = round((time.perf_counter() - peer_started_at) * 1000)
 
-        response = _format_dual_lane_response(trusted_response.items, peer_results)
+        response = _format_dual_lane_response(
+            trusted_response.items,
+            peer_results,
+            trusted_unavailable=trusted_unavailable,
+        )
         peer_detail = (
             _search_tool_timing_detail(peer_results, peer_latency_ms)
             if peer_results is not None
@@ -420,6 +431,7 @@ async def handle_intent(state: AgentState) -> dict:
             and not (isinstance(peer_results, SearchPostsToolResult) and peer_results.items),
             "sourceSeparation": rag_diagnostics["sourceSeparation"],
             "safety": rag_diagnostics["safety"],
+            "trustedUnavailable": trusted_unavailable,
         }
 
         _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
@@ -460,7 +472,12 @@ async def handle_intent(state: AgentState) -> dict:
         if semantic_cache_scope and trusted_response.items:
             cache_write_reason = "stored"
             try:
-                write_cached_response(query=message, response=response, scope=semantic_cache_scope)
+                await asyncio.to_thread(
+                    write_cached_response,
+                    query=message,
+                    response=response,
+                    scope=semantic_cache_scope,
+                )
             except Exception as exc:
                 logger.warning(
                     "Semantic response cache write failed trace_id=%s error=%s",
@@ -710,9 +727,20 @@ def _format_no_search_results_response(
     )
 
 
-def _format_dual_lane_response(trusted_items: list[Any], peer_results: Any) -> str:
+def _format_dual_lane_response(
+    trusted_items: list[Any],
+    peer_results: Any,
+    *,
+    trusted_unavailable: bool = False,
+) -> str:
     sections: list[str] = []
-    if trusted_items:
+    if trusted_unavailable and not trusted_items:
+        sections.append(
+            "General educational information\n"
+            "I could not reach the educational library just now, so I cannot share "
+            "approved information on this topic. Please try again in a moment."
+        )
+    elif trusted_items:
         trusted_lines = []
         for item in trusted_items[:3]:
             source = f" Source: {item.source_name}" if item.source_name else ""
@@ -845,6 +873,8 @@ def _dual_rag_diagnostics(
             "candidateCount": trusted_response.diagnostics.candidate_count,
             "finalCount": trusted_response.diagnostics.final_count,
             "staleOrExpiredCount": trusted_response.diagnostics.stale_or_expired_count,
+            "errorType": trusted_response.diagnostics.error_type,
+            "fallbackReason": trusted_response.diagnostics.fallback_reason,
         },
         "peerRetrieval": {
             "collection": "peerliv_peer_posts",

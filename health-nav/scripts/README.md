@@ -52,6 +52,83 @@ Compatibility wrapper around `index_qdrant_posts.py`. It imports and runs the sa
 
 Prefer `index_qdrant_posts.py` for new usage because its name is more explicit.
 
+## `trusted_knowledge.py`
+
+Authoring path for the **trusted knowledge** lane: the approved educational content the assistant shows under "General educational information". Reviewers write chunks in a CSV or JSON file, the tool checks them, stores them as **drafts**, a named reviewer approves each one, and the indexer publishes the approved ones to Qdrant.
+
+Nothing becomes visible to users until a reviewer approves it. Importing never approves.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py template my-chunks.csv      # empty CSV with the right columns
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py validate my-chunks.csv      # offline check, contacts nothing
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py import my-chunks.csv --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py import my-chunks.csv        # stores drafts
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py list --status draft --full  # what a reviewer reads
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py review hba1c-basics --decision approve --reviewer "Dr A Rao"
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py index --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py index                       # publish approved chunks to Qdrant
+```
+
+`--api-base <url>` goes before the command: `trusted_knowledge.py --api-base https://localhost:7025 list`. Without it the tool uses `PEERLIV_API_BASE` and sends `PEERLIV_INTERNAL_API_TOKEN`. Against a local API with a self-signed certificate set `INTERNAL_API_VERIFY_SSL=false`. `index` also needs the Azure embedding settings and `QDRANT_*`.
+
+The .NET API must include the trusted knowledge routes (`api/internal/ai/trusted-knowledge`). An older API answers 404 and the tool says so.
+
+### File format
+
+One row per chunk. CSV (UTF-8, Excel's "CSV UTF-8" works) or JSON (a list of objects, or `{"items": [...]}`; camelCase keys such as `chunkText` are accepted).
+
+| Column | Required | Notes |
+|---|---|---|
+| `knowledge_id` | yes | Stable id: lowercase letters, digits, `.` `_` `-`, 3-119 characters, for example `hba1c-basics`. Importing the same id again updates that chunk. |
+| `condition` | yes | For example `diabetes`, `pcos`, `thyroid`. Up to 120 characters. |
+| `category` | yes | One of the categories below. Decides how the assistant may use the chunk. |
+| `title` | yes | Up to 240 characters. |
+| `chunk_text` | yes | The text shown to users. One idea per chunk, ideally under 1,500 characters. Hard limit 5,500. |
+| `source_name` | yes | Who published it. Shown to users. |
+| `source_url` | yes | `http` or `https` link to the source. |
+| `source_published_at_utc` | no | `2025-03-01` or a full ISO date. |
+| `source_license_notes` | no | For example the licence the source allows. |
+
+Any other column is an error, so nobody assumes a status was set by the file.
+
+| Category | Meaning | Trust level |
+|---|---|---|
+| `condition_basic` | What a condition is | trusted education |
+| `terminology` | What a term or test means | trusted education |
+| `doctor_questions` | Questions to ask a doctor | trusted education |
+| `appointment_tracking` | What to track before an appointment | trusted education |
+| `lifestyle_context` | General lifestyle context | trusted education |
+| `when_to_see_doctor` | When to seek care | safety routing |
+| `red_flags` | Warning signs needing urgent care | safety routing |
+| `crisis_resource` | Helplines and crisis support | safety routing |
+
+`red_flags` and `crisis_resource` chunks are ranked first and shown as urgent guidance. Have a clinician sign them off before approving.
+
+### What a chunk may not say
+
+Rows are rejected (`prohibited_medical_advice`) when the title or text contains dosage or unit words (`dose`, `dosage`, `mg`, `mcg`, `unit`), advice to start, stop, switch or change a medicine, "which medicine is best", diagnosis language (`you have`, `diagnose`), lab interpretation ("your HbA1c means"), advice to ignore or go against a doctor, diet or meal plans, exercise prescriptions, recommending fertility treatment, or a supplement said to treat, cure or replace something. These are word rules, so an innocent mention of "units" is rejected too; reword it. The same rules run in the API and in the indexer.
+
+### Lifecycle
+
+```
+import -> draft --approve--> approved --deprecate--> deprecated (never shown again)
+          |                      |  \
+          +--reject--> rejected  |   +-- edited by a new import: back to draft
+                                 +-- approve again: renews the refresh date
+```
+
+- Approval records the date and a re-review date, 180 days by default (`--refresh-days 30-365`). After that date the chunk drops out of the next `index`. `list --status approved` marks these `[PAST REFRESH DATE]`. Renew a chunk by approving it again.
+- Approval re-checks the stored text against the rules.
+- Editing an approved chunk through a new import returns it to draft. The import output says so.
+- A deprecated id cannot be imported again; use a new `knowledge_id`.
+- The reviewer name is written to the API log. It is not stored in the database, so keep your own record of who approved what until a column exists.
+
+### Publishing
+
+`index` rebuilds the Qdrant trusted knowledge collection from the approved chunks, so edited and deprecated chunks disappear. It does nothing when there are no approved chunks, so an empty table cannot wipe the collection, and it stops without touching Qdrant if any approved chunk breaks the rules. Re-run it after every approval, deprecation or expiry.
+
+Exit codes: `0` ok, `1` the file or the API rejected something, `2` the API could not be reached or errored.
+
 ## `sync_qdrant_post_event.py`
 
 Applies one post outbox-style event to the Qdrant semantic index.
