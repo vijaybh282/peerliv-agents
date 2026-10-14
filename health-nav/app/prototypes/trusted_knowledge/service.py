@@ -149,7 +149,21 @@ def trusted_search_with_diagnostics(
         )
 
     embedding_started_at = time.perf_counter()
-    query_vector = embed_query(clean_query)
+    try:
+        query_vector = embed_query(clean_query)
+    except Exception as exc:
+        # An embedding outage must be reported as "unavailable" in diagnostics, not
+        # raised through the chat workflow or mistaken for "no approved article".
+        return TrustedKnowledgeSearchResponse(
+            items=[],
+            diagnostics=TrustedKnowledgeDiagnostics(
+                collection=collection_name or settings.qdrant_trusted_knowledge_collection,
+                embedding_ms=round((time.perf_counter() - embedding_started_at) * 1000),
+                categories=selected_categories,
+                error_type=type(exc).__name__,
+                fallback_reason=str(exc)[:300],
+            ),
+        )
     embedding_ms = round((time.perf_counter() - embedding_started_at) * 1000)
 
     qdrant_started_at = time.perf_counter()
