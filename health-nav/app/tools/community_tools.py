@@ -758,6 +758,8 @@ def _search_tool_timing(
         "queryVectorSize": diagnostics.get("queryVectorSize"),
         "minScore": diagnostics.get("minScore"),
         "belowThresholdCount": diagnostics.get("belowThresholdCount"),
+        "staleRemovedCount": diagnostics.get("staleRemovedCount"),
+        "visibilityCheck": diagnostics.get("visibilityCheck"),
         "transport": diagnostics.get("transport") or "in_process",
         "searchMode": diagnostics.get("searchMode"),
         "ragMode": diagnostics.get("ragMode"),
