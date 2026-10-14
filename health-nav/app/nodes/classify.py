@@ -330,7 +330,7 @@ def _classify_simple_search_request(message: str | None) -> str | None:
         return None
 
     simple_search = re.match(
-        r"^(?:search|find|show)\s+(?:me\s+)?(?:some\s+)?(?:posts?|threads?|discussions?)\s+(?:about|on|for|from|by)\s+.{2,}$",
+        r"^(?:search|find|show)\s+(?:for\s+)?(?:me\s+)?(?:some\s+)?(?:posts?|threads?|discussions?)\s+(?:about|on|for|from|by)\s+.{2,}$",
         text,
         re.IGNORECASE,
     )
