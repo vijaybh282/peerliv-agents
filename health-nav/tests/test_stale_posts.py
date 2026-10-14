@@ -211,3 +211,20 @@ class ReconcileEndpointTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TraceMetadataTests(unittest.TestCase):
+    def test_the_visibility_check_reaches_the_search_trace(self) -> None:
+        from app.tools.community_tools import _search_tool_timing
+
+        timing = _search_tool_timing(
+            duration_ms=10,
+            status="succeeded",
+            result_count=2,
+            normalized_query="q",
+            community_filter=None,
+            diagnostics={"staleRemovedCount": 1, "visibilityCheck": "ok", "searchMode": "qdrant_semantic"},
+        )
+
+        self.assertEqual(1, timing["metadata"]["staleRemovedCount"])
+        self.assertEqual("ok", timing["metadata"]["visibilityCheck"])
