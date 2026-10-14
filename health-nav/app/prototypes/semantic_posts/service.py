@@ -23,6 +23,7 @@ from app.prototypes.semantic_posts.qdrant_store import (
     search_posts,
     upsert_posts,
 )
+from app.prototypes.semantic_posts.llm_rerank import llm_rerank
 from app.prototypes.semantic_posts.text import build_post_embedding_text, normalize_text
 from app.services.search_topic_map import (
     DetectedSearchTopic,
@@ -388,6 +389,10 @@ def semantic_search_posts_with_diagnostics(
     excluded_result_count = len(ranked_results) - len(available_results)
     if settings.semantic_dedupe_results:
         available_results = _drop_duplicate_results(available_results)
+    if settings.semantic_llm_rerank_enabled:
+        available_results = llm_rerank(
+            clean_query, available_results, max_candidates=settings.semantic_llm_rerank_candidates
+        )
     results = available_results[:top_k]
     qdrant_result_mapping_ms = round((time.perf_counter() - mapping_started_at) * 1000)
     quality = evaluate_search_quality(clean_query, results)

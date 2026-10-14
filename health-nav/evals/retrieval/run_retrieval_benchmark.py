@@ -47,6 +47,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--min-score", type=float, default=None, help="Override SEMANTIC_MIN_SCORE for this run.")
     run.add_argument("--topic-weight", type=float, default=None, help="Override SEMANTIC_TOPIC_RERANK_WEIGHT (0 = cosine only).")
     run.add_argument("--no-dedupe", action="store_true", help="Turn off duplicate suppression for this run.")
+    run.add_argument("--llm-rerank", action="store_true", help="Reorder the closest candidates with the chat model.")
+    run.add_argument("--keyword-weight", type=float, default=None, help="Override HYBRID_SEARCH_KEYWORD_WEIGHT (hybrid mode).")
+    run.add_argument("--semantic-weight", type=float, default=None, help="Override HYBRID_SEARCH_QDRANT_WEIGHT (hybrid mode).")
+    run.add_argument("--rrf-k", type=int, default=None, help="Override HYBRID_SEARCH_RRF_K (hybrid mode).")
     run.add_argument("--api-base", default=None, help="Override PEERLIV_API_BASE (hybrid mode reads keyword results from it).")
     run.add_argument("--only", default=None, help="Run only the case ids containing this text.")
     run.add_argument("--output-dir", default=str(REPORT_DIR))
@@ -99,6 +103,14 @@ def configure(args: argparse.Namespace) -> dict[str, Any]:
         settings.semantic_topic_rerank_weight = args.topic_weight
     if args.no_dedupe:
         settings.semantic_dedupe_results = False
+    if args.llm_rerank:
+        settings.semantic_llm_rerank_enabled = True
+    if args.keyword_weight is not None:
+        settings.hybrid_search_keyword_weight = args.keyword_weight
+    if args.semantic_weight is not None:
+        settings.hybrid_search_qdrant_weight = args.semantic_weight
+    if args.rrf_k is not None:
+        settings.hybrid_search_rrf_k = args.rrf_k
     settings.use_hybrid_search = args.mode == "hybrid"
     settings.semantic_final_top_k = args.top_k
     settings.hybrid_final_top_k = args.top_k
@@ -110,6 +122,10 @@ def configure(args: argparse.Namespace) -> dict[str, Any]:
         "minScore": settings.semantic_min_score,
         "topicRerankWeight": settings.semantic_topic_rerank_weight,
         "dedupe": settings.semantic_dedupe_results,
+        "llmRerank": settings.semantic_llm_rerank_enabled,
+        "hybridKeywordWeight": settings.hybrid_search_keyword_weight,
+        "hybridSemanticWeight": settings.hybrid_search_qdrant_weight,
+        "hybridRrfK": settings.hybrid_search_rrf_k,
         "embeddingDeployment": settings.azure_openai_embedding_deployment,
     }
 

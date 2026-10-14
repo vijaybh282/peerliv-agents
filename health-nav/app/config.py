@@ -91,11 +91,15 @@ class Settings:
     hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))
     hybrid_final_top_k: int = int(os.getenv("HYBRID_FINAL_TOP_K", "5"))
     hybrid_search_rrf_k: int = int(os.getenv("HYBRID_SEARCH_RRF_K", "60"))
+    # Hybrid search is off by default and, on the draft golden set (evals/retrieval), does not beat
+    # semantic search alone: MRR 0.945 semantic only, 0.945 at 0.10/0.90 and 0.20/0.80, 0.939 at
+    # 0.35/0.65 and 0.936 at 0.50/0.50. A heavier keyword share only hurts, so if it is enabled keep
+    # the keyword weight small. Re-run the benchmark with --mode hybrid before changing these.
     hybrid_search_keyword_weight: float = float(
-        os.getenv("HYBRID_SEARCH_KEYWORD_WEIGHT", "0.35")
+        os.getenv("HYBRID_SEARCH_KEYWORD_WEIGHT", "0.20")
     )
     hybrid_search_qdrant_weight: float = float(
-        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", os.getenv("HYBRID_SEARCH_SEMANTIC_WEIGHT", "0.65"))
+        os.getenv("HYBRID_SEARCH_QDRANT_WEIGHT", os.getenv("HYBRID_SEARCH_SEMANTIC_WEIGHT", "0.80"))
     )
     hybrid_search_min_keyword_score: float = float(
         os.getenv("HYBRID_SEARCH_MIN_KEYWORD_SCORE", "0.0")
@@ -116,6 +120,12 @@ class Settings:
     # and 0.98 at 0. Zero scored best on that small set; 0.01 keeps a little topic and community
     # signal in case a larger index needs it. Re-run the benchmark before changing this.
     semantic_topic_rerank_weight: float = float(os.getenv("SEMANTIC_TOPIC_RERANK_WEIGHT", "0.01"))
+    # Ask the chat model to reorder the closest candidates. One extra model call per search. On the
+    # draft golden set (evals/retrieval) it raised MRR from 0.945 to 0.966 (mostly on the hard
+    # queries) but took the median search from about 0.6 s to 2.4 s, so it is off. Re-run the
+    # benchmark with --llm-rerank before enabling it.
+    semantic_llm_rerank_enabled: bool = os.getenv("SEMANTIC_LLM_RERANK_ENABLED", "false").lower() == "true"
+    semantic_llm_rerank_candidates: int = int(os.getenv("SEMANTIC_LLM_RERANK_CANDIDATES", "8"))
     # Show a post once even if the index holds copies of it (reposts, edited duplicates).
     semantic_dedupe_results: bool = os.getenv("SEMANTIC_DEDUPE_RESULTS", "true").lower() != "false"
 
