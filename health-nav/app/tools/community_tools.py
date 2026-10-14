@@ -26,6 +26,9 @@ SEARCH_TOOL_NAME = "search_community_posts"
 SEARCH_WARNING_THRESHOLD_MS = 1500
 SEARCH_SLOW_THRESHOLD_MS = 2000
 SEARCH_TIMEOUT_SECONDS = settings.search_posts_timeout_seconds
+# Upper bound on the keyword fallback, so a failed vector search plus a slow fallback
+# cannot double the user's wait.
+SEARCH_FALLBACK_TIMEOUT_SECONDS = 8.0
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 _SEARCH_COMMAND_RE = re.compile(
@@ -309,56 +312,51 @@ async def search_posts(
             len(query or ""),
             latency_ms,
         )
-        return SearchPostsToolResult(
-            text=(
-                "Search is taking longer than expected right now. "
-                "Please try a broader phrase or run the search again."
-            ),
-            timing=_search_tool_timing(
-                duration_ms=latency_ms,
-                status="timeout",
-                result_count=0,
+        timeout_diagnostics = {
+            "searchMode": decision.searchMode,
+            "searchModeReason": decision.reason,
+            "queryType": decision.queryType,
+            "normalizedQuery": normalized_query,
+            "policyVersion": decision.policyVersion,
+            "hybridEnabled": decision.hybridEnabled,
+            "semanticEnabled": decision.semanticEnabled,
+            "excludedPostIds": excluded_ids,
+            "excludedResultCount": 0,
+            "fallbackUsed": False,
+            "fallbackReason": "search_posts_timeout",
+            "sqlHydrationMs": 0,
+            "sqlHydrationSkipped": True,
+            "sqlHydrationReason": "qdrant_payload_sufficient",
+            "errorType": "TimeoutError",
+        }
+        fallback = await _run_keyword_fallback(
+            normalized_query=normalized_query,
+            community_id=retrieval_community_id,
+            trace_id=trace_id,
+            excluded_ids=excluded_ids,
+            reason="search_posts_timeout",
+        )
+        if fallback is None:
+            return SearchPostsToolResult(
+                text=(
+                    "Search is taking longer than expected right now. "
+                    "Please try a broader phrase or run the search again."
+                ),
+                timing=_search_tool_timing(
+                    duration_ms=latency_ms,
+                    status="timeout",
+                    result_count=0,
+                    normalized_query=normalized_query,
+                    community_filter=normalized_community_id,
+                    diagnostics=timeout_diagnostics,
+                ),
+                diagnostics=timeout_diagnostics,
                 normalized_query=normalized_query,
                 community_filter=normalized_community_id,
-                diagnostics={
-                    "searchMode": decision.searchMode,
-                    "searchModeReason": decision.reason,
-                    "queryType": decision.queryType,
-                    "normalizedQuery": normalized_query,
-                    "policyVersion": decision.policyVersion,
-                    "hybridEnabled": decision.hybridEnabled,
-                    "semanticEnabled": decision.semanticEnabled,
-                    "excludedPostIds": excluded_ids,
-                    "excludedResultCount": 0,
-                    "fallbackUsed": False,
-                    "fallbackReason": "search_posts_timeout",
-                    "sqlHydrationMs": 0,
-                    "sqlHydrationSkipped": True,
-                    "sqlHydrationReason": "qdrant_payload_sufficient",
-                    "errorType": "TimeoutError",
-                },
-            ),
-            diagnostics={
-                "searchMode": decision.searchMode,
-                "searchModeReason": decision.reason,
-                "queryType": decision.queryType,
-                "normalizedQuery": normalized_query,
-                "policyVersion": decision.policyVersion,
-                "hybridEnabled": decision.hybridEnabled,
-                "semanticEnabled": decision.semanticEnabled,
-                "excludedPostIds": excluded_ids,
-                "excludedResultCount": 0,
-                "fallbackUsed": False,
-                "fallbackReason": "search_posts_timeout",
-                "sqlHydrationMs": 0,
-                "sqlHydrationSkipped": True,
-                "sqlHydrationReason": "qdrant_payload_sufficient",
-                "errorType": "TimeoutError",
-            },
-            normalized_query=normalized_query,
-            community_filter=normalized_community_id,
-            status="timeout",
-        )
+                status="timeout",
+            )
+        items, fallback_diagnostics, status = fallback
+        diagnostics = {**timeout_diagnostics, **fallback_diagnostics}
     except Exception as exc:
         latency_ms = round((time.perf_counter() - started_at) * 1000)
         logger.warning(
@@ -395,6 +393,17 @@ async def search_posts(
                 "errorType": type(exc).__name__,
             }
         status = "failed"
+        # Vector search is down or errored: serve keyword results instead of an error.
+        fallback = await _run_keyword_fallback(
+            normalized_query=normalized_query,
+            community_id=retrieval_community_id,
+            trace_id=trace_id,
+            excluded_ids=excluded_ids,
+            reason=str(diagnostics.get("fallbackReason") or type(exc).__name__)[:300],
+        )
+        if fallback is not None:
+            items, fallback_diagnostics, status = fallback
+            diagnostics = {**diagnostics, **fallback_diagnostics}
 
     latency_ms = round((time.perf_counter() - started_at) * 1000)
     result_mapping_started_at = time.perf_counter()
@@ -612,6 +621,68 @@ async def _run_hybrid_post_search(
         },
     }
     return items, diagnostics, "fallback" if fallback_used else "succeeded"
+
+
+async def _run_keyword_fallback(
+    *,
+    normalized_query: str,
+    community_id: str | None,
+    trace_id: str | None,
+    excluded_ids: list[str],
+    reason: str,
+) -> tuple[list[dict[str, Any]], dict[str, Any], str] | None:
+    """Keyword search through the .NET API, used when vector retrieval failed.
+
+    Returns ``(items, extra_diagnostics, "fallback")``, or ``None`` when the keyword
+    search is unavailable too, so the caller can report the original failure.
+    """
+    from app.prototypes.semantic_posts.internal_api import fetch_current_search
+
+    limit = _effective_semantic_top_k()
+    started_at = time.perf_counter()
+    try:
+        keyword_items = await asyncio.wait_for(
+            fetch_current_search(
+                query=normalized_query,
+                limit=limit + len(excluded_ids),
+                community_id=community_id,
+                trace_id=trace_id,
+            ),
+            timeout=SEARCH_FALLBACK_TIMEOUT_SECONDS,
+        )
+    except Exception as exc:
+        logger.warning(
+            "Keyword fallback search failed trace_id=%s error_type=%s",
+            trace_id,
+            type(exc).__name__,
+        )
+        return None
+
+    excluded = set(excluded_ids)
+    items = [
+        {**item, "source": "keyword_fallback"}
+        for item in keyword_items
+        if _is_visible_peer_post(item) and str(item.get("postId") or "") not in excluded
+    ][:limit]
+    keyword_ms = round((time.perf_counter() - started_at) * 1000)
+    logger.warning(
+        "Vector post search unavailable; served keyword fallback trace_id=%s reason=%s result_count=%s keyword_ms=%s",
+        trace_id,
+        reason,
+        len(items),
+        keyword_ms,
+    )
+    return (
+        items,
+        {
+            "searchMode": "sql_fallback",
+            "fallbackUsed": True,
+            "fallbackReason": reason,
+            "keywordFallbackMs": keyword_ms,
+            "resultCount": len(items),
+        },
+        "fallback",
+    )
 
 
 def _search_mode_diagnostics(decision: SearchModeDecision) -> dict[str, Any]:
