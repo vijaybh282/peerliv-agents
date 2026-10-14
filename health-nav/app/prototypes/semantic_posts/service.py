@@ -158,7 +158,7 @@ def index_posts(
     texts = [build_post_embedding_text(post) for post in searchable_posts]
     fingerprint_prefix = "|".join(
         (
-            "semantic-post-v1",
+            "semantic-post-v2",
             settings.azure_openai_embedding_deployment,
             settings.azure_openai_embedding_model,
             settings.azure_openai_embedding_dimensions,

@@ -6,6 +6,7 @@ import httpx
 
 from app.config import settings
 from app.prototypes.semantic_posts.models import IndexablePost
+from app.prototypes.semantic_posts.plain_text import make_excerpt
 
 
 def _headers(trace_id: str | None = None) -> dict[str, str]:
@@ -140,7 +141,7 @@ async def fetch_current_search(
         {
             "postId": item.get("postId"),
             "title": item.get("title"),
-            "excerpt": item.get("excerpt"),
+            "excerpt": make_excerpt(item.get("excerpt")),
             "communityId": item.get("communityId"),
             "communityName": item.get("communityName"),
             "latencyMs": elapsed_ms,

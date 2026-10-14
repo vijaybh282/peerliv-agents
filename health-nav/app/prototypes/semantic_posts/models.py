@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from app.prototypes.semantic_posts.plain_text import make_excerpt, normalize_text
+
 
 @dataclass(frozen=True)
 class IndexablePost:
@@ -57,7 +59,7 @@ class IndexablePost:
             "allowedAnswerBehavior": "peer_support_only",
             "postId": self.post_id,
             "title": self.title,
-            "excerpt": self.excerpt,
+            "excerpt": make_excerpt(self.excerpt or self.body),
             "communityId": self.community_id,
             "communityName": self.community_name,
             "tags": self.tags,
@@ -112,7 +114,8 @@ class SemanticPostResult:
         return cls(
             post_id=str(payload.get("postId") or ""),
             title=str(payload.get("title") or ""),
-            excerpt=str(payload.get("excerpt") or ""),
+            # Points indexed before the excerpt was cleaned at write time can still hold raw HTML.
+            excerpt=normalize_text(str(payload.get("excerpt") or "")),
             community_id=str(payload.get("communityId") or ""),
             community_name=str(payload.get("communityName") or ""),
             category_id=payload.get("categoryId"),

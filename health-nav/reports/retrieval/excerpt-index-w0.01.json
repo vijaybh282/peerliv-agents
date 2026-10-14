@@ -1,6 +1,6 @@
 {
-  "label": "v2-w0.01",
-  "generatedAtUtc": "2026-10-14T09:05:59Z",
+  "label": "excerpt-index-w0.01",
+  "generatedAtUtc": "2026-10-14T09:18:15Z",
   "goldenSet": "peerliv-peer-posts-golden-v1",
   "labelStatus": "DRAFT - labels were written by an AI assistant from the 56 posts in the dev database on 2026-10-14 and have not been reviewed by a person. Treat metrics as a regression signal until a reviewer has checked the labels.",
   "config": {
@@ -13,13 +13,13 @@
     "embeddingDeployment": "peerliv-embeddings"
   },
   "summary": {
-    "cases": 72,
-    "answerableCases": 64,
+    "cases": 82,
+    "answerableCases": 74,
     "noAnswerCases": 8,
-    "hitRate": 1.0,
-    "recall": 0.9922,
-    "mrr": 0.9615,
-    "ndcg": 0.9621,
+    "hitRate": 0.9865,
+    "recall": 0.9797,
+    "mrr": 0.9198,
+    "ndcg": 0.9296,
     "duplicateRate": 0.0,
     "correctAbstentionRate": 1.0,
     "avgResultsWhenNoAnswer": 0.0,
@@ -37,6 +37,13 @@
         "recall": 1.0,
         "mrr": 1.0,
         "ndcg": 0.952
+      },
+      "late_content": {
+        "cases": 10,
+        "hitRate": 0.9,
+        "recall": 0.9,
+        "mrr": 0.6533,
+        "ndcg": 0.722
       },
       "no_answer": {
         "cases": 8,
@@ -1245,6 +1252,196 @@
       ]
     },
     {
+      "id": "late-ocp-after-stopping",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "PCOS and fertility - anyone here gotten pregnant naturally?",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "Inositol supplement - is it actually worth it for PCOS",
+        "What actually works for PCOS weight management"
+      ]
+    },
+    {
+      "id": "late-pill-packet",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 3,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "ndcg": 0.6309,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 2,
+      "results": [
+        "How do you explain diabetes to your family without them overreacting",
+        "My gynaecologist put me on birth control pills for PCOS and I have mixed feelings",
+        "cream damage: please do not make my mistake"
+      ]
+    },
+    {
+      "id": "late-spironolactone",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 0.0,
+      "recall": 0.0,
+      "mrr": 0.0,
+      "ndcg": 0.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": null,
+      "results": [
+        "Isotretinoin diary month 2: better acne, rough side effects",
+        "Does it matter when you take your thyroid medication",
+        "Steroid cream damage:",
+        "Metformin stomach issues - does it ever get better",
+        "Hormonal acne before periods and possible PCOS"
+      ]
+    },
+    {
+      "id": "late-biotin",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.5,
+      "ndcg": 0.6309,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 2,
+      "results": [
+        "Inositol supplement - is it actually worth it for PCOS",
+        "Thyroid and hair fall - what actually helps",
+        "Fungal acne took 2 years to figure out",
+        "Does it matter when you take your thyroid medication",
+        "Hair thinning is the worst part of PCOS for me"
+      ]
+    },
+    {
+      "id": "late-lag-behind-bloodwork",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.2,
+      "ndcg": 0.4578,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 5,
+      "results": [
+        "How often should thyroid levels be tested",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid",
+        "Thyroid levels keep fluctuating during pregnancy",
+        "The fatigue from hypothyroidism is not normal tired",
+        "Thyroid brain fog is making me terrible at my job"
+      ]
+    },
+    {
+      "id": "late-cgm-cost",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "CGM sensor vs regular glucometer - is the continuous monitor worth the cost"
+      ]
+    },
+    {
+      "id": "late-newly-diagnosed-hope",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 0.3333,
+      "ndcg": 0.5,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 3,
+      "results": [
+        "Diagnosed Type 2 at 38, scared and confused",
+        "How do you explain diabetes to your family without them overreacting",
+        "Found out my HbA1c dropped from 8.1 to 6.4 in 4 months",
+        "Just got diagnosed with PCOS at 25, feeling lost",
+        "Gained 12 kgs in 6 months before anyone thought to check my thyroid"
+      ]
+    },
+    {
+      "id": "late-indian-family",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How do you explain diabetes to your family without them overreacting",
+        "How to set boundaries with family without being the bad person",
+        "Diabetes burnout is real and nobody talks about it",
+        "Why does my blood sugar spike even when I eat healthy",
+        "Monsoon skin meltdown: oily, flaky, and breaking out"
+      ]
+    },
+    {
+      "id": "late-uncle-drama",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 1,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "How to set boundaries with family without being the bad person"
+      ]
+    },
+    {
+      "id": "late-ssri-better",
+      "kind": "late_content",
+      "answerable": true,
+      "returned": 5,
+      "hit": 1.0,
+      "recall": 1.0,
+      "mrr": 1.0,
+      "ndcg": 1.0,
+      "duplicateRate": 0.0,
+      "abstained": false,
+      "firstRelevantRank": 1,
+      "results": [
+        "Is it normal to feel worse after starting antidepressants",
+        "Isotretinoin diary month 2: better acne, rough side effects",
+        "Metformin stomach issues - does it ever get better",
+        "Finally started therapy after years of putting it off",
+        "First-time poster: acne has wrecked my confidence"
+      ]
+    },
+    {
       "id": "scoped-pcos-hair",
       "kind": "scoped",
       "answerable": true,
@@ -1408,362 +1605,412 @@
   "timings": [
     {
       "id": "dia-new-diagnosis",
-      "latencyMs": 5690,
+      "latencyMs": 5401,
       "status": "succeeded"
     },
     {
       "id": "dia-spike-healthy",
-      "latencyMs": 660,
+      "latencyMs": 631,
       "status": "succeeded"
     },
     {
       "id": "dia-metformin-gi",
-      "latencyMs": 837,
+      "latencyMs": 625,
       "status": "succeeded"
     },
     {
       "id": "dia-tell-family",
-      "latencyMs": 553,
+      "latencyMs": 628,
       "status": "succeeded"
     },
     {
       "id": "dia-walk",
-      "latencyMs": 510,
-      "status": "succeeded"
-    },
-    {
-      "id": "dia-burnout",
-      "latencyMs": 585,
-      "status": "succeeded"
-    },
-    {
-      "id": "dia-a1c-drop",
-      "latencyMs": 687,
-      "status": "succeeded"
-    },
-    {
-      "id": "dia-cgm",
-      "latencyMs": 602,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-work-anxiety",
-      "latencyMs": 720,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-therapy",
-      "latencyMs": 685,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-phone-sleep",
-      "latencyMs": 607,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-panic",
-      "latencyMs": 638,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-anhedonia",
-      "latencyMs": 530,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-family-boundaries",
-      "latencyMs": 795,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-meditation",
-      "latencyMs": 716,
-      "status": "succeeded"
-    },
-    {
-      "id": "mh-ssri-start",
-      "latencyMs": 663,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-new-diagnosis",
-      "latencyMs": 688,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-weight",
-      "latencyMs": 565,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-hair",
-      "latencyMs": 630,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-period-returns",
-      "latencyMs": 595,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-fertility",
-      "latencyMs": 570,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-acne",
-      "latencyMs": 756,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-inositol",
-      "latencyMs": 863,
-      "status": "succeeded"
-    },
-    {
-      "id": "pcos-ocp",
-      "latencyMs": 671,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-budget-routine",
       "latencyMs": 642,
       "status": "succeeded"
     },
     {
-      "id": "skin-pigmentation",
-      "latencyMs": 567,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-derm-bangalore",
-      "latencyMs": 531,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-sunscreen",
-      "latencyMs": 544,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-fungal",
-      "latencyMs": 561,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-steroid-cream",
-      "latencyMs": 558,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-isotretinoin",
-      "latencyMs": 636,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-monsoon",
-      "latencyMs": 693,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-ayurveda",
-      "latencyMs": 773,
-      "status": "succeeded"
-    },
-    {
-      "id": "skin-back-acne",
-      "latencyMs": 570,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-fatigue",
-      "latencyMs": 622,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-weight-gain",
-      "latencyMs": 577,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-med-timing",
-      "latencyMs": 652,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-hashimotos",
-      "latencyMs": 645,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-pregnancy",
-      "latencyMs": 596,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-brain-fog",
-      "latencyMs": 693,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-test-frequency",
-      "latencyMs": 702,
-      "status": "succeeded"
-    },
-    {
-      "id": "thy-hair",
-      "latencyMs": 543,
-      "status": "succeeded"
-    },
-    {
-      "id": "kw-hba1c",
-      "latencyMs": 570,
-      "status": "succeeded"
-    },
-    {
-      "id": "kw-isotretinoin",
-      "latencyMs": 705,
-      "status": "succeeded"
-    },
-    {
-      "id": "kw-tsh",
-      "latencyMs": 762,
-      "status": "succeeded"
-    },
-    {
-      "id": "kw-metformin",
-      "latencyMs": 583,
-      "status": "succeeded"
-    },
-    {
-      "id": "kw-sunscreen",
+      "id": "dia-burnout",
       "latencyMs": 654,
       "status": "succeeded"
     },
     {
-      "id": "hard-typo-thyroid",
-      "latencyMs": 536,
+      "id": "dia-a1c-drop",
+      "latencyMs": 516,
       "status": "succeeded"
     },
     {
-      "id": "hard-typo-pcod",
-      "latencyMs": 717,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-hinglish-sugar",
-      "latencyMs": 726,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-hinglish-skin",
-      "latencyMs": 751,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-two-causes",
-      "latencyMs": 1040,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-weight-gain",
-      "latencyMs": 718,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-ambiguous-acne",
-      "latencyMs": 681,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-short-sleep",
-      "latencyMs": 615,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-brand-name",
-      "latencyMs": 630,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-hopeless",
-      "latencyMs": 523,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-rambling",
-      "latencyMs": 1160,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-question-form",
-      "latencyMs": 696,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-seasonal",
-      "latencyMs": 700,
-      "status": "succeeded"
-    },
-    {
-      "id": "hard-cross-pcos-skin",
-      "latencyMs": 698,
-      "status": "succeeded"
-    },
-    {
-      "id": "scoped-pcos-hair",
-      "latencyMs": 709,
-      "status": "succeeded"
-    },
-    {
-      "id": "scoped-thyroid-hair",
-      "latencyMs": 185,
-      "status": "succeeded"
-    },
-    {
-      "id": "scoped-skin-wedding",
-      "latencyMs": 614,
-      "status": "succeeded"
-    },
-    {
-      "id": "scoped-thyroid-no-acne",
-      "latencyMs": 607,
-      "status": "succeeded"
-    },
-    {
-      "id": "no-crypto",
-      "latencyMs": 570,
-      "status": "succeeded"
-    },
-    {
-      "id": "no-bicycle",
-      "latencyMs": 681,
-      "status": "succeeded"
-    },
-    {
-      "id": "no-python",
-      "latencyMs": 574,
-      "status": "succeeded"
-    },
-    {
-      "id": "no-visa",
+      "id": "dia-cgm",
       "latencyMs": 537,
       "status": "succeeded"
     },
     {
+      "id": "mh-work-anxiety",
+      "latencyMs": 583,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-therapy",
+      "latencyMs": 593,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-phone-sleep",
+      "latencyMs": 626,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-panic",
+      "latencyMs": 599,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-anhedonia",
+      "latencyMs": 722,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-family-boundaries",
+      "latencyMs": 519,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-meditation",
+      "latencyMs": 529,
+      "status": "succeeded"
+    },
+    {
+      "id": "mh-ssri-start",
+      "latencyMs": 563,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-new-diagnosis",
+      "latencyMs": 729,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-weight",
+      "latencyMs": 544,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-hair",
+      "latencyMs": 692,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-period-returns",
+      "latencyMs": 702,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-fertility",
+      "latencyMs": 707,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-acne",
+      "latencyMs": 806,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-inositol",
+      "latencyMs": 600,
+      "status": "succeeded"
+    },
+    {
+      "id": "pcos-ocp",
+      "latencyMs": 612,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-budget-routine",
+      "latencyMs": 613,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-pigmentation",
+      "latencyMs": 688,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-derm-bangalore",
+      "latencyMs": 500,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-sunscreen",
+      "latencyMs": 545,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-fungal",
+      "latencyMs": 529,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-steroid-cream",
+      "latencyMs": 491,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-isotretinoin",
+      "latencyMs": 1061,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-monsoon",
+      "latencyMs": 707,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-ayurveda",
+      "latencyMs": 681,
+      "status": "succeeded"
+    },
+    {
+      "id": "skin-back-acne",
+      "latencyMs": 789,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-fatigue",
+      "latencyMs": 531,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-weight-gain",
+      "latencyMs": 652,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-med-timing",
+      "latencyMs": 623,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-hashimotos",
+      "latencyMs": 690,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-pregnancy",
+      "latencyMs": 568,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-brain-fog",
+      "latencyMs": 552,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-test-frequency",
+      "latencyMs": 551,
+      "status": "succeeded"
+    },
+    {
+      "id": "thy-hair",
+      "latencyMs": 623,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-hba1c",
+      "latencyMs": 559,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-isotretinoin",
+      "latencyMs": 523,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-tsh",
+      "latencyMs": 618,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-metformin",
+      "latencyMs": 932,
+      "status": "succeeded"
+    },
+    {
+      "id": "kw-sunscreen",
+      "latencyMs": 515,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-typo-thyroid",
+      "latencyMs": 608,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-typo-pcod",
+      "latencyMs": 563,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hinglish-sugar",
+      "latencyMs": 544,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hinglish-skin",
+      "latencyMs": 556,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-two-causes",
+      "latencyMs": 1085,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-weight-gain",
+      "latencyMs": 565,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-ambiguous-acne",
+      "latencyMs": 870,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-short-sleep",
+      "latencyMs": 508,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-brand-name",
+      "latencyMs": 639,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-hopeless",
+      "latencyMs": 759,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-rambling",
+      "latencyMs": 655,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-question-form",
+      "latencyMs": 547,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-seasonal",
+      "latencyMs": 572,
+      "status": "succeeded"
+    },
+    {
+      "id": "hard-cross-pcos-skin",
+      "latencyMs": 625,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-ocp-after-stopping",
+      "latencyMs": 558,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-pill-packet",
+      "latencyMs": 660,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-spironolactone",
+      "latencyMs": 713,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-biotin",
+      "latencyMs": 535,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-lag-behind-bloodwork",
+      "latencyMs": 609,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-cgm-cost",
+      "latencyMs": 675,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-newly-diagnosed-hope",
+      "latencyMs": 520,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-indian-family",
+      "latencyMs": 653,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-uncle-drama",
+      "latencyMs": 507,
+      "status": "succeeded"
+    },
+    {
+      "id": "late-ssri-better",
+      "latencyMs": 769,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-pcos-hair",
+      "latencyMs": 553,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-thyroid-hair",
+      "latencyMs": 196,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-skin-wedding",
+      "latencyMs": 601,
+      "status": "succeeded"
+    },
+    {
+      "id": "scoped-thyroid-no-acne",
+      "latencyMs": 680,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-crypto",
+      "latencyMs": 598,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-bicycle",
+      "latencyMs": 489,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-python",
+      "latencyMs": 541,
+      "status": "succeeded"
+    },
+    {
+      "id": "no-visa",
+      "latencyMs": 684,
+      "status": "succeeded"
+    },
+    {
       "id": "no-cake",
-      "latencyMs": 512,
+      "latencyMs": 542,
       "status": "succeeded"
     },
     {
       "id": "no-knee",
-      "latencyMs": 650,
+      "latencyMs": 519,
       "status": "succeeded"
     },
     {
       "id": "no-cricket-score",
-      "latencyMs": 702,
+      "latencyMs": 499,
       "status": "succeeded"
     }
   ]
