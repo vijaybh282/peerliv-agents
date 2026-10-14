@@ -32,11 +32,29 @@ _NEWLY_DIAGNOSED_RE = re.compile(
 
 _EXPERIENCE_SEARCH_RE = re.compile(
     r"\b("
-    r"has anyone else|anyone else|others? (had|have|dealt|experienced|felt)|"
+    r"has anyone else|has anyone|did anyone|anyone else|anyone here|anyone tried|"
+    r"others? (had|have|dealt|experienced|felt)|others who|how do others|"
     r"anyone dealt|anyone experience|peer experiences?|people with|"
     r"side effects?|symptoms?|is this normal|does anyone|what worked for others"
     r")\b",
     re.IGNORECASE,
+)
+
+# Phrases that ask *other members* about their experience. "symptoms" and "side effects"
+# are deliberately absent: they also appear in plain educational questions.
+_PEER_EXPERIENCE_RE = re.compile(
+    r"\b("
+    r"has anyone|does anyone|did anyone|anyone else|anyone here|anyone tried|"
+    r"anyone dealt|anyone experience|others? who|how do others|"
+    r"what worked for others|peer experiences?"
+    r")\b",
+    re.IGNORECASE,
+)
+
+# Use cases where the person is talking about themselves or asking peers. These win
+# over the education keyword rule, which fires on bare condition names like "pcos".
+_PEER_ORIENTED_USE_CASES = frozenset(
+    {"newly_diagnosed", "emotional_support", "first_post_help", "community_entry"}
 )
 
 _EMOTIONAL_SUPPORT_RE = re.compile(
@@ -80,6 +98,20 @@ def detect_priority_use_case(message: str | None) -> PriorityUseCase | None:
         return "emotional_support"
 
     return None
+
+
+def is_peer_oriented_message(message: str | None) -> bool:
+    """True when the message asks peers for experience or is a personal/emotional share.
+
+    Such messages must not be captured by the health-education keyword rule just
+    because they mention a condition name.
+    """
+    text = _clean(message)
+    if not text:
+        return False
+    return bool(_PEER_EXPERIENCE_RE.search(text)) or (
+        detect_priority_use_case(text) in _PEER_ORIENTED_USE_CASES
+    )
 
 
 def intent_for_use_case(use_case: PriorityUseCase) -> str:

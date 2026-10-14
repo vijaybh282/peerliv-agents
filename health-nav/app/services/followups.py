@@ -41,6 +41,20 @@ _WHY_RE = re.compile(r"\b(why|how come|reason)\b", re.IGNORECASE)
 _ANOTHER_RE = re.compile(r"\b(another|different|alternative|else|other|suitable)\b", re.IGNORECASE)
 _COMPARE_RE = re.compile(r"\b(compare|difference|versus|vs\.?|which one)\b", re.IGNORECASE)
 _TAGS_RE = re.compile(r"\b(tags?|topics?|labels?)\b", re.IGNORECASE)
+# Used only to decide that a message *needs* earlier search results. Deliberately
+# narrower than _MORE_SEARCH_RE: "find/show/get/give ... posts" is how a brand-new
+# search is phrased, so those verbs must not count as a reference to a prior search.
+_MORE_FOLLOW_UP_RE = re.compile(
+    r"\b(more|another|similar)\b.*\b(more|similar|like that|results?|posts?|threads?|discussions?)\b|"
+    r"^\s*(show\s+)?more(\s+like\s+that)?\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
+# A message that is nothing but a community filter ("only in PCOS", "diabetes only").
+_COMMUNITY_REFINEMENT_ONLY_RE = re.compile(
+    r"^\s*(?:(?:only|just)\s+)?(?:in|within|under|from)\s+[a-z][a-z0-9 -]{1,40}\s*[?.!]?\s*$|"
+    r"^\s*[a-z][a-z0-9 -]{1,40}\s+only\s*[?.!]?\s*$",
+    re.IGNORECASE,
+)
 _SIMPLIFY_RE = re.compile(
     r"\b(simple|simpler|simply|plain|easier|rephrase|clarify|explain|what do you mean)\b",
     re.IGNORECASE,
@@ -198,12 +212,15 @@ def requires_search_memory_follow_up(message: str | None) -> bool:
     if not cleaned:
         return False
 
+    # Without conversation memory, only messages that refer back to earlier results
+    # qualify. A fresh question that merely names a condition ("I was just diagnosed
+    # with diabetes...") is not a follow-up and must reach intent/use-case detection.
     return bool(
         _SUMMARIZE_SEARCH_RE.search(cleaned)
         or _EXPLAIN_RESULTS_RE.search(cleaned)
         or _SEARCH_RELATED_RE.search(cleaned)
-        or _MORE_SEARCH_RE.search(cleaned)
-        or _extract_community_id(cleaned)
+        or _MORE_FOLLOW_UP_RE.search(cleaned)
+        or _COMMUNITY_REFINEMENT_ONLY_RE.match(cleaned)
     )
 
 
