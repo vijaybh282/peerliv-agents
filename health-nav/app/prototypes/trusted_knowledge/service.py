@@ -209,6 +209,19 @@ def trusted_search_with_diagnostics(
         qdrant_ms = round((time.perf_counter() - qdrant_started_at) * 1000)
     except Exception as exc:
         qdrant_ms = round((time.perf_counter() - qdrant_started_at) * 1000)
+        if _is_missing_collection(exc):
+            # Nothing has been approved and indexed yet, so there is no collection. That is "no
+            # approved article", not an outage, and it must not tell the member to try again.
+            return TrustedKnowledgeSearchResponse(
+                items=[],
+                diagnostics=TrustedKnowledgeDiagnostics(
+                    collection=collection_name or settings.qdrant_trusted_knowledge_collection,
+                    embedding_ms=embedding_ms,
+                    qdrant_ms=qdrant_ms,
+                    categories=selected_categories,
+                    fallback_reason="trusted_collection_missing",
+                ),
+            )
         return TrustedKnowledgeSearchResponse(
             items=[],
             diagnostics=TrustedKnowledgeDiagnostics(
@@ -250,6 +263,11 @@ def trusted_search_with_diagnostics(
             categories=selected_categories,
         ),
     )
+
+
+def _is_missing_collection(exc: Exception) -> bool:
+    """Qdrant answered 404: the collection does not exist."""
+    return getattr(exc, "status_code", None) == 404
 
 
 def infer_trusted_categories(query: str) -> list[str]:
