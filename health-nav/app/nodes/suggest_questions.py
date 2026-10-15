@@ -8,7 +8,7 @@ from app.schemas.appointment_state import AppointmentState
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.tools.appointment_tools import get_appointment_context
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,7 @@ async def suggest_questions(state: AppointmentState) -> dict:
     )
     trusted_context = [item.title for item in trusted_response.items]
 
-    route = route_for("health-nav", "appointment_suggest_questions")
+    route = health_nav_route("appointment_suggest_questions")
     llm = get_llm(temperature=0.3, deployment=route.deployment)
     prompt = build_suggest_questions_prompt(
         condition=condition,
