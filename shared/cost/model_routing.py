@@ -42,7 +42,20 @@ def load_model_routing(path: str | Path | None = None) -> dict[str, Any]:
     return loaded if isinstance(loaded, dict) else {}
 
 
-def route_for(agent: str, step: str, *, fallback_model: str = "gpt-4o-mini") -> ModelRoute:
+def route_for(
+    agent: str,
+    step: str,
+    *,
+    fallback_model: str = "gpt-4o-mini",
+    fallback_deployment: str | None = None,
+) -> ModelRoute:
+    """Resolve the model for a step.
+
+    The deployment is the environment variable named by ``deploymentEnv`` in the routing config
+    if it is set, then ``fallback_deployment`` if given, then the model name. The model name is
+    only a sensible deployment name if a deployment happens to be called that, so callers that
+    know their configured deployment should pass it.
+    """
     config = (load_model_routing().get(agent) or {}).get(step) or {}
     if not config:
         logger.warning("Missing model routing config agent=%s step=%s", agent, step)
@@ -50,7 +63,7 @@ def route_for(agent: str, step: str, *, fallback_model: str = "gpt-4o-mini") -> 
     provider = str(config.get("provider") or "azure_openai")
     tier = str(config.get("tier") or "cheap")
     model = str(config.get("model") or config.get("primaryModel") or fallback_model)
-    deployment = _deployment(config.get("deploymentEnv"), model)
+    deployment = _deployment(config.get("deploymentEnv"), fallback_deployment or model)
     primary_model = config.get("primaryModel")
     escalation_model = config.get("escalationModel")
     escalate_when = config.get("escalateWhen") or {}
