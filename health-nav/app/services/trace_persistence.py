@@ -81,7 +81,9 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
     if result is None:
         return None
 
-    metadata: dict[str, Any] = {}
+    # `versions` goes first: if stored metadata is ever cut down to fit a size limit, the
+    # sections written last are the ones lost, and this is the part that must survive.
+    metadata: dict[str, Any] = {"versions": build_versions(result)}
     if result.step_timings:
         metadata["stepTimings"] = result.step_timings
     if result.tool_timings:
@@ -97,7 +99,6 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
     if result.safety_metadata:
         metadata["safety"] = result.safety_metadata
     metadata["agent"] = "health-nav"
-    metadata["versions"] = build_versions(result)
     metadata["resolved"] = result.resolved
     metadata["resolutionReason"] = result.resolution_reason
     metadata["noResult"] = result.no_result

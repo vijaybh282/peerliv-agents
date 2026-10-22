@@ -168,6 +168,17 @@ class TraceIntegrationTests(unittest.TestCase):
         self.assertIn("versions", metadata)
         self.assertIn("service", metadata["versions"])
 
+    def test_versions_come_first_so_a_size_cut_never_removes_them(self) -> None:
+        state = _state(search_debug={"results": ["x" * 20000]}, tool_timings={"a": 1}, step_timings={"b": 2})
+
+        persisted = trace_persistence._build_trace_metadata(state)
+        response = _trace_metadata(state)
+
+        self.assertEqual("versions", next(iter(persisted)))
+        self.assertEqual("versions", next(iter(response)))
+        # And in the serialised text, which is what a length limit actually cuts.
+        self.assertLess(json.dumps(persisted).index('"versions"'), json.dumps(persisted).index('"searchDebug"'))
+
     def test_the_response_trace_metadata_carries_the_versions(self) -> None:
         self.assertIn("versions", _trace_metadata(_state()))
 
