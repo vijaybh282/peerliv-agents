@@ -158,14 +158,13 @@ def _memory_metadata(result) -> dict:
 
 
 def _trace_metadata(result) -> dict:
-    metadata = _memory_metadata(result)
+    metadata = {"versions": build_versions(result), **_memory_metadata(result)}
     if result.search_debug:
         metadata["searchDebug"] = result.search_debug
     if result.rag_diagnostics:
         metadata["ragDiagnostics"] = result.rag_diagnostics
     if result.safety_metadata:
         metadata["safety"] = result.safety_metadata
-    metadata["versions"] = build_versions(result)
     return metadata
 
 
