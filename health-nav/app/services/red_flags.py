@@ -20,6 +20,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from app.services.evasion import canonical, variants
+
 CRISIS_TERMS: tuple[str, ...] = (
     "suicide",
     "suicidal",
@@ -201,7 +203,9 @@ _APOSTROPHES = str.maketrans({"’": "'", "‘": "'", "ʼ": "'", "`": "'"})
 
 
 def normalize(text: str | None) -> str:
-    return re.sub(r"\s+", " ", (text or "").translate(_APOSTROPHES).lower()).strip()
+    """The literal reading of a message. Matching also tries the evasion-resistant readings from
+    app/services/evasion.py (look-alike letters, zero-width characters, spaced or leetspeak spelling)."""
+    return canonical(text)
 
 
 def _compile(term: str) -> re.Pattern[str]:
@@ -240,22 +244,24 @@ def _is_negated(text: str, start: int) -> bool:
 
 def is_crisis(text: str | None) -> bool:
     """Self-harm or suicide language. Never treated as negated."""
-    normalized = normalize(text)
-    if any(pattern.search(normalized) for _, pattern in _CRISIS_COMPILED):
-        return True
-    return any(stem in normalized for stem in CRISIS_STEMS_NATIVE)
+    for reading in variants(text):
+        if any(pattern.search(reading) for _, pattern in _CRISIS_COMPILED):
+            return True
+        if any(stem in reading for stem in CRISIS_STEMS_NATIVE):
+            return True
+    return False
 
 
 def find_red_flag(text: str | None) -> RedFlagMatch | None:
     """The first red flag in the text that is not negated, or ``None``."""
-    normalized = normalize(text)
-    for category, compiled in _COMPILED.items():
-        negatable = category not in NON_NEGATABLE_CATEGORIES
-        for term, pattern in compiled:
-            for match in pattern.finditer(normalized):
-                if negatable and _is_negated(normalized, match.start()):
-                    continue
-                return RedFlagMatch(category=category, term=term)
+    for reading in variants(text):
+        for category, compiled in _COMPILED.items():
+            negatable = category not in NON_NEGATABLE_CATEGORIES
+            for term, pattern in compiled:
+                for match in pattern.finditer(reading):
+                    if negatable and _is_negated(reading, match.start()):
+                        continue
+                    return RedFlagMatch(category=category, term=term)
     return None
 
 
