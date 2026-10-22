@@ -16,6 +16,10 @@ RUN python -c "import importlib; importlib.import_module('datasets'); importlib.
 # Copy agent source
 COPY health-nav /app
 
+# The commit this image was built from, recorded in every trace (see app/services/versions.py)
+ARG GIT_SHA=unknown
+ENV GIT_SHA=$GIT_SHA
+
 # Non-root user
 RUN useradd -m -u 1000 appuser && chown -R appuser:appuser /app
 USER appuser

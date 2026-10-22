@@ -49,6 +49,7 @@ from app.services.logging_context import (
     reset_log_context,
 )
 from app.services.trace_persistence import persist_agent_trace, utc_now
+from app.services.versions import build_versions, refresh_dynamic
 
 configure_json_logging(logging.INFO)
 logger = logging.getLogger(__name__)
@@ -74,6 +75,8 @@ async def check_langsmith_connectivity() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await check_langsmith_connectivity()
+    # Look up the index and knowledge-base versions once at start, off the request path.
+    versions_task = asyncio.create_task(refresh_dynamic(force=True))
     task = None
     if settings.post_sync_enabled:
         from app.prototypes.semantic_posts.sync import run_sync_loop
@@ -94,10 +97,12 @@ async def lifespan(app: FastAPI):
     try:
         yield
     finally:
-        if task is not None:
-            task.cancel()
+        for background in (task, versions_task):
+            if background is None:
+                continue
+            background.cancel()
             try:
-                await task
+                await background
             except asyncio.CancelledError:
                 pass
 
@@ -160,6 +165,7 @@ def _trace_metadata(result) -> dict:
         metadata["ragDiagnostics"] = result.rag_diagnostics
     if result.safety_metadata:
         metadata["safety"] = result.safety_metadata
+    metadata["versions"] = build_versions(result)
     return metadata
 
 

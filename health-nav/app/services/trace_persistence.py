@@ -7,6 +7,7 @@ import httpx
 from app.config import settings
 from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
+from app.services.versions import build_versions, refresh_dynamic
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,8 @@ async def persist_agent_trace(
 ) -> None:
     """Best-effort trace persistence through the internal .NET API."""
     completed_at_utc = utc_now()
+    # Keeps the index and knowledge-base versions in the traces current; never raises.
+    await refresh_dynamic()
     payload: dict[str, Any] = {
         "traceId": result.trace_id if result else trace_id,
         "conversationId": request.conversation_id,
@@ -94,6 +97,7 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
     if result.safety_metadata:
         metadata["safety"] = result.safety_metadata
     metadata["agent"] = "health-nav"
+    metadata["versions"] = build_versions(result)
     metadata["resolved"] = result.resolved
     metadata["resolutionReason"] = result.resolution_reason
     metadata["noResult"] = result.no_result

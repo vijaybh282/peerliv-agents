@@ -12,6 +12,11 @@ load_dotenv()
 
 class Settings:
     app_env: str = os.getenv("APP_ENV", "dev")
+    # Set at image build time (see the Dockerfile) so a trace can say which build produced an answer.
+    git_sha: str = os.getenv("GIT_SHA", "unknown")
+    # Traces record which posts index and knowledge-base version were live; that needs two small
+    # Qdrant lookups every few minutes. Switch off only where there is no Qdrant (unit tests).
+    trace_version_lookup_enabled: bool = os.getenv("TRACE_VERSION_LOOKUP_ENABLED", "true").lower() != "false"
     service_token: str = os.getenv("SERVICE_TOKEN", "")
     mcp_server_url: str = os.getenv("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = os.getenv("MCP_SERVICE_TOKEN", "")
