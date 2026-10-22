@@ -75,13 +75,22 @@ async def check_langsmith_connectivity() -> None:
 async def lifespan(app: FastAPI):
     await check_langsmith_connectivity()
     task = None
-    if settings.incremental_post_indexer_enabled:
-        task = asyncio.create_task(_incremental_indexer())
-        logger.warning(
-            "Fallback semantic post poller enabled; run only one worker replica"
+    if settings.post_sync_enabled:
+        from app.prototypes.semantic_posts.sync import run_sync_loop
+
+        task = asyncio.create_task(
+            run_sync_loop(
+                interval_seconds=settings.post_sync_interval_seconds,
+                on_startup=settings.post_sync_on_startup,
+            )
+        )
+        logger.info(
+            "Post sync enabled interval_seconds=%s on_startup=%s",
+            settings.post_sync_interval_seconds,
+            settings.post_sync_on_startup,
         )
     else:
-        logger.info("Fallback semantic post poller disabled; using event/manual sync")
+        logger.info("Post sync disabled; new posts are indexed only by a manual sync or rebuild")
     try:
         yield
     finally:
@@ -91,36 +100,6 @@ async def lifespan(app: FastAPI):
                 await task
             except asyncio.CancelledError:
                 pass
-
-
-async def _incremental_indexer() -> None:
-    from app.prototypes.semantic_posts.internal_api import fetch_indexable_posts
-    from app.prototypes.semantic_posts.service import index_posts
-
-    while True:
-        await asyncio.sleep(max(settings.incremental_post_indexer_interval_seconds, 60))
-        try:
-            posts = await fetch_indexable_posts(
-                limit=max(settings.incremental_post_indexer_batch_size, 1),
-                offset=0,
-            )
-            if not posts:
-                continue
-            result = await asyncio.to_thread(
-                index_posts,
-                posts,
-                recreate_collection=False,
-            )
-            logger.info(
-                "Incremental semantic index completed indexed=%s unchanged=%s collection=%s",
-                result.get("indexed"),
-                result.get("unchanged", 0),
-                result.get("collection"),
-            )
-        except Exception as exc:
-            logger.warning(
-                "Incremental semantic indexer error; will retry error=%s", exc
-            )
 
 
 app = FastAPI(title="PeerLiv Agent Service", lifespan=lifespan)
