@@ -77,15 +77,14 @@ class Settings:
         "member_profiles",
     )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
-    incremental_post_indexer_enabled: bool = (
-        os.getenv("INCREMENTAL_POST_INDEXER_ENABLED", "false").lower() == "true"
-    )
-    incremental_post_indexer_interval_seconds: int = int(
-        os.getenv("INCREMENTAL_POST_INDEXER_INTERVAL_SECONDS", "600")
-    )
-    incremental_post_indexer_batch_size: int = int(
-        os.getenv("INCREMENTAL_POST_INDEXER_BATCH_SIZE", "50")
-    )
+    # Keep the posts index in step with the PeerLiv API: new, edited and removed posts. The API does
+    # not send change events, so without this a new post is not semantically searchable until the
+    # index is rebuilt by hand. Each pass embeds only changed posts (content hash), so it is cheap.
+    # Opt-in per environment. See app/prototypes/semantic_posts/sync.py.
+    post_sync_enabled: bool = os.getenv("POST_SYNC_ENABLED", "false").lower() == "true"
+    post_sync_interval_seconds: int = int(os.getenv("POST_SYNC_INTERVAL_SECONDS", "600"))
+    # Also sync shortly after the service starts, so one that was scaled to zero catches up.
+    post_sync_on_startup: bool = os.getenv("POST_SYNC_ON_STARTUP", "true").lower() != "false"
     use_hybrid_search: bool = os.getenv("USE_HYBRID_SEARCH", "false").lower() == "true"
     default_search_mode: str = os.getenv("DEFAULT_SEARCH_MODE", "qdrant_semantic")
     hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))

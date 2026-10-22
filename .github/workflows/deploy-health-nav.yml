@@ -55,7 +55,9 @@ jobs:
         run: |
           SCALE_ARGS=""
           if [ "${{ github.ref_name }}" = "dev" ]; then
-            SCALE_ARGS="--min-replicas 0"
+            # Dev keeps its posts index in step with the API (see POST_SYNC_ENABLED in config.py).
+            # Prod is not touched here: opt in by setting POST_SYNC_ENABLED on the app itself.
+            SCALE_ARGS="--min-replicas 0 --set-env-vars POST_SYNC_ENABLED=true"
             az containerapp registry set \
               --name ${{ env.CONTAINER_APP }} \
               --resource-group ${{ env.RESOURCE_GROUP }} \
@@ -66,7 +68,6 @@ jobs:
             --name ${{ env.CONTAINER_APP }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-health-nav:${{ github.sha }} \
-            --set-env-vars INCREMENTAL_POST_INDEXER_ENABLED=false \
             $SCALE_ARGS
 
       - name: Configure dev Azure observability
