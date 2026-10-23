@@ -1,0 +1,23 @@
+{
+  "meta": {
+    "basis": "Dev index (56 posts) with query translation on, topic weight 0.01, 105 draft cases. At setting time: hit 0.988, MRR 0.937, nDCG 0.940, duplicates 0, correct abstention 1.0.",
+    "note": "Set a few points below the measured scores so normal noise passes and a real regression fails. If a change is meant to move the numbers, update this file in the same pull request."
+  },
+  "overall": {
+    "hitRate": { "min": 0.95 },
+    "mrr": { "min": 0.88 },
+    "ndcg": { "min": 0.88 },
+    "duplicateRate": { "max": 0.02 },
+    "correctAbstentionRate": { "min": 0.9 }
+  },
+  "byKind": {
+    "paraphrase": { "mrr": { "min": 0.92 } },
+    "keyword": { "hitRate": { "min": 0.9 } },
+    "scoped": { "hitRate": { "min": 0.9 } },
+    "hard": { "hitRate": { "min": 0.85 } },
+    "late_content": { "hitRate": { "min": 0.9 } },
+    "multilingual": { "hitRate": { "min": 0.8 } },
+    "no_answer": { "correctAbstentionRate": { "min": 0.9 } }
+  },
+  "maxMissingLabelled": 0
+}
