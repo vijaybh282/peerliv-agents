@@ -96,6 +96,11 @@ SWITCHES: tuple[Switch, ...] = (
         "Normal result counts.",
     ),
     Switch(
+        "LIVE_SAMPLING_ENABLED", "live_sampling_enabled", True,
+        "Marking a share of real answers for human review (a field on the trace; see app/services/sampling.py).",
+        "No answers are marked for review. Answers and traces are otherwise unchanged.",
+    ),
+    Switch(
         "TRACE_VERSION_LOOKUP_ENABLED", "trace_version_lookup_enabled", True,
         "The background lookups that record the index and knowledge-base version in traces.",
         "Traces show those two versions as unknown.",

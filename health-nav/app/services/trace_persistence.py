@@ -7,6 +7,8 @@ import httpx
 from app.config import settings
 from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
+from app.metrics.registry import record_sampling
+from app.services.sampling import decide
 from app.services.versions import build_versions, refresh_dynamic
 
 logger = logging.getLogger(__name__)
@@ -28,6 +30,8 @@ async def persist_agent_trace(
     completed_at_utc = utc_now()
     # Keeps the index and knowledge-base versions in the traces current; never raises.
     await refresh_dynamic()
+    if result is not None:
+        record_sampling(decide(result).reasons)
     payload: dict[str, Any] = {
         "traceId": result.trace_id if result else trace_id,
         "conversationId": request.conversation_id,
@@ -83,7 +87,11 @@ def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
 
     # `versions` goes first: if stored metadata is ever cut down to fit a size limit, the
     # sections written last are the ones lost, and this is the part that must survive.
-    metadata: dict[str, Any] = {"versions": build_versions(result)}
+    metadata: dict[str, Any] = {
+        "versions": build_versions(result),
+        # Second, for the same reason: it is small and must survive any size cut.
+        "sampling": decide(result).to_dict(),
+    }
     if result.step_timings:
         metadata["stepTimings"] = result.step_timings
     if result.tool_timings:
