@@ -264,7 +264,12 @@ async def search_posts(
         if decision.searchMode == SearchMode.NONE:
             items = []
             diagnostics = _search_mode_diagnostics(decision)
-            status = "safety_route" if decision.queryType == "safety_route" else "skipped"
+            if decision.queryType == "safety_route":
+                status = "safety_route"
+            elif decision.queryType == "switched_off":
+                status = "disabled"
+            else:
+                status = "skipped"
         elif decision.searchMode == SearchMode.HYBRID:
             items, diagnostics, status = await _run_hybrid_post_search(
                 normalized_query=normalized_query,
@@ -389,6 +394,11 @@ async def search_posts(
         formatted_text = (
             "Search could not reach the semantic index right now. "
             "Please try again in a moment."
+        )
+    elif status == "disabled":
+        formatted_text = (
+            "Searching community discussions is temporarily switched off, so I can't look up "
+            "peer posts right now."
         )
     else:
         formatted_text = "No matching posts found." if not items else _format_search_results(items)

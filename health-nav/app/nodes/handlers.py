@@ -283,6 +283,9 @@ async def handle_intent(state: AgentState) -> dict:
         if search_tool_detail.get("status") == "safety_route":
             # Retrieval was skipped for safety. Say so instead of "no matching posts".
             response = _format_safety_route_response(state.safety_metadata)
+        elif search_tool_detail.get("status") == "disabled":
+            # The peer-post kill switch is on: say so plainly, not "no matching posts".
+            response = results_text
         elif state.use_case == "emotional_support":
             response = _format_emotional_support_response(results_text)
         elif search_tool_detail.get("status") == "failed":
@@ -414,6 +417,7 @@ async def handle_intent(state: AgentState) -> dict:
             trusted_response.items,
             peer_results,
             trusted_unavailable=trusted_unavailable,
+            trusted_switched_off=not settings.rag_trusted_knowledge_enabled,
         )
         peer_detail = (
             _search_tool_timing_detail(peer_results, peer_latency_ms)
@@ -745,9 +749,18 @@ def _format_dual_lane_response(
     peer_results: Any,
     *,
     trusted_unavailable: bool = False,
+    trusted_switched_off: bool = False,
 ) -> str:
     sections: list[str] = []
-    if trusted_unavailable and not trusted_items:
+    if trusted_switched_off:
+        # The educational library is deliberately off. Saying "no approved article" would blame
+        # the content, and "try again in a moment" would promise something that is not coming.
+        sections.append(
+            "General educational information\n"
+            "The educational library is temporarily switched off, so I can't share approved "
+            "information on this topic right now."
+        )
+    elif trusted_unavailable and not trusted_items:
         sections.append(
             "General educational information\n"
             "I could not reach the educational library just now, so I cannot share "

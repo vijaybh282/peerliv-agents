@@ -208,6 +208,19 @@ def _numeric_post_id(value: str) -> int:
         return 0
 
 
+@router.get("/switches")
+async def list_switches(
+    x_service_token: str | None = Header(default=None),
+) -> dict:
+    """Every on/off switch with its live value on this revision, its default, and what turning it
+    off does. Read-only: change a switch with the environment variable (see FEATURE_SWITCHES.md)."""
+    _validate_service_token(x_service_token, require_configured=True)
+
+    from app import feature_switches
+
+    return {"switches": feature_switches.effective()}
+
+
 @router.post("/sync")
 async def sync_posts_now(
     x_service_token: str | None = Header(default=None),
