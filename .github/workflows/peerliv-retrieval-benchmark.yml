@@ -72,6 +72,20 @@ jobs:
               client = create_client(15.0)
               count = client.count(collection_name=settings.qdrant_posts_collection).count
           except Exception as exc:
+              url, key = settings.qdrant_url, settings.qdrant_api_key
+              # Describe the values without printing them, to find a malformed secret.
+              def shape(value):
+                  return {
+                      "length": len(value),
+                      "firstChars": repr(value[:8]),
+                      "lastChars": repr(value[-6:]),
+                      "quotes": sum(value.count(c) for c in "\"'`"),
+                      "whitespaceInside": sum(c.isspace() for c in value),
+                      "controlChars": sum(ord(c) < 32 or ord(c) == 127 for c in value),
+                      "nonAscii": sum(ord(c) > 126 for c in value),
+                  }
+              print("QDRANT_URL shape:", shape(url))
+              print("QDRANT_API_KEY shape (no characters shown):", {k: v for k, v in shape(key).items() if k not in ("firstChars", "lastChars")})
               print(f"::error::Cannot read {settings.qdrant_posts_collection} from Qdrant ({type(exc).__name__}). "
                     "Check the QDRANT_URL and QDRANT_API_KEY secrets of the dev environment.")
               sys.exit(1)
