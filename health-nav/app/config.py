@@ -10,6 +10,15 @@ except ImportError:  # pragma: no cover
 load_dotenv()
 
 
+def _env(name: str, default: str = "") -> str:
+    """An environment value without stray whitespace.
+
+    Secrets pasted or piped into a CI or portal setting often gain a trailing line break, which
+    makes a URL unparseable or an auth header invalid and fails far from the cause. Strip it here.
+    """
+    return os.getenv(name, default).strip()
+
+
 class Settings:
     app_env: str = os.getenv("APP_ENV", "dev")
     # Set at image build time (see the Dockerfile) so a trace can say which build produced an answer.
@@ -17,18 +26,18 @@ class Settings:
     # Traces record which posts index and knowledge-base version were live; that needs two small
     # Qdrant lookups every few minutes. Switch off only where there is no Qdrant (unit tests).
     trace_version_lookup_enabled: bool = os.getenv("TRACE_VERSION_LOOKUP_ENABLED", "true").lower() != "false"
-    service_token: str = os.getenv("SERVICE_TOKEN", "")
-    mcp_server_url: str = os.getenv("MCP_SERVER_URL", "http://localhost:8003/mcp")
-    mcp_service_token: str = os.getenv("MCP_SERVICE_TOKEN", "")
+    service_token: str = _env("SERVICE_TOKEN", "")
+    mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
+    mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")
     mcp_verify_ssl: bool = os.getenv("MCP_VERIFY_SSL", "true").lower() != "false"
-    peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
-    peerliv_api_base: str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
+    peerliv_internal_api_token: str = _env("PEERLIV_INTERNAL_API_TOKEN", "")
+    peerliv_api_base: str = _env("PEERLIV_API_BASE", "https://localhost:7025")
     # Calls to the .NET API carry PEERLIV_INTERNAL_API_TOKEN, so TLS is verified by default.
     # Set INTERNAL_API_VERIFY_SSL=false only for a local API using a self-signed dev certificate.
     internal_api_verify_ssl: bool = os.getenv("INTERNAL_API_VERIFY_SSL", "true").lower() != "false"
 
-    azure_openai_endpoint: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
-    azure_openai_api_key: str = os.getenv("AZURE_OPENAI_API_KEY", "")
+    azure_openai_endpoint: str = _env("AZURE_OPENAI_ENDPOINT", "")
+    azure_openai_api_key: str = _env("AZURE_OPENAI_API_KEY", "")
     azure_openai_deployment: str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "")
     azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
     azure_openai_embedding_deployment: str = os.getenv(
@@ -60,8 +69,8 @@ class Settings:
     )
     langsmith_endpoint: str = os.getenv("LANGSMITH_ENDPOINT", "")
 
-    qdrant_url: str = os.getenv("QDRANT_URL", "http://localhost:6333")
-    qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
+    qdrant_url: str = _env("QDRANT_URL", "http://localhost:6333")
+    qdrant_api_key: str = _env("QDRANT_API_KEY", "")
     qdrant_posts_collection: str = os.getenv(
         "QDRANT_POSTS_COLLECTION",
         os.getenv("RAG_PEER_POSTS_COLLECTION", "peerliv_peer_posts"),
