@@ -20,8 +20,12 @@ class EnvWhitespaceTests(unittest.TestCase):
     """A secret that gained a trailing line break (easy to do when piping one into a CI setting)
     made the Qdrant URL unparseable and search fail far from the cause."""
 
+    def setUp(self) -> None:
+        self._original = (config.settings, config.Settings)
+
     def tearDown(self) -> None:
-        importlib.reload(config)
+        # Put the original objects back: modules that imported `settings` earlier keep using them.
+        config.settings, config.Settings = self._original
 
     def test_a_url_with_a_trailing_line_break_is_cleaned(self) -> None:
         for suffix in ("\r\n", "\n", " ", "\t", "  \r\n"):

@@ -19,6 +19,7 @@ import os
 import time
 from typing import Any
 
+from app import feature_switches
 from app.config import settings
 
 logger = logging.getLogger(__name__)
@@ -79,13 +80,9 @@ def _static() -> dict[str, Any]:
             "topicRerankWeight": settings.semantic_topic_rerank_weight,
             "semanticMinScore": settings.semantic_min_score,
             "trustedMinScore": settings.rag_trusted_min_score,
-            "hybridSearch": settings.use_hybrid_search,
-            "llmRerank": settings.semantic_llm_rerank_enabled,
-            "dedupeResults": settings.semantic_dedupe_results,
-            "validatePosts": settings.semantic_validate_posts,
-            "translateQueries": settings.query_translation_enabled,
-            "indexReplies": settings.index_post_replies,
         },
+        # Every on/off switch by environment variable name (see app/feature_switches.py).
+        "switches": feature_switches.values(),
     }
     return _static_cache
 

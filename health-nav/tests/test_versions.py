@@ -32,8 +32,10 @@ class VersionsBlockTests(unittest.TestCase):
         self.assertEqual(settings.azure_openai_embedding_model, block["models"]["embeddingModel"])
         self.assertRegex(block["rules"]["safetyRules"], r"^[0-9a-f]{12}$")
         self.assertEqual(settings.semantic_topic_rerank_weight, block["settings"]["topicRerankWeight"])
-        self.assertIn("translateQueries", block["settings"])
-        self.assertIn("hybridSearch", block["settings"])
+        # Every on/off switch is recorded by environment variable name.
+        self.assertIn("QUERY_TRANSLATION_ENABLED", block["switches"])
+        self.assertIn("USE_HYBRID_SEARCH", block["switches"])
+        self.assertIn("RAG_PEER_POSTS_ENABLED", block["switches"])
 
     def test_it_is_json_serialisable_and_holds_no_secrets(self) -> None:
         with (
