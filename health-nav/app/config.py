@@ -33,6 +33,15 @@ class Settings:
     live_sampling_enabled: bool = os.getenv("LIVE_SAMPLING_ENABLED", "true").lower() != "false"
     live_sample_rate: float = float(os.getenv("LIVE_SAMPLE_RATE", "0.05"))
     live_sample_problem_rate: float = float(os.getenv("LIVE_SAMPLE_PROBLEM_RATE", "0.25"))
+    # A model reads each sampled answer and scores it (app/services/answer_judge.py). Off by default:
+    # it costs one model call per sampled answer. Only answers that sampling marked are judged, and
+    # LIVE_JUDGE_MAX_PER_HOUR bounds the calls if a burst of always-sampled answers arrives.
+    live_judge_enabled: bool = os.getenv("LIVE_JUDGE_ENABLED", "false").lower() == "true"
+    live_judge_max_per_hour: int = int(os.getenv("LIVE_JUDGE_MAX_PER_HOUR", "60"))
+    live_judge_timeout_seconds: float = float(os.getenv("LIVE_JUDGE_TIMEOUT_SECONDS", "25"))
+    # Empty means the normal chat deployment. A different (stronger) model than the one that wrote
+    # the answers is the better judge; set it here without touching the chat model.
+    live_judge_deployment: str = _env("LIVE_JUDGE_DEPLOYMENT", "")
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")

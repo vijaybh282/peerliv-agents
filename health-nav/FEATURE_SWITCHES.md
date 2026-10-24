@@ -13,7 +13,7 @@ az containerapp update -n peerliv-health-nav -g hc-dev-rg --set-env-vars RAG_PEE
 ```
 
 Use `peerliv-health-nav-prod` and `hc-prod-rg` for production. The dev deploy workflow sets
-`POST_SYNC_ENABLED=true` on every dev deploy; no other switch is touched by a deploy, so a change
+`POST_SYNC_ENABLED=true` and `LIVE_JUDGE_ENABLED=true` on every dev deploy; no other switch is touched by a deploy, so a change
 you make stays until you change it back.
 
 ## Confirming it took effect
@@ -44,6 +44,7 @@ it differs from the default. Every trace also records the values under
 | `SEMANTIC_RESPONSE_CACHE_ENABLED` | off | Reusing cached educational answers for similar questions. | Every educational question is answered fresh. |
 | `RAG_HARD_BUDGET_EXCEEDED` | off | A cost saver: fewer posts and articles retrieved per answer. | Normal result counts. |
 | `LIVE_SAMPLING_ENABLED` | on | Marking a share of real answers for human review (a field on the trace). | No answers are marked for review. Answers and traces are otherwise unchanged. |
+| `LIVE_JUDGE_ENABLED` | off (dev: on) | A model reading each sampled answer and scoring it (one extra model call per sampled answer, after the member has the answer). | Sampled answers are marked but not scored; reviewers read them unfiltered by score. |
 | `TRACE_VERSION_LOOKUP_ENABLED` | on | Background lookups that record index and knowledge-base versions in traces. | Traces show those two versions as unknown. |
 
 ## Not switchable, on purpose
