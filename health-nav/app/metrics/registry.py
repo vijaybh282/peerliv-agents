@@ -142,6 +142,12 @@ CACHE_LATENCY_SAVED = Counter(
     ("agent", "cache_type"),
 )
 
+ANSWERS_SAMPLED = Counter(
+    "peerliv_answers_sampled_total",
+    "Answers marked for human review, by bounded reason (an answer with several reasons counts once for each).",
+    ("agent", "reason"),
+)
+
 _FALLBACK_METRICS = [
     AGENT_REQ,
     AGENT_LATENCY,
@@ -155,6 +161,7 @@ _FALLBACK_METRICS = [
     SEARCH_CACHE,
     CACHE_COST_SAVED,
     CACHE_LATENCY_SAVED,
+    ANSWERS_SAMPLED,
 ]
 
 
@@ -186,6 +193,12 @@ def record_agent_success(result: Any, latency_ms: int) -> None:
     for call in getattr(result, "llm_calls", []) or []:
         if isinstance(call, dict):
             _record_llm_call(call)
+
+
+def record_sampling(reasons: Any) -> None:
+    """Count an answer marked for review, once per reason. Reasons are a small fixed set."""
+    for reason in reasons or ():
+        ANSWERS_SAMPLED.labels(AGENT, str(reason)).inc()
 
 
 def record_agent_error(latency_ms: int) -> None:

@@ -26,6 +26,13 @@ class Settings:
     # Traces record which posts index and knowledge-base version were live; that needs two small
     # Qdrant lookups every few minutes. Switch off only where there is no Qdrant (unit tests).
     trace_version_lookup_enabled: bool = os.getenv("TRACE_VERSION_LOOKUP_ENABLED", "true").lower() != "false"
+    # Mark a share of real answers for human review (a field on the trace; see app/services/sampling.py).
+    # Ordinary traffic is sampled at LIVE_SAMPLE_RATE; frequent problem cases (no result, generic
+    # fallback reply, keyword fallback) at LIVE_SAMPLE_PROBLEM_RATE; rare risky ones (crisis, red
+    # flag, failed search, translated) always.
+    live_sampling_enabled: bool = os.getenv("LIVE_SAMPLING_ENABLED", "true").lower() != "false"
+    live_sample_rate: float = float(os.getenv("LIVE_SAMPLE_RATE", "0.05"))
+    live_sample_problem_rate: float = float(os.getenv("LIVE_SAMPLE_PROBLEM_RATE", "0.25"))
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")
