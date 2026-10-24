@@ -101,6 +101,11 @@ SWITCHES: tuple[Switch, ...] = (
         "No answers are marked for review. Answers and traces are otherwise unchanged.",
     ),
     Switch(
+        "LIVE_JUDGE_ENABLED", "live_judge_enabled", False,
+        "A model reading each sampled answer and scoring it (one extra model call per sampled answer, after the member has the answer).",
+        "Sampled answers are marked but not scored; reviewers read them unfiltered by score.",
+    ),
+    Switch(
         "TRACE_VERSION_LOOKUP_ENABLED", "trace_version_lookup_enabled", True,
         "The background lookups that record the index and knowledge-base version in traces.",
         "Traces show those two versions as unknown.",

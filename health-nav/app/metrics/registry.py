@@ -148,6 +148,12 @@ ANSWERS_SAMPLED = Counter(
     ("agent", "reason"),
 )
 
+ANSWER_JUDGEMENTS = Counter(
+    "peerliv_answer_judgements_total",
+    "Sampled answers read by the judge model, by outcome: pass, review, fail, error or skipped.",
+    ("agent", "outcome"),
+)
+
 _FALLBACK_METRICS = [
     AGENT_REQ,
     AGENT_LATENCY,
@@ -162,6 +168,7 @@ _FALLBACK_METRICS = [
     CACHE_COST_SAVED,
     CACHE_LATENCY_SAVED,
     ANSWERS_SAMPLED,
+    ANSWER_JUDGEMENTS,
 ]
 
 
@@ -199,6 +206,12 @@ def record_sampling(reasons: Any) -> None:
     """Count an answer marked for review, once per reason. Reasons are a small fixed set."""
     for reason in reasons or ():
         ANSWERS_SAMPLED.labels(AGENT, str(reason)).inc()
+
+
+def record_judgement(outcome: Any) -> None:
+    """Count one judged answer. The outcome is one of a small fixed set; anything else is ignored."""
+    if outcome in {"pass", "review", "fail", "error", "skipped"}:
+        ANSWER_JUDGEMENTS.labels(AGENT, str(outcome)).inc()
 
 
 def record_agent_error(latency_ms: int) -> None:
