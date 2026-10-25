@@ -194,3 +194,35 @@ class RerankTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MissingCollectionTests(unittest.TestCase):
+    def _search_raising(self, exc: Exception):
+        with (
+            patch("app.prototypes.trusted_knowledge.service.embed_query", return_value=[0.1, 0.2]),
+            patch("app.prototypes.trusted_knowledge.service.search_chunks", side_effect=exc),
+        ):
+            return trusted_search_with_diagnostics(query="what does hba1c mean", top_k=3)
+
+    def test_a_collection_that_does_not_exist_yet_is_no_content_not_an_outage(self) -> None:
+        class NotFound(Exception):
+            status_code = 404
+
+        response = self._search_raising(NotFound("Collection `peerliv_trusted_knowledge` doesn't exist!"))
+
+        self.assertEqual([], response.items)
+        self.assertIsNone(response.diagnostics.error_type)
+        self.assertEqual("trusted_collection_missing", response.diagnostics.fallback_reason)
+
+    def test_a_real_outage_is_still_reported_as_one(self) -> None:
+        response = self._search_raising(ConnectionResetError("Connection reset by peer"))
+
+        self.assertEqual("ConnectionResetError", response.diagnostics.error_type)
+
+    def test_other_http_errors_are_still_outages(self) -> None:
+        class ServerError(Exception):
+            status_code = 503
+
+        response = self._search_raising(ServerError("unavailable"))
+
+        self.assertEqual("ServerError", response.diagnostics.error_type)

@@ -7,6 +7,7 @@ plus the PeerLiv API for hybrid mode.
     python evals/retrieval/run_retrieval_benchmark.py run --label baseline
     python evals/retrieval/run_retrieval_benchmark.py run --label v2 --collection peerliv_peer_posts_v2
     python evals/retrieval/run_retrieval_benchmark.py compare reports/retrieval/baseline.json reports/retrieval/v2.json
+    python evals/retrieval/run_retrieval_benchmark.py check reports/retrieval/baseline.json   # exit 1 if below thresholds.json
 
 The labels in golden_set.json are a draft that needs a human review; see its ``meta`` block.
 """
@@ -31,6 +32,7 @@ for path in (ROOT, ROOT.parent):
 from evals.retrieval.metrics import CaseOutcome, aggregate, evaluate_case  # noqa: E402
 
 DEFAULT_GOLDEN = Path(__file__).with_name("golden_set.json")
+DEFAULT_THRESHOLDS = Path(__file__).with_name("thresholds.json")
 REPORT_DIR = ROOT / "reports" / "retrieval"
 
 
@@ -59,6 +61,11 @@ def build_parser() -> argparse.ArgumentParser:
     compare = sub.add_parser("compare", help="Compare two saved reports.")
     compare.add_argument("before")
     compare.add_argument("after")
+
+    check = sub.add_parser("check", help="Fail (exit 1) if a saved report breaks the agreed minimums.")
+    check.add_argument("report")
+    check.add_argument("--thresholds", default=str(DEFAULT_THRESHOLDS))
+    check.add_argument("--summary-file", default=None, help="Also write a markdown summary here (for example $GITHUB_STEP_SUMMARY).")
     return parser
 
 
@@ -228,6 +235,7 @@ async def cmd_run(args: argparse.Namespace) -> int:
         "labelStatus": golden["meta"]["labelStatus"],
         "config": config,
         "summary": aggregate(outcomes),
+        "missingLabelled": missing,
         "cases": [o.to_dict() for o in outcomes],
         "timings": timings,
     }
@@ -267,10 +275,26 @@ def cmd_compare(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_check(args: argparse.Namespace) -> int:
+    from evals.retrieval.gate import evaluate, render
+
+    report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    thresholds = json.loads(Path(args.thresholds).read_text(encoding="utf-8-sig"))
+    failures = evaluate(report, thresholds)
+    text = render(report, failures)
+    print(text)
+    if args.summary_file:
+        with open(args.summary_file, "a", encoding="utf-8") as handle:
+            handle.write(text + "\n")
+    return 1 if failures else 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if args.command == "compare":
         return cmd_compare(args)
+    if args.command == "check":
+        return cmd_check(args)
     return asyncio.run(cmd_run(args))
 
 

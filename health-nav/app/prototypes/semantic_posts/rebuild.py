@@ -53,3 +53,32 @@ def abandon_rebuild(built: str) -> None:
         delete_collection(built)
     except Exception:  # cleanup must not hide the original failure
         pass
+
+
+def rollback_rebuild(base: str, *, to: str | None = None) -> dict[str, Any]:
+    """Point the ``<base>`` alias back at an earlier version.
+
+    Every full rebuild keeps the version it replaced. By default this picks the newest version that
+    is not live; ``to`` names one explicitly. Only versions a rebuild produced can be chosen. The
+    version rolled back from is kept, so rolling forward again is the same operation.
+    """
+    live = resolve_alias(base)
+    if live is None:
+        raise ValueError(f"{base} is not an alias yet (no rebuild has run), so there is nothing to roll back to.")
+
+    versions = list_versioned_collections(base)
+    if to is not None:
+        if to not in versions:
+            raise ValueError(f"{to} is not a version of {base}. Available: {', '.join(versions) or 'none'}.")
+        if to == live:
+            raise ValueError(f"{to} is already live.")
+        target = to
+    else:
+        candidates = [name for name in versions if name != live]
+        if not candidates:
+            raise ValueError("There is no earlier version to roll back to.")
+        target = candidates[-1]
+
+    swap_alias(base, target)
+    clear_semantic_search_caches()
+    return {"live": target, "previous": live, "available": versions}

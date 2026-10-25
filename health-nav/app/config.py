@@ -10,20 +10,50 @@ except ImportError:  # pragma: no cover
 load_dotenv()
 
 
+def _env(name: str, default: str = "") -> str:
+    """An environment value without stray whitespace.
+
+    Secrets pasted or piped into a CI or portal setting often gain a trailing line break, which
+    makes a URL unparseable or an auth header invalid and fails far from the cause. Strip it here.
+    """
+    return os.getenv(name, default).strip()
+
+
 class Settings:
     app_env: str = os.getenv("APP_ENV", "dev")
-    service_token: str = os.getenv("SERVICE_TOKEN", "")
-    mcp_server_url: str = os.getenv("MCP_SERVER_URL", "http://localhost:8003/mcp")
-    mcp_service_token: str = os.getenv("MCP_SERVICE_TOKEN", "")
+    # Set at image build time (see the Dockerfile) so a trace can say which build produced an answer.
+    git_sha: str = os.getenv("GIT_SHA", "unknown")
+    # Traces record which posts index and knowledge-base version were live; that needs two small
+    # Qdrant lookups every few minutes. Switch off only where there is no Qdrant (unit tests).
+    trace_version_lookup_enabled: bool = os.getenv("TRACE_VERSION_LOOKUP_ENABLED", "true").lower() != "false"
+    # Mark a share of real answers for human review (a field on the trace; see app/services/sampling.py).
+    # Ordinary traffic is sampled at LIVE_SAMPLE_RATE; frequent problem cases (no result, generic
+    # fallback reply, keyword fallback) at LIVE_SAMPLE_PROBLEM_RATE; rare risky ones (crisis, red
+    # flag, failed search, translated) always.
+    live_sampling_enabled: bool = os.getenv("LIVE_SAMPLING_ENABLED", "true").lower() != "false"
+    live_sample_rate: float = float(os.getenv("LIVE_SAMPLE_RATE", "0.05"))
+    live_sample_problem_rate: float = float(os.getenv("LIVE_SAMPLE_PROBLEM_RATE", "0.25"))
+    # A model reads each sampled answer and scores it (app/services/answer_judge.py). Off by default:
+    # it costs one model call per sampled answer. Only answers that sampling marked are judged, and
+    # LIVE_JUDGE_MAX_PER_HOUR bounds the calls if a burst of always-sampled answers arrives.
+    live_judge_enabled: bool = os.getenv("LIVE_JUDGE_ENABLED", "false").lower() == "true"
+    live_judge_max_per_hour: int = int(os.getenv("LIVE_JUDGE_MAX_PER_HOUR", "60"))
+    live_judge_timeout_seconds: float = float(os.getenv("LIVE_JUDGE_TIMEOUT_SECONDS", "25"))
+    # Empty means the normal chat deployment. A different (stronger) model than the one that wrote
+    # the answers is the better judge; set it here without touching the chat model.
+    live_judge_deployment: str = _env("LIVE_JUDGE_DEPLOYMENT", "")
+    service_token: str = _env("SERVICE_TOKEN", "")
+    mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
+    mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")
     mcp_verify_ssl: bool = os.getenv("MCP_VERIFY_SSL", "true").lower() != "false"
-    peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
-    peerliv_api_base: str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
+    peerliv_internal_api_token: str = _env("PEERLIV_INTERNAL_API_TOKEN", "")
+    peerliv_api_base: str = _env("PEERLIV_API_BASE", "https://localhost:7025")
     # Calls to the .NET API carry PEERLIV_INTERNAL_API_TOKEN, so TLS is verified by default.
     # Set INTERNAL_API_VERIFY_SSL=false only for a local API using a self-signed dev certificate.
     internal_api_verify_ssl: bool = os.getenv("INTERNAL_API_VERIFY_SSL", "true").lower() != "false"
 
-    azure_openai_endpoint: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
-    azure_openai_api_key: str = os.getenv("AZURE_OPENAI_API_KEY", "")
+    azure_openai_endpoint: str = _env("AZURE_OPENAI_ENDPOINT", "")
+    azure_openai_api_key: str = _env("AZURE_OPENAI_API_KEY", "")
     azure_openai_deployment: str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "")
     azure_openai_api_version: str = os.getenv("AZURE_OPENAI_API_VERSION", "2024-02-01")
     azure_openai_embedding_deployment: str = os.getenv(
@@ -55,8 +85,8 @@ class Settings:
     )
     langsmith_endpoint: str = os.getenv("LANGSMITH_ENDPOINT", "")
 
-    qdrant_url: str = os.getenv("QDRANT_URL", "http://localhost:6333")
-    qdrant_api_key: str = os.getenv("QDRANT_API_KEY", "")
+    qdrant_url: str = _env("QDRANT_URL", "http://localhost:6333")
+    qdrant_api_key: str = _env("QDRANT_API_KEY", "")
     qdrant_posts_collection: str = os.getenv(
         "QDRANT_POSTS_COLLECTION",
         os.getenv("RAG_PEER_POSTS_COLLECTION", "peerliv_peer_posts"),
@@ -77,15 +107,14 @@ class Settings:
         "member_profiles",
     )
     qdrant_embedding_batch_size: int = int(os.getenv("QDRANT_EMBEDDING_BATCH_SIZE", "16"))
-    incremental_post_indexer_enabled: bool = (
-        os.getenv("INCREMENTAL_POST_INDEXER_ENABLED", "false").lower() == "true"
-    )
-    incremental_post_indexer_interval_seconds: int = int(
-        os.getenv("INCREMENTAL_POST_INDEXER_INTERVAL_SECONDS", "600")
-    )
-    incremental_post_indexer_batch_size: int = int(
-        os.getenv("INCREMENTAL_POST_INDEXER_BATCH_SIZE", "50")
-    )
+    # Keep the posts index in step with the PeerLiv API: new, edited and removed posts. The API does
+    # not send change events, so without this a new post is not semantically searchable until the
+    # index is rebuilt by hand. Each pass embeds only changed posts (content hash), so it is cheap.
+    # Opt-in per environment. See app/prototypes/semantic_posts/sync.py.
+    post_sync_enabled: bool = os.getenv("POST_SYNC_ENABLED", "false").lower() == "true"
+    post_sync_interval_seconds: int = int(os.getenv("POST_SYNC_INTERVAL_SECONDS", "600"))
+    # Also sync shortly after the service starts, so one that was scaled to zero catches up.
+    post_sync_on_startup: bool = os.getenv("POST_SYNC_ON_STARTUP", "true").lower() != "false"
     use_hybrid_search: bool = os.getenv("USE_HYBRID_SEARCH", "false").lower() == "true"
     default_search_mode: str = os.getenv("DEFAULT_SEARCH_MODE", "qdrant_semantic")
     hybrid_candidate_top_k: int = int(os.getenv("HYBRID_CANDIDATE_TOP_K", "30"))

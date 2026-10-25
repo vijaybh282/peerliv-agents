@@ -5,3 +5,4 @@ import os
 # them on explicitly.
 os.environ.setdefault("SEMANTIC_VALIDATE_POSTS", "false")
 os.environ.setdefault("TRUSTED_KB_VERSION", "test")
+os.environ.setdefault("TRACE_VERSION_LOOKUP_ENABLED", "false")

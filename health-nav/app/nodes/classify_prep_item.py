@@ -6,7 +6,7 @@ from app.schemas.appointment_state import AppointmentState
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.tools.appointment_tools import get_appointment_context
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +15,7 @@ async def classify_prep_item(state: AppointmentState) -> dict:
     started_at = time.perf_counter()
     context = await get_appointment_context(state.appointment_id)
 
-    route = route_for("health-nav", "appointment_classify_prep")
+    route = health_nav_route("appointment_classify_prep")
     llm = get_llm(temperature=0.1, deployment=route.deployment)
     prompt = build_classify_prompt(
         raw_text=state.raw_text or "",

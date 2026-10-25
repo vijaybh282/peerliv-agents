@@ -5,7 +5,7 @@ from app.prompts.plain_language_prompt import build_plain_language_prompt, parse
 from app.schemas.appointment_state import AppointmentState
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -20,7 +20,7 @@ async def plain_language(state: AppointmentState) -> dict:
     """
     started_at = time.perf_counter()
 
-    route = route_for("health-nav", "appointment_plain_language")
+    route = health_nav_route("appointment_plain_language")
     llm = get_llm(temperature=0.0, deployment=route.deployment)
     prompt = build_plain_language_prompt(doctor_raw_notes=state.doctor_raw_notes or "")
 

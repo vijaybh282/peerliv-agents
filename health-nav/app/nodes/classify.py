@@ -13,7 +13,7 @@ from app.services.use_cases import (
     intent_for_use_case,
     is_peer_oriented_message,
 )
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -237,8 +237,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    route = route_for(
-        "health-nav",
+    route = health_nav_route(
         "classify_intent",
         fallback_model=settings.azure_openai_deployment or "gpt-4o-mini",
     )

@@ -40,6 +40,17 @@ class IndexTrustedKnowledgeAllResponse(IndexPostsResponse):
     rejected: dict[str, list[str]] = Field(default_factory=dict)
 
 
+class PostSyncResponse(BaseModel):
+    visible_posts: int = Field(alias="visiblePosts")
+    indexed: int
+    unchanged: int
+    removed: int
+    removal_skipped: str | None = Field(default=None, alias="removalSkipped")
+    duration_ms: int = Field(alias="durationMs")
+
+    model_config = {"populate_by_name": True}
+
+
 class ReconcilePostsRequest(BaseModel):
     delete: bool = False
 
@@ -195,6 +206,35 @@ def _numeric_post_id(value: str) -> int:
         return int(value)
     except (TypeError, ValueError):
         return 0
+
+
+@router.get("/switches")
+async def list_switches(
+    x_service_token: str | None = Header(default=None),
+) -> dict:
+    """Every on/off switch with its live value on this revision, its default, and what turning it
+    off does. Read-only: change a switch with the environment variable (see FEATURE_SWITCHES.md)."""
+    _validate_service_token(x_service_token, require_configured=True)
+
+    from app import feature_switches
+
+    return {"switches": feature_switches.effective()}
+
+
+@router.post("/sync")
+async def sync_posts_now(
+    x_service_token: str | None = Header(default=None),
+) -> PostSyncResponse:
+    """Run one sync pass now: index new and edited posts, remove ones no longer visible."""
+    _validate_service_token(x_service_token, require_configured=True)
+
+    from app.prototypes.semantic_posts.sync import sync_posts
+
+    try:
+        result = await sync_posts()
+    except RuntimeError as exc:
+        raise HTTPException(status_code=502, detail={"error": "post_sync_failed", "message": str(exc)}) from exc
+    return PostSyncResponse(**result)
 
 
 @router.post("/reconcile")
