@@ -49,13 +49,22 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          if [ "${{ matrix.component }}" = "shared" ]; then
-            pip install -e ./shared pytest
-          else
-            # requirements.txt installs ../shared in editable mode, so it must run from the component folder
-            cd "${{ matrix.component }}"
-            pip install -r requirements.txt pytest
-          fi
+          case "${{ matrix.component }}" in
+            shared)
+              pip install -e ./shared pytest
+              ;;
+            mcp-server)
+              # Like its Dockerfile: its requirements.txt does not include the shared package.
+              pip install -e ./shared
+              cd mcp-server
+              pip install -r requirements.txt pytest
+              ;;
+            *)
+              # requirements.txt installs ../shared in editable mode, so it must run from the component folder
+              cd "${{ matrix.component }}"
+              pip install -r requirements.txt pytest
+              ;;
+          esac
 
       - name: Run tests
         run: |

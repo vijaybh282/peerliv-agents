@@ -17,6 +17,11 @@ from app.routers.semantic_posts import IndexPostsRequest, index_all_posts
 
 class SemanticIndexingTests(unittest.TestCase):
     def setUp(self) -> None:
+        # Destructive indexing needs a configured service token. Set one here instead of relying on
+        # whatever the machine's .env happens to contain (CI has none).
+        token_patch = patch.object(settings, "service_token", "test-service-token")
+        token_patch.start()
+        self.addCleanup(token_patch.stop)
         self.original_collection = settings.qdrant_posts_collection
         settings.qdrant_posts_collection = "test_collection"
         clear_semantic_search_caches()
