@@ -129,6 +129,28 @@ import -> draft --approve--> approved --deprecate--> deprecated (never shown aga
 
 Exit codes: `0` ok, `1` the file or the API rejected something, `2` the API could not be reached or errored.
 
+## `medlineplus_import.py`
+
+Builds **draft** trusted knowledge from [MedlinePlus](https://medlineplus.gov) health topics, so clinicians review and approve text instead of writing every chunk from scratch. It only writes a file; it does not touch the PeerLiv API and publishes nothing. Load the file with `trusted_knowledge.py` (below).
+
+```powershell
+.\.venv\Scripts\python.exe scripts\medlineplus_import.py build --output medlineplus-drafts.json --rejects medlineplus-rejects.json
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py validate medlineplus-drafts.json
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py --api-base <api-url> import medlineplus-drafts.json --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py --api-base <api-url> import medlineplus-drafts.json     # stores drafts
+.\.venv\Scripts\python.exe scripts\medlineplus_import.py find thyroid                                          # topic ids for the list
+```
+
+`--xml <file>` uses a MedlinePlus `mplus_topics_*.xml` you already have instead of downloading one; `--cache-dir` sets where the download is kept (one download per day's file); `--contact <email>` is added to the User-Agent so NLM can reach you.
+
+**Cost and terms.** MedlinePlus's web service and XML files are free, with no key or registration. NLM asks for attribution and publishes the files once a day (Tuesday to Saturday), so one download a day is plenty. Health-topic summaries are public domain. **A.D.A.M. encyclopedia articles and ASHP drug monographs are copyrighted by third parties and must not be ingested; this tool reads health-topic summaries only.** The attribution is carried in each row's `source_name` and `source_license_notes`, and answers show "Source: MedlinePlus (U.S. National Library of Medicine)".
+
+**Which topics.** `medlineplus_topics.json` lists them (id, the title it had when written, the condition label, the community). Edit it to add or remove topics. It deliberately leaves out Suicide and Self-Harm (crisis handling needs India-specific resources and its own clinician review) and the medicine topics. A topic whose title has changed since the list was written is still imported, with a warning.
+
+**What comes out.** One `condition_basic` chunk per topic, with id `medlineplus.<topic id>` (a long topic becomes `.p2`, `.p3`... parts; the parts of one topic are all imported or none are). The text is MedlinePlus's own, as plain text. Rows have no review status, so the API stores them as drafts, and **a named clinician must approve each one** (`trusted_knowledge.py review`) before it can reach the assistant. Re-running later is safe: unchanged topics are skipped, and a topic whose text changed upstream comes back as a draft even if it was approved.
+
+**Topics that are left out.** A topic whose text trips the content rules (`prohibited_medical_advice`: dosage or unit words, "diagnose"/"you have", starting or stopping medicines, and so on) is **not imported, reworded or forced through**. It is listed with the phrase that tripped the rule, and `--rejects` saves the list. The rules are written for short, clinician-authored chunks, so general patient-education text trips them often ("If you have diabetes...", "mg/dL" in lab ranges). Whether to change a rule, or have a clinician write a compliant version of a topic, is a clinical decision. Rule changes must be made in both `models.py` here and `TrustedKnowledgeRules.cs` in the API, and each has tests.
+
 ## `sync_qdrant_post_event.py`
 
 Applies one post outbox-style event to the Qdrant semantic index.
