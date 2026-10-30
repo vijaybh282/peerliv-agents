@@ -22,6 +22,8 @@ class SearchQueryType:
     AMBIGUOUS = "ambiguous"
     UNSUPPORTED = "unsupported"
     SAFETY_ROUTE = "safety_route"
+    # Peer post search is switched off (RAG_PEER_POSTS_ENABLED=false).
+    SWITCHED_OFF = "switched_off"
 
 
 @dataclass(frozen=True)
@@ -206,6 +208,18 @@ def choose_search_mode(
             normalizedQuery=normalized_query,
             hybridEnabled=config.use_hybrid_search,
             semanticEnabled=config.semantic_enabled,
+        )
+
+    if not config.semantic_enabled:
+        # The kill switch for peer content. It used to be recorded here and then ignored, so an
+        # explicit "find posts about ..." still searched with the switch off.
+        return SearchModeDecision(
+            searchMode=SearchMode.NONE,
+            queryType=SearchQueryType.SWITCHED_OFF,
+            reason="Peer post search is switched off",
+            normalizedQuery=normalized_query,
+            hybridEnabled=config.use_hybrid_search,
+            semanticEnabled=False,
         )
 
     if intent != "search_posts":

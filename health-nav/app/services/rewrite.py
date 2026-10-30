@@ -10,7 +10,7 @@ from app.services.langsmith_tracing import safe_trace_fields, traceable
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.config import settings
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -109,8 +109,7 @@ async def rewrite_post_for_peerliv(
 
     started_at = time.perf_counter()
     try:
-        route = route_for(
-            "health-nav",
+        route = health_nav_route(
             "generate_dual_section",
             fallback_model=settings.azure_openai_deployment or "gpt-4o",
         )

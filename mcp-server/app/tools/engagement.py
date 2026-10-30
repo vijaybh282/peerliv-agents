@@ -42,7 +42,7 @@ async def get_unanswered_posts(
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/unanswered"
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=settings.internal_api_verify_ssl) as client:
         r = await client.get(
             url,
             params={"hoursOld": hours_old, "limit": limit, "newestFirst": newest_first},
@@ -78,7 +78,7 @@ async def get_member_recent_posts(
     add_current_run_metadata({"caller": caller})
 
     url = f"{settings.peerliv_api_base}/api/internal/engagement/member/{user_id}/recent-posts"
-    async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=5.0, verify=settings.internal_api_verify_ssl) as client:
         r = await client.get(
             url,
             params={"limit": limit},
@@ -114,7 +114,7 @@ async def get_member_notification_cooldown(
         f"{settings.peerliv_api_base}"
         f"/api/internal/engagement/member/{user_id}/notification-cooldown"
     )
-    async with httpx.AsyncClient(timeout=5.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=5.0, verify=settings.internal_api_verify_ssl) as client:
         r = await client.get(
             url,
             headers={"x-service-token": settings.peerliv_internal_api_token},

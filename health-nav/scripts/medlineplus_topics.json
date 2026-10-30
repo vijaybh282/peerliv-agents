@@ -1,0 +1,46 @@
+{
+  "_note": "MedlinePlus health topics to turn into DRAFT trusted knowledge, one entry per topic: id (from MedlinePlus), title (as it was when this list was written; used only to notice renames), condition (the label shown with the chunk), community (PeerLiv community slug, for the reader). Find more ids with: medlineplus_import.py find <word>. Deliberately left out: Suicide and Self-Harm (crisis handling needs India-specific resources and its own clinician review) and the medicine topics (Diabetes Medicines, Antidepressants, Cholesterol Medicines).",
+  "topics": [
+    { "id": "4", "title": "Diabetes", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "5930", "title": "Diabetes Type 2", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "1339", "title": "Diabetes Type 1", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "5784", "title": "Prediabetes", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "6121", "title": "Blood Glucose", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "6308", "title": "A1C", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "4567", "title": "Diabetes Complications", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "6661", "title": "How to Prevent Diabetes", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "1408", "title": "Diabetes and Pregnancy", "condition": "Diabetes", "community": "diabetes" },
+    { "id": "3528", "title": "Metabolic Syndrome", "condition": "Diabetes", "community": "diabetes" },
+
+    { "id": "439", "title": "Thyroid Diseases", "condition": "Thyroid", "community": "thyroid" },
+    { "id": "6175", "title": "Hypothyroidism", "condition": "Thyroid", "community": "thyroid" },
+    { "id": "6177", "title": "Hyperthyroidism", "condition": "Thyroid", "community": "thyroid" },
+    { "id": "6371", "title": "Thyroid Tests", "condition": "Thyroid", "community": "thyroid" },
+
+    { "id": "5912", "title": "Polycystic Ovary Syndrome", "condition": "PCOS", "community": "pcos" },
+    { "id": "325", "title": "Menstruation", "condition": "PCOS and menstrual health", "community": "pcos" },
+    { "id": "3793", "title": "Premenstrual Syndrome", "condition": "PCOS and menstrual health", "community": "pcos" },
+    { "id": "5654", "title": "Female Infertility", "condition": "PCOS and menstrual health", "community": "pcos" },
+    { "id": "250", "title": "Infertility", "condition": "PCOS and menstrual health", "community": "pcos" },
+
+    { "id": "124", "title": "Acne", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "40", "title": "Skin Conditions", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "406", "title": "Skin Pigmentation Disorders", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "1247", "title": "Rosacea", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "1215", "title": "Eczema", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "373", "title": "Psoriasis", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "5282", "title": "Hair Loss", "condition": "Skin and acne", "community": "skin-acne" },
+    { "id": "531", "title": "Hair Problems", "condition": "Skin and acne", "community": "skin-acne" },
+
+    { "id": "35", "title": "Mental Health", "condition": "Mental health", "community": "mental-health" },
+    { "id": "144", "title": "Anxiety", "condition": "Mental health", "community": "mental-health" },
+    { "id": "113", "title": "Depression", "condition": "Mental health", "community": "mental-health" },
+    { "id": "422", "title": "Stress", "condition": "Mental health", "community": "mental-health" },
+    { "id": "6469", "title": "Healthy Sleep", "condition": "Mental health", "community": "mental-health" },
+    { "id": "408", "title": "Sleep Disorders", "condition": "Mental health", "community": "mental-health" },
+    { "id": "7407", "title": "How to Improve Mental Health", "condition": "Mental health", "community": "mental-health" },
+    { "id": "367", "title": "Post-Traumatic Stress Disorder", "condition": "Mental health", "community": "mental-health" },
+    { "id": "1238", "title": "Postpartum Depression", "condition": "Mental health", "community": "mental-health" },
+    { "id": "237", "title": "Eating Disorders", "condition": "Mental health", "community": "mental-health" }
+  ]
+}

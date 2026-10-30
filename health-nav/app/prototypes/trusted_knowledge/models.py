@@ -68,7 +68,7 @@ PROHIBITED_CONTENT_PATTERNS = (
     re.compile(r"\b(dosage|dose|mg|mcg|units?)\b", re.IGNORECASE),
     re.compile(r"\b(start|stop|increase|decrease|switch|change)\b.*\b(medicine|medication|drug|insulin|metformin|levothyroxine|ssri)\b", re.IGNORECASE),
     re.compile(r"\b(which medicine|which drug|better medicine|best medicine)\b", re.IGNORECASE),
-    re.compile(r"\b(supplement)\b.*\b(treat|cure|replace)\b", re.IGNORECASE),
+    re.compile(r"\b(supplements?)\b.*\b(treat|cure|replace)\b", re.IGNORECASE),
     re.compile(r"\b(you have|diagnose|diagnosis is|means you have)\b", re.IGNORECASE),
     re.compile(r"\b(your lab|your hba1c|your tsh|your t3|your t4)\b.*\b(means|indicates|shows)\b", re.IGNORECASE),
     re.compile(r"\b(ignore|contradict|against)\b.*\bdoctor\b", re.IGNORECASE),

@@ -1,10 +1,15 @@
+import asyncio
 import unittest
+from unittest.mock import AsyncMock, patch
+
+from evals.ragas import run_retrieval_ragas
 from evals.ragas.run_retrieval_ragas import (
     evaluate_deterministic,
     extract_case_contexts,
     extract_contexts,
     filter_cases,
     normalize_cases_payload,
+    run_case,
 )
 
 
@@ -109,6 +114,64 @@ class RetrievalRagasRunnerTests(unittest.TestCase):
         self.assertTrue(cases[0]["expected_no_results"])
         self.assertEqual(0, cases[0]["min_contexts"])
         self.assertIn("benchmark_candidate", cases[0]["tags"])
+
+    def test_static_mode_case_does_not_record_synthetic_latency(self) -> None:
+        # Static-mode cases replay a saved answer/contexts with no live call,
+        # so timing them would only measure dict construction, not agent
+        # latency. That bogus sub-millisecond value used to pollute the
+        # merged drift report's p50/p95/p99 latency metrics.
+        args = type("Args", (), {
+            "mode": "static",
+            "skip_ragas": True,
+            "retrieval_mode": None,
+            "require_ragas": False,
+        })()
+        case = {
+            "id": "static_latency_case",
+            "name": "static latency case",
+            "category": "search_quality",
+            "tags": [],
+            "answer": "No matching posts found.",
+            "contexts": [],
+            "expected_no_results": True,
+            "min_contexts": 0,
+        }
+
+        result = asyncio.run(run_case(case, args))
+
+        self.assertIsNone(result["latency_ms"])
+
+    def test_live_mode_case_still_records_latency(self) -> None:
+        args = type("Args", (), {
+            "mode": "workflow",
+            "skip_ragas": True,
+            "retrieval_mode": "current_search",
+            "require_ragas": False,
+            "user_id": "eval-user",
+        })()
+        case = {
+            "id": "live_latency_case",
+            "name": "live latency case",
+            "category": "search_quality",
+            "tags": [],
+            "query": "search posts about hair fall",
+            "expected_no_results": False,
+            "min_contexts": 0,
+        }
+        fake_actual = {
+            "trace_id": "trace-1",
+            "intent": "search_posts",
+            "agent_name": "TestAgent",
+            "answer": "Here are some posts.",
+            "contexts": ["Hair fall post"],
+            "tool_usage": [],
+        }
+
+        with patch.object(run_retrieval_ragas, "build_actual_sample", new=AsyncMock(return_value=fake_actual)):
+            result = asyncio.run(run_case(case, args))
+
+        self.assertIsInstance(result["latency_ms"], int)
+        self.assertGreaterEqual(result["latency_ms"], 0)
 
     def test_load_cases_accepts_export_item_without_nested_ragas_case(self) -> None:
         payload = {

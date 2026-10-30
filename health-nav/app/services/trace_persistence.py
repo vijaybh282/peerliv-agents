@@ -7,6 +7,10 @@ import httpx
 from app.config import settings
 from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
+from app.metrics.registry import record_judgement, record_sampling
+from app.services.answer_judge import judge, outcome_of
+from app.services.sampling import decide
+from app.services.versions import build_versions, refresh_dynamic
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +29,16 @@ async def persist_agent_trace(
 ) -> None:
     """Best-effort trace persistence through the internal .NET API."""
     completed_at_utc = utc_now()
+    # Keeps the index and knowledge-base versions in the traces current; never raises.
+    await refresh_dynamic()
+    judgement = None
+    if result is not None:
+        record_sampling(decide(result).reasons)
+        try:
+            judgement = await judge(result)
+            record_judgement(outcome_of(judgement))
+        except Exception:  # the trace must be saved whatever the judge does
+            logger.warning("answer_judge_unexpected_failure trace_id=%s", trace_id, exc_info=True)
     payload: dict[str, Any] = {
         "traceId": result.trace_id if result else trace_id,
         "conversationId": request.conversation_id,
@@ -51,7 +65,7 @@ async def persist_agent_trace(
         "resolved": result.resolved if result else False,
         "resolutionReason": result.resolution_reason if result else None,
         "noResult": result.no_result if result else False,
-        "traceMetadata": _build_trace_metadata(result),
+        "traceMetadata": _build_trace_metadata(result, judgement),
     }
 
     url = f"{settings.peerliv_api_base}/api/internal/ai/traces"
@@ -61,7 +75,9 @@ async def persist_agent_trace(
     }
 
     try:
-        async with httpx.AsyncClient(timeout=2.0, verify=False) as client:
+        async with httpx.AsyncClient(
+            timeout=2.0, verify=settings.internal_api_verify_ssl
+        ) as client:
             response = await client.post(url, json=payload, headers=headers)
             response.raise_for_status()
     except Exception as exc:
@@ -72,11 +88,20 @@ async def persist_agent_trace(
         )
 
 
-def _build_trace_metadata(result: AgentState | None) -> dict[str, Any] | None:
+def _build_trace_metadata(result: AgentState | None, judgement: dict[str, Any] | None = None) -> dict[str, Any] | None:
     if result is None:
         return None
 
-    metadata: dict[str, Any] = {}
+    # `versions` goes first: if stored metadata is ever cut down to fit a size limit, the
+    # sections written last are the ones lost, and this is the part that must survive.
+    metadata: dict[str, Any] = {
+        "versions": build_versions(result),
+        # Second, for the same reason: it is small and must survive any size cut.
+        "sampling": decide(result).to_dict(),
+    }
+    if judgement:
+        # Third, and small, for the same reason.
+        metadata["judge"] = judgement
     if result.step_timings:
         metadata["stepTimings"] = result.step_timings
     if result.tool_timings:

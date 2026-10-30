@@ -32,6 +32,10 @@ jobs:
       PEERLIV_INTERNAL_API_TOKEN: ${{ secrets.PEERLIV_INTERNAL_API_KEY }}
       MCP_SERVER_URL: ${{ secrets.MCP_SERVER_URL }}
       MCP_SERVICE_TOKEN: ${{ secrets.MCP_SERVICE_TOKEN }}
+      APP_ENV: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+      AZURE_OBSERVABILITY_ENABLED: "true"
+      APPLICATIONINSIGHTS_CONNECTION_STRING: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
+      PEERLIV_TRACE_CONTENT_ENABLED: "false"
 
     steps:
       - name: Checkout
@@ -94,3 +98,9 @@ jobs:
         with:
           name: peerliv-ai-drift-report
           path: health-nav/reports/drift/drift_report.json
+
+      - name: Publish aggregate drift telemetry to Azure Monitor
+        if: always()
+        run: |
+          python ../scripts/publish_eval_telemetry.py \
+            --drift-report reports/drift/drift_report.json

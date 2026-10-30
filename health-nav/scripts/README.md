@@ -39,7 +39,7 @@ Useful options:
 - `--limit 0` indexes all eligible posts. This is the default.
 - `--batch-size 500` controls API fetch and indexing batch size.
 - `--community-id diabetes` indexes only one community/category.
-- `--recreate` recreates the Qdrant collection before the first indexed batch.
+- `--recreate` rebuilds the whole index safely: it indexes every post into a new collection named `<QDRANT_POSTS_COLLECTION>_v<timestamp>` and only then points the `<QDRANT_POSTS_COLLECTION>` alias at it, so search keeps working throughout and a failed run changes nothing. The previous version is kept as a rollback and older ones are deleted. The first run after upgrading replaces the old plain collection with the alias, which takes a moment. It cannot be combined with `--limit` or `--community-id`.
 - `--api-base <url>` overrides `PEERLIV_API_BASE` for this run.
 
 ## `backfill_qdrant_posts.py`
@@ -51,6 +51,105 @@ Compatibility wrapper around `index_qdrant_posts.py`. It imports and runs the sa
 ```
 
 Prefer `index_qdrant_posts.py` for new usage because its name is more explicit.
+
+## `trusted_knowledge.py`
+
+Authoring path for the **trusted knowledge** lane: the approved educational content the assistant shows under "General educational information". Reviewers write chunks in a CSV or JSON file, the tool checks them, stores them as **drafts**, a named reviewer approves each one, and the indexer publishes the approved ones to Qdrant.
+
+Nothing becomes visible to users until a reviewer approves it. Importing never approves.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py template my-chunks.csv      # empty CSV with the right columns
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py validate my-chunks.csv      # offline check, contacts nothing
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py import my-chunks.csv --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py import my-chunks.csv        # stores drafts
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py list --status draft --full  # what a reviewer reads
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py review hba1c-basics --decision approve --reviewer "Dr A Rao"
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py index --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py index                       # publish approved chunks to Qdrant
+```
+
+`--api-base <url>` goes before the command: `trusted_knowledge.py --api-base https://localhost:7025 list`. Without it the tool uses `PEERLIV_API_BASE` and sends `PEERLIV_INTERNAL_API_TOKEN`. Against a local API with a self-signed certificate set `INTERNAL_API_VERIFY_SSL=false`. `index` also needs the Azure embedding settings and `QDRANT_*`.
+
+The .NET API must include the trusted knowledge routes (`api/internal/ai/trusted-knowledge`). An older API answers 404 and the tool says so.
+
+### File format
+
+One row per chunk. CSV (UTF-8, Excel's "CSV UTF-8" works) or JSON (a list of objects, or `{"items": [...]}`; camelCase keys such as `chunkText` are accepted).
+
+| Column | Required | Notes |
+|---|---|---|
+| `knowledge_id` | yes | Stable id: lowercase letters, digits, `.` `_` `-`, 3-119 characters, for example `hba1c-basics`. Importing the same id again updates that chunk. |
+| `condition` | yes | For example `diabetes`, `pcos`, `thyroid`. Up to 120 characters. |
+| `category` | yes | One of the categories below. Decides how the assistant may use the chunk. |
+| `title` | yes | Up to 240 characters. |
+| `chunk_text` | yes | The text shown to users. One idea per chunk, ideally under 1,500 characters. Hard limit 5,500. |
+| `source_name` | yes | Who published it. Shown to users. |
+| `source_url` | yes | `http` or `https` link to the source. |
+| `source_published_at_utc` | no | `2025-03-01` or a full ISO date. |
+| `source_license_notes` | no | For example the licence the source allows. |
+
+Any other column is an error, so nobody assumes a status was set by the file.
+
+| Category | Meaning | Trust level |
+|---|---|---|
+| `condition_basic` | What a condition is | trusted education |
+| `terminology` | What a term or test means | trusted education |
+| `doctor_questions` | Questions to ask a doctor | trusted education |
+| `appointment_tracking` | What to track before an appointment | trusted education |
+| `lifestyle_context` | General lifestyle context | trusted education |
+| `when_to_see_doctor` | When to seek care | safety routing |
+| `red_flags` | Warning signs needing urgent care | safety routing |
+| `crisis_resource` | Helplines and crisis support | safety routing |
+
+`red_flags` and `crisis_resource` chunks are ranked first and shown as urgent guidance. Have a clinician sign them off before approving.
+
+### What a chunk may not say
+
+Rows are rejected (`prohibited_medical_advice`) when the title or text contains dosage or unit words (`dose`, `dosage`, `mg`, `mcg`, `unit`), advice to start, stop, switch or change a medicine, "which medicine is best", diagnosis language (`you have`, `diagnose`), lab interpretation ("your HbA1c means"), advice to ignore or go against a doctor, diet or meal plans, exercise prescriptions, recommending fertility treatment, or a supplement said to treat, cure or replace something. These are word rules, so an innocent mention of "units" is rejected too; reword it. The same rules run in the API and in the indexer.
+
+### Lifecycle
+
+```
+import -> draft --approve--> approved --deprecate--> deprecated (never shown again)
+          |                      |  \
+          +--reject--> rejected  |   +-- edited by a new import: back to draft
+                                 +-- approve again: renews the refresh date
+```
+
+- Approval records the date and a re-review date, 180 days by default (`--refresh-days 30-365`). After that date the chunk drops out of the next `index`. `list --status approved` marks these `[PAST REFRESH DATE]`. Renew a chunk by approving it again.
+- Approval re-checks the stored text against the rules.
+- Editing an approved chunk through a new import returns it to draft. The import output says so.
+- A deprecated id cannot be imported again; use a new `knowledge_id`.
+- The reviewer name is written to the API log. It is not stored in the database, so keep your own record of who approved what until a column exists.
+
+### Publishing
+
+`index` rebuilds the Qdrant trusted knowledge collection from the approved chunks, so edited and deprecated chunks disappear. It does nothing when there are no approved chunks, so an empty table cannot wipe the collection, and it stops without touching Qdrant if any approved chunk breaks the rules. Re-run it after every approval, deprecation or expiry.
+
+Exit codes: `0` ok, `1` the file or the API rejected something, `2` the API could not be reached or errored.
+
+## `medlineplus_import.py`
+
+Builds **draft** trusted knowledge from [MedlinePlus](https://medlineplus.gov) health topics, so clinicians review and approve text instead of writing every chunk from scratch. It only writes a file; it does not touch the PeerLiv API and publishes nothing. Load the file with `trusted_knowledge.py` (below).
+
+```powershell
+.\.venv\Scripts\python.exe scripts\medlineplus_import.py build --output medlineplus-drafts.json --rejects medlineplus-rejects.json
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py validate medlineplus-drafts.json
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py --api-base <api-url> import medlineplus-drafts.json --dry-run
+.\.venv\Scripts\python.exe scripts\trusted_knowledge.py --api-base <api-url> import medlineplus-drafts.json     # stores drafts
+.\.venv\Scripts\python.exe scripts\medlineplus_import.py find thyroid                                          # topic ids for the list
+```
+
+`--xml <file>` uses a MedlinePlus `mplus_topics_*.xml` you already have instead of downloading one; `--cache-dir` sets where the download is kept (one download per day's file); `--contact <email>` is added to the User-Agent so NLM can reach you.
+
+**Cost and terms.** MedlinePlus's web service and XML files are free, with no key or registration. NLM asks for attribution and publishes the files once a day (Tuesday to Saturday), so one download a day is plenty. Health-topic summaries are public domain. **A.D.A.M. encyclopedia articles and ASHP drug monographs are copyrighted by third parties and must not be ingested; this tool reads health-topic summaries only.** The attribution is carried in each row's `source_name` and `source_license_notes`, and answers show "Source: MedlinePlus (U.S. National Library of Medicine)".
+
+**Which topics.** `medlineplus_topics.json` lists them (id, the title it had when written, the condition label, the community). Edit it to add or remove topics. It deliberately leaves out Suicide and Self-Harm (crisis handling needs India-specific resources and its own clinician review) and the medicine topics. A topic whose title has changed since the list was written is still imported, with a warning.
+
+**What comes out.** One `condition_basic` chunk per topic, with id `medlineplus.<topic id>` (a long topic becomes `.p2`, `.p3`... parts; the parts of one topic are all imported or none are). The text is MedlinePlus's own, as plain text. Rows have no review status, so the API stores them as drafts, and **a named clinician must approve each one** (`trusted_knowledge.py review`) before it can reach the assistant. Re-running later is safe: unchanged topics are skipped, and a topic whose text changed upstream comes back as a draft even if it was approved.
+
+**Topics that are left out.** A topic whose text trips the content rules (`prohibited_medical_advice`: dosage or unit words, "diagnose"/"you have", starting or stopping medicines, and so on) is **not imported, reworded or forced through**. It is listed with the phrase that tripped the rule, and `--rejects` saves the list. The rules are written for short, clinician-authored chunks, so general patient-education text trips them often ("If you have diabetes...", "mg/dL" in lab ranges). Whether to change a rule, or have a clinician write a compliant version of a topic, is a clinical decision. Rule changes must be made in both `models.py` here and `TrustedKnowledgeRules.cs` in the API, and each has tests.
 
 ## `sync_qdrant_post_event.py`
 

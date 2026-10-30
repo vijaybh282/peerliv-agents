@@ -12,5 +12,6 @@ setup(
         "pydantic>=2.7.0",
         "pydantic-settings>=2.2.1",
         "PyYAML>=6.0.0",
+        "microsoft-opentelemetry==1.3.7",
     ],
 )

@@ -1,8 +1,12 @@
 import os
 
+from shared.observability_policy import langsmith_enabled_by_policy
+
 
 def configure_langsmith_environment(settings) -> None:
-    tracing_enabled = str(settings.langsmith_tracing).lower() == "true"
+    tracing_enabled = langsmith_enabled_by_policy(
+        str(settings.langsmith_tracing).lower() == "true"
+    )
     os.environ["LANGSMITH_TRACING"] = "true" if tracing_enabled else "false"
     os.environ["LANGCHAIN_TRACING_V2"] = "true" if tracing_enabled else "false"
 

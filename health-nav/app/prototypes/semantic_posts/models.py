@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from app.prototypes.semantic_posts.plain_text import make_excerpt, normalize_text
+
 
 @dataclass(frozen=True)
 class IndexablePost:
@@ -20,6 +22,8 @@ class IndexablePost:
     visibility: str = "public"
     moderation_status: str = "approved"
     is_deleted: bool = False
+    # A short digest of the post's best active replies, supplied by the API only when asked for.
+    reply_text: str = ""
 
     @classmethod
     def from_api(cls, value: dict[str, Any]) -> "IndexablePost":
@@ -46,6 +50,7 @@ class IndexablePost:
             visibility=str(value.get("visibility") or "public").lower(),
             moderation_status=str(value.get("moderationStatus") or value.get("moderation_status") or "approved").lower(),
             is_deleted=bool(value.get("isDeleted") or value.get("is_deleted") or False),
+            reply_text=str(value.get("replyText") or value.get("reply_text") or ""),
         )
 
     @property
@@ -57,7 +62,7 @@ class IndexablePost:
             "allowedAnswerBehavior": "peer_support_only",
             "postId": self.post_id,
             "title": self.title,
-            "excerpt": self.excerpt,
+            "excerpt": make_excerpt(self.excerpt or self.body),
             "communityId": self.community_id,
             "communityName": self.community_name,
             "tags": self.tags,
@@ -112,7 +117,8 @@ class SemanticPostResult:
         return cls(
             post_id=str(payload.get("postId") or ""),
             title=str(payload.get("title") or ""),
-            excerpt=str(payload.get("excerpt") or ""),
+            # Points indexed before the excerpt was cleaned at write time can still hold raw HTML.
+            excerpt=normalize_text(str(payload.get("excerpt") or "")),
             community_id=str(payload.get("communityId") or ""),
             community_name=str(payload.get("communityName") or ""),
             category_id=payload.get("categoryId"),
