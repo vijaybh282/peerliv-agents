@@ -15,6 +15,7 @@ from app.prototypes.semantic_posts.qdrant_store import (
     create_client,
 )
 from app.prototypes.semantic_posts.text import normalize_text
+from app.prototypes.trusted_knowledge.kb_version import current_kb_version
 from app.schemas.state import AgentState
 
 SEMANTIC_RESPONSE_CACHE_VERSION = "v1"
@@ -104,12 +105,16 @@ def scope_for_state(state: AgentState) -> SemanticCacheScope | None:
     condition = infer_condition_scope(state.request.message, state.request.community_id)
     if not condition:
         return None
+    kb_version = current_kb_version()
+    if kb_version is None:
+        # Without knowing which content an answer was written from, caching it is unsafe.
+        return None
     return SemanticCacheScope(
         scope=SEMANTIC_RESPONSE_CACHE_SCOPE,
         condition=condition,
         community_id=state.request.community_id,
         language=SEMANTIC_RESPONSE_CACHE_LANGUAGE,
-        kb_version=settings.trusted_kb_version,
+        kb_version=kb_version,
     )
 
 

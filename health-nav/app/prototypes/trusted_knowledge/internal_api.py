@@ -25,7 +25,11 @@ async def fetch_indexable_trusted_chunks(
     url = f"{settings.peerliv_api_base}/api/internal/ai/trusted-knowledge/index-candidates"
     payload = {"limit": limit, "offset": offset}
 
-    async with httpx.AsyncClient(timeout=30.0, verify=False, follow_redirects=True) as client:
+    async with httpx.AsyncClient(
+        timeout=30.0,
+        verify=settings.internal_api_verify_ssl,
+        follow_redirects=True,
+    ) as client:
         try:
             response = await client.post(url, json=payload, headers=_headers(trace_id))
             response.raise_for_status()

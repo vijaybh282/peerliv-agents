@@ -7,13 +7,12 @@ from app.config import settings
 logger = logging.getLogger(__name__)
 
 
-def _extract_text_from_anthropic(response: Any) -> str:
-    chunks: list[str] = []
-    for block in getattr(response, "content", []) or []:
-        text = getattr(block, "text", None)
-        if text:
-            chunks.append(text)
-    return "".join(chunks).strip()
+def _azure_openai_v1_base_url(endpoint: str) -> str:
+    """Return an OpenAI v1 base URL for resource or project endpoints."""
+    normalized = endpoint.strip().rstrip("/")
+    if normalized.endswith("/openai/v1"):
+        return f"{normalized}/"
+    return f"{normalized}/openai/v1/"
 
 
 def _strip_code_fences(text: str) -> str:
@@ -90,26 +89,7 @@ async def generate_json(
             )
         except Exception as exc:
             logger.warning(
-                "Azure OpenAI request failed; attempting Claude fallback if configured: %s",
-                exc,
-            )
-
-    if settings.anthropic_api_key and settings.fallback_to_direct_claude:
-        try:
-            from anthropic import AsyncAnthropic
-
-            client = AsyncAnthropic(api_key=settings.anthropic_api_key)
-            response = await client.messages.create(
-                model=model or settings.anthropic_model,
-                max_tokens=max_tokens,
-                temperature=temperature,
-                system=system_prompt,
-                messages=[{"role": "user", "content": user_prompt}],
-            )
-            return json.loads(_extract_json_text(_extract_text_from_anthropic(response)))
-        except Exception as exc:
-            logger.warning(
-                "Anthropic request failed: %s",
+                "Azure OpenAI request failed: %s",
                 exc,
             )
 
@@ -127,22 +107,28 @@ async def _generate_json_azure(
     if not settings.azure_openai_endpoint or not settings.azure_openai_api_key:
         raise RuntimeError("Azure OpenAI is not configured")
 
-    from langchain_core.messages import HumanMessage, SystemMessage
-    from langchain_openai import AzureChatOpenAI
+    from openai import AsyncOpenAI
 
-    llm = AzureChatOpenAI(
-        azure_endpoint=settings.azure_openai_endpoint,
+    client = AsyncOpenAI(
         api_key=settings.azure_openai_api_key,
-        api_version=settings.azure_openai_api_version,
-        azure_deployment=deployment,
-        temperature=temperature,
+        base_url=_azure_openai_v1_base_url(settings.azure_openai_endpoint),
         max_retries=2,
-        request_timeout=settings.request_timeout_seconds,
-        max_tokens=max_tokens,
+        timeout=settings.request_timeout_seconds,
     )
-    response = await llm.ainvoke(
-        [SystemMessage(content=system_prompt), HumanMessage(content=user_prompt)]
+
+    request_options: dict[str, Any] = {
+        "model": deployment,
+        "instructions": system_prompt,
+        "input": user_prompt,
+        "max_output_tokens": max_tokens,
+        "text": {"format": {"type": "json_object"}},
+    }
+
+    # GPT-5 reasoning models do not accept custom temperature values.
+    if not deployment.lower().startswith("gpt-5"):
+        request_options["temperature"] = temperature
+
+    response = await client.responses.create(
+        **request_options,
     )
-    return json.loads(_extract_json_text(
-        response.content if isinstance(response.content, str) else str(response.content)
-    ))
+    return json.loads(_extract_json_text(response.output_text))

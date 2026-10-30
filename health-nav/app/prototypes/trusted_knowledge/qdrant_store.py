@@ -10,6 +10,7 @@ from app.prototypes.semantic_posts.qdrant_store import (
     _extract_vector_size,
     _qdrant_imports,
     create_client,
+    create_indexing_client,
 )
 from app.prototypes.trusted_knowledge.models import (
     TrustedKnowledgeChunk,
@@ -53,6 +54,12 @@ def get_collection_vector_size(collection_name: str | None = None) -> int | None
     return _extract_vector_size(vectors_config)
 
 
+def clear_collection_metadata_caches() -> None:
+    """Forget cached vector sizes and index setup after a collection is (re)created."""
+    get_collection_vector_size.cache_clear()
+    ensure_search_payload_indexes.cache_clear()
+
+
 def ensure_collection(
     *,
     vector_size: int,
@@ -60,7 +67,7 @@ def ensure_collection(
     recreate: bool = False,
 ) -> None:
     collection = collection_name or settings.qdrant_trusted_knowledge_collection
-    client = create_client()
+    client = create_indexing_client()
     _, models = _qdrant_imports()
 
     exists = client.collection_exists(collection)
@@ -73,6 +80,7 @@ def ensure_collection(
             collection_name=collection,
             vectors_config=models.VectorParams(size=vector_size, distance=models.Distance.COSINE),
         )
+        clear_collection_metadata_caches()
 
     _ensure_payload_indexes(client, collection)
 
@@ -126,7 +134,7 @@ def upsert_chunks(
         raise ValueError("chunks and vectors must have the same length.")
 
     collection = collection_name or settings.qdrant_trusted_knowledge_collection
-    client = create_client()
+    client = create_indexing_client()
     _, models = _qdrant_imports()
     points = [
         models.PointStruct(id=_point_id(chunk.knowledge_id), vector=list(vector), payload=chunk.payload)

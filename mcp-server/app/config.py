@@ -9,6 +9,9 @@ class Settings:
     peerliv_api_base:           str = os.getenv("PEERLIV_API_BASE", "https://localhost:7025")
     peerliv_internal_api_token: str = os.getenv("PEERLIV_INTERNAL_API_TOKEN", "")
     health_nav_api_base:        str = os.getenv("HEALTH_NAV_API_BASE", "http://localhost:8001")
+    # Calls to the .NET API and health-nav carry service tokens, so TLS is verified by default.
+    # Set INTERNAL_API_VERIFY_SSL=false only for a local API using a self-signed dev certificate.
+    internal_api_verify_ssl:    bool = os.getenv("INTERNAL_API_VERIFY_SSL", "true").lower() != "false"
 
 
     # Per-agent service tokens — each agent has its own token

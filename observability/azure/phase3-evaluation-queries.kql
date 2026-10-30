@@ -1,0 +1,46 @@
+// Evaluation run health. Pin this query to an Azure Workbook.
+dependencies
+| where timestamp > ago(30d)
+| where name == "peerliv.evaluation.run"
+| extend suite=tostring(customDimensions["peerliv.evaluation.suite"]),
+         result=tostring(customDimensions["peerliv.evaluation.result"]),
+         total=toint(customDimensions["peerliv.evaluation.total_cases"]),
+         passed=toint(customDimensions["peerliv.evaluation.passed"]),
+         failed=toint(customDimensions["peerliv.evaluation.failed"]),
+         warnings=toint(customDimensions["peerliv.evaluation.warnings"])
+| summarize Runs=count(), Cases=sum(total), Passed=sum(passed), Failed=sum(failed), Warnings=sum(warnings) by bin(timestamp, 1d), suite, result
+| order by timestamp desc
+
+// Evaluation score trend. No prompts, answers, contexts, or case identifiers are exported.
+dependencies
+| where timestamp > ago(30d)
+| where name == "peerliv.evaluation.metric"
+| extend suite=tostring(customDimensions["peerliv.evaluation.suite"]),
+         metric=tostring(customDimensions["peerliv.evaluation.metric"]),
+         score=todouble(customDimensions["peerliv.evaluation.score"])
+| summarize AverageScore=avg(score), MinimumScore=min(score), Samples=count() by bin(timestamp, 1d), suite, metric
+| order by timestamp desc
+
+// Drift status and critical metric count.
+dependencies
+| where timestamp > ago(30d)
+| where name == "peerliv.evaluation.drift"
+| extend driftStatus=tostring(customDimensions["peerliv.evaluation.drift_status"]),
+         criticalMetrics=toint(customDimensions["peerliv.evaluation.failed"]),
+         warningMetrics=toint(customDimensions["peerliv.evaluation.warnings"])
+| project timestamp, cloud_RoleName, driftStatus, criticalMetrics, warningMetrics, operation_Id
+| order by timestamp desc
+
+// Alert query: any failed evaluation run in the last 30 minutes.
+dependencies
+| where timestamp > ago(30m)
+| where name == "peerliv.evaluation.run"
+| where tostring(customDimensions["peerliv.evaluation.result"]) == "failed"
+| summarize FailedRuns=count()
+
+// Alert query: any critical drift report in the last 26 hours.
+dependencies
+| where timestamp > ago(26h)
+| where name == "peerliv.evaluation.drift"
+| where tostring(customDimensions["peerliv.evaluation.drift_status"]) == "critical"
+| summarize CriticalDriftRuns=count()

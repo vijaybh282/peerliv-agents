@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -152,6 +153,7 @@ async def handle_intent(state: AgentState) -> dict:
                 community_id,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
+                safety_metadata=_safety_classification(state),
             )
             search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
             response = _format_newly_diagnosed_response(community, _search_text(starter_results))
@@ -226,6 +228,7 @@ async def handle_intent(state: AgentState) -> dict:
             trace_id=state.trace_id,
             user_id=state.request.user_id,
             exclude_post_ids=excluded_post_ids,
+            safety_metadata=_safety_classification(state),
         )
         search_latency_ms = round((time.perf_counter() - search_started_at) * 1000)
         results_text = _search_text(results)
@@ -268,12 +271,22 @@ async def handle_intent(state: AgentState) -> dict:
             "qualityScore": _search_metadata_value(search_tool_detail, "qualityScore"),
             "qualityReason": _search_metadata_value(search_tool_detail, "qualityReason"),
             "resultEvaluations": _search_metadata_value(search_tool_detail, "resultEvaluations") or [],
+            "minScore": _search_metadata_value(search_tool_detail, "minScore"),
+            "belowThresholdCount": _search_metadata_value(search_tool_detail, "belowThresholdCount"),
+            "staleRemovedCount": _search_metadata_value(search_tool_detail, "staleRemovedCount"),
+            "visibilityCheck": _search_metadata_value(search_tool_detail, "visibilityCheck"),
             "results": _search_debug_results(results, results_text),
             "noResult": result_count == 0,
             "deterministicFormatting": True,
         }
 
-        if state.use_case == "emotional_support":
+        if search_tool_detail.get("status") == "safety_route":
+            # Retrieval was skipped for safety. Say so instead of "no matching posts".
+            response = _format_safety_route_response(state.safety_metadata)
+        elif search_tool_detail.get("status") == "disabled":
+            # The peer-post kill switch is on: say so plainly, not "no matching posts".
+            response = results_text
+        elif state.use_case == "emotional_support":
             response = _format_emotional_support_response(results_text)
         elif search_tool_detail.get("status") == "failed":
             response = results_text
@@ -334,7 +347,10 @@ async def handle_intent(state: AgentState) -> dict:
             else None
         )
         if semantic_cache_scope:
-            cache_lookup = lookup_cached_response(query=message, scope=semantic_cache_scope)
+            # Embedding and Qdrant calls are blocking; keep them off the event loop.
+            cache_lookup = await asyncio.to_thread(
+                lookup_cached_response, query=message, scope=semantic_cache_scope
+            )
             if cache_lookup.hit and cache_lookup.response:
                 _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
                 return {
@@ -376,8 +392,9 @@ async def handle_intent(state: AgentState) -> dict:
                 }
 
         trusted_started_at = time.perf_counter()
-        trusted_response = trusted_search_with_diagnostics(query=message)
+        trusted_response = await asyncio.to_thread(trusted_search_with_diagnostics, query=message)
         trusted_latency_ms = round((time.perf_counter() - trusted_started_at) * 1000)
+        trusted_unavailable = bool(trusted_response.diagnostics.error_type)
 
         peer_started_at = time.perf_counter()
         peer_results = None
@@ -392,10 +409,16 @@ async def handle_intent(state: AgentState) -> dict:
                 community_id,
                 trace_id=state.trace_id,
                 user_id=state.request.user_id,
+                safety_metadata=_safety_classification(state),
             )
             peer_latency_ms = round((time.perf_counter() - peer_started_at) * 1000)
 
-        response = _format_dual_lane_response(trusted_response.items, peer_results)
+        response = _format_dual_lane_response(
+            trusted_response.items,
+            peer_results,
+            trusted_unavailable=trusted_unavailable,
+            trusted_switched_off=not settings.rag_trusted_knowledge_enabled,
+        )
         peer_detail = (
             _search_tool_timing_detail(peer_results, peer_latency_ms)
             if peer_results is not None
@@ -420,6 +443,7 @@ async def handle_intent(state: AgentState) -> dict:
             and not (isinstance(peer_results, SearchPostsToolResult) and peer_results.items),
             "sourceSeparation": rag_diagnostics["sourceSeparation"],
             "safety": rag_diagnostics["safety"],
+            "trustedUnavailable": trusted_unavailable,
         }
 
         _log_handler_completed(state, intent, "TrustedEducationHandler", started_at)
@@ -460,7 +484,12 @@ async def handle_intent(state: AgentState) -> dict:
         if semantic_cache_scope and trusted_response.items:
             cache_write_reason = "stored"
             try:
-                write_cached_response(query=message, response=response, scope=semantic_cache_scope)
+                await asyncio.to_thread(
+                    write_cached_response,
+                    query=message,
+                    response=response,
+                    scope=semantic_cache_scope,
+                )
             except Exception as exc:
                 logger.warning(
                     "Semantic response cache write failed trace_id=%s error=%s",
@@ -576,6 +605,11 @@ async def handle_intent(state: AgentState) -> dict:
         "steps": state.steps + ["handle_unknown"],
         "tool_usage": state.tool_usage,
     }
+
+
+def _safety_classification(state: AgentState) -> dict[str, Any]:
+    """What the search policy needs to know to refuse a search for safety reasons."""
+    return {**state.safety_metadata, "crisis": state.crisis}
 
 
 def _log_handler_completed(
@@ -710,9 +744,29 @@ def _format_no_search_results_response(
     )
 
 
-def _format_dual_lane_response(trusted_items: list[Any], peer_results: Any) -> str:
+def _format_dual_lane_response(
+    trusted_items: list[Any],
+    peer_results: Any,
+    *,
+    trusted_unavailable: bool = False,
+    trusted_switched_off: bool = False,
+) -> str:
     sections: list[str] = []
-    if trusted_items:
+    if trusted_switched_off:
+        # The educational library is deliberately off. Saying "no approved article" would blame
+        # the content, and "try again in a moment" would promise something that is not coming.
+        sections.append(
+            "General educational information\n"
+            "The educational library is temporarily switched off, so I can't share approved "
+            "information on this topic right now."
+        )
+    elif trusted_unavailable and not trusted_items:
+        sections.append(
+            "General educational information\n"
+            "I could not reach the educational library just now, so I cannot share "
+            "approved information on this topic. Please try again in a moment."
+        )
+    elif trusted_items:
         trusted_lines = []
         for item in trusted_items[:3]:
             source = f" Source: {item.source_name}" if item.source_name else ""
@@ -725,15 +779,19 @@ def _format_dual_lane_response(trusted_items: list[Any], peer_results: Any) -> s
     else:
         sections.append("General educational information\nI do not have an approved educational article for this topic yet.")
 
-    peer_text = _search_text(peer_results)
-    if _has_search_results(peer_text):
-        sections.append(
-            "Related peer discussions\n"
-            "These are community experiences, not medical advice.\n"
-            f"{peer_text}"
-        )
-    else:
-        sections.append("Related peer discussions\nI did not find close peer discussions for this query.")
+    # peer_results is None when the peer lane was not searched (peer posts disabled, or this
+    # answer comes from the education-only cache). Saying "I did not find" would then be untrue,
+    # so the section is left out.
+    if peer_results is not None:
+        peer_text = _search_text(peer_results)
+        if _has_search_results(peer_text):
+            sections.append(
+                "Related peer discussions\n"
+                "These are community experiences, not medical advice.\n"
+                f"{peer_text}"
+            )
+        else:
+            sections.append("Related peer discussions\nI did not find close peer discussions for this query.")
 
     care_items = [
         item
@@ -845,6 +903,8 @@ def _dual_rag_diagnostics(
             "candidateCount": trusted_response.diagnostics.candidate_count,
             "finalCount": trusted_response.diagnostics.final_count,
             "staleOrExpiredCount": trusted_response.diagnostics.stale_or_expired_count,
+            "errorType": trusted_response.diagnostics.error_type,
+            "fallbackReason": trusted_response.diagnostics.fallback_reason,
         },
         "peerRetrieval": {
             "collection": "peerliv_peer_posts",
@@ -1008,10 +1068,12 @@ def _previous_search_post_ids(context) -> list[str]:
     if not context or not context.structured_context or not context.structured_context.search:
         return []
 
+    search = context.structured_context.search
     seen: set[str] = set()
     post_ids: list[str] = []
-    for result in context.structured_context.search.results:
-        post_id = str(result.post_id or "").strip()
+    candidates = [*search.shown_post_ids, *(result.post_id for result in search.results)]
+    for candidate in candidates:
+        post_id = str(candidate or "").strip()
         if not post_id or post_id in seen:
             continue
         seen.add(post_id)

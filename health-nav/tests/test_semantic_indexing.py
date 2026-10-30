@@ -17,6 +17,11 @@ from app.routers.semantic_posts import IndexPostsRequest, index_all_posts
 
 class SemanticIndexingTests(unittest.TestCase):
     def setUp(self) -> None:
+        # Destructive indexing needs a configured service token. Set one here instead of relying on
+        # whatever the machine's .env happens to contain (CI has none).
+        token_patch = patch.object(settings, "service_token", "test-service-token")
+        token_patch.start()
+        self.addCleanup(token_patch.stop)
         self.original_collection = settings.qdrant_posts_collection
         settings.qdrant_posts_collection = "test_collection"
         clear_semantic_search_caches()
@@ -29,13 +34,12 @@ class SemanticIndexingTests(unittest.TestCase):
 
     def test_index_all_pages_until_last_batch(self):
         batches = [
-            [object(), object()],
-            [object()],
+            [_post("1"), _post("2")],
+            [_post("3")],
         ]
 
         async def fetch_indexable_posts(**kwargs):
-            offset = kwargs["offset"]
-            return batches[0] if offset == 0 else batches[1]
+            return batches[0] if kwargs["after_post_id"] == 0 else batches[1]
 
         index_posts = Mock(
             side_effect=[
@@ -50,6 +54,8 @@ class SemanticIndexingTests(unittest.TestCase):
                 side_effect=fetch_indexable_posts,
             ) as fetch_mock,
             patch("app.prototypes.semantic_posts.service.index_posts", index_posts),
+            patch("app.prototypes.semantic_posts.rebuild.finish_rebuild"),
+            patch("app.prototypes.semantic_posts.rebuild.abandon_rebuild"),
         ):
             response = asyncio.run(
                 index_all_posts(
@@ -60,8 +66,9 @@ class SemanticIndexingTests(unittest.TestCase):
 
         self.assertEqual(3, response.total_indexed)
         self.assertEqual(2, response.batches)
+        # The rebuild is swapped in under the configured name, whatever collection it wrote to.
         self.assertEqual("test_collection", response.collection)
-        self.assertEqual([0, 2], [call.kwargs["offset"] for call in fetch_mock.call_args_list])
+        self.assertEqual([0, 2], [call.kwargs["after_post_id"] for call in fetch_mock.call_args_list])
         self.assertEqual(
             [True, False],
             [call.kwargs["recreate_collection"] for call in index_posts.call_args_list],
@@ -69,7 +76,7 @@ class SemanticIndexingTests(unittest.TestCase):
 
     def test_community_scoped_index_does_not_recreate_collection(self):
         async def fetch_indexable_posts(**kwargs):
-            return [object()]
+            return [_post("7")]
 
         index_posts = Mock(return_value={"collection": "test_collection", "indexed": 1})
 
@@ -365,7 +372,10 @@ class SemanticIndexingTests(unittest.TestCase):
             score=0.2,
         )
 
+        # This test is about how a weak, off-topic hit is labelled, so the relevance
+        # floor (which would drop a 0.2 hit before labelling) is switched off here.
         with (
+            patch.object(settings, "semantic_min_score", 0.0),
             patch("app.prototypes.semantic_posts.service.embed_query", return_value=[0.1]),
             patch("app.prototypes.semantic_posts.service.search_posts", return_value=[qdrant_result]),
         ):

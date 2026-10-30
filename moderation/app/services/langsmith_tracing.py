@@ -3,6 +3,8 @@ import os
 from contextlib import nullcontext
 from typing import Any, Callable
 
+from shared.observability_policy import langsmith_enabled_by_policy
+
 try:
     from langsmith import traceable as _langsmith_traceable
     from langsmith.run_helpers import tracing_context as _langsmith_tracing_context
@@ -21,7 +23,9 @@ def _is_truthy(value: str | bool | None) -> bool:
 
 
 def configure_langsmith_environment(settings: Any) -> bool:
-    requested = _is_truthy(getattr(settings, "langsmith_tracing", False))
+    requested = langsmith_enabled_by_policy(
+        _is_truthy(getattr(settings, "langsmith_tracing", False))
+    )
     api_key = getattr(settings, "langsmith_api_key", "")
     enabled = requested and bool(api_key)
 

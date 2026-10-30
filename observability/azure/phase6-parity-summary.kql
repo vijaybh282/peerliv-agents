@@ -1,0 +1,16 @@
+// Phase 6 aggregate parity export. Run separately for each UTC day/window.
+// Export the result as JSON and wrap it in: { "services": [ ...rows ] }
+dependencies
+| where timestamp between (startofday(ago(1d)) .. startofday(now()))
+| where cloud_RoleName startswith "peerliv-"
+| summarize
+    requestCount = dcount(operation_Id),
+    errorCount = dcountif(operation_Id, success == false),
+    p95LatencyMs = percentile(duration, 95),
+    totalTokens = sum(
+        coalesce(tolong(customDimensions["gen_ai.usage.input_tokens"]), 0)
+        + coalesce(tolong(customDimensions["gen_ai.usage.output_tokens"]), 0)
+    )
+    by service = cloud_RoleName
+| project service, requestCount, errorCount, p95LatencyMs, totalTokens
+| order by service asc

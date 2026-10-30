@@ -1,0 +1,27 @@
+{
+  "alerts": [
+    {
+      "name": "PeerLiv AI evaluation failure",
+      "frequencyMinutes": 15,
+      "windowMinutes": 30,
+      "threshold": 0,
+      "operator": "GreaterThan",
+      "severity": 2,
+      "queryPurpose": "Alert when one or more aggregate evaluation runs report failed."
+    },
+    {
+      "name": "PeerLiv AI critical drift",
+      "frequencyMinutes": 60,
+      "windowMinutes": 1560,
+      "threshold": 0,
+      "operator": "GreaterThan",
+      "severity": 1,
+      "queryPurpose": "Alert when the nightly drift report contains one or more critical metrics."
+    }
+  ],
+  "notes": [
+    "Use the matching alert queries in phase3-evaluation-queries.kql.",
+    "Attach the existing PeerLiv Azure Monitor action group before enabling notifications.",
+    "Create separate alert rules in the dev and production Application Insights resources."
+  ]
+}

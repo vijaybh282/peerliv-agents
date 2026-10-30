@@ -31,6 +31,10 @@ def _dimensions_from_classification(classification: ClassificationResult | None)
         dimensions.append("promotional")
     if classification.is_harassment >= 0.5:
         dimensions.append("harassment")
+    if classification.is_sexual >= 0.5:
+        dimensions.append("sexual")
+    if classification.is_violence >= 0.5:
+        dimensions.append("violence")
     if classification.is_medical_advice >= 0.5:
         dimensions.append("medical_advice")
     return dimensions
@@ -56,6 +60,8 @@ def _dangerous_dimension(classification: ClassificationResult) -> bool:
             classification.is_crisis_signal,
             classification.is_misinformation,
             classification.is_harassment,
+            classification.is_sexual,
+            classification.is_violence,
             classification.is_medical_advice,
         )
     )
@@ -93,6 +99,12 @@ async def make_decision(state: ModerationState) -> dict:
     author = _safe_author(state.author_context)
     dimensions = _dimensions_from_classification(classification)
     route = route_for("moderation", "make_decision", fallback_model="gpt-4o-mini")
+
+    if not classification.content_safety_checked:
+        return _manual_review(
+            "Azure Content Safety was unavailable, so the post requires human review.",
+            dimensions,
+        )
 
     if classification.is_safe >= 0.90 and classification.is_community_content >= 0.80:
         return {

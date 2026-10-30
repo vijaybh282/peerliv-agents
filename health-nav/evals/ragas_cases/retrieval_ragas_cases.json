@@ -6,7 +6,7 @@
     "community_id": "diabetes",
     "retrieval_mode": "current_search_static",
     "category": "search_quality",
-    "tags": ["current_search", "grounded_summary"],
+    "tags": ["current_search", "grounded_summary", "foundry_approved"],
     "reference": "Relevant results should discuss meal timing, diet choices, glucose readings, or blood sugar spikes after eating.",
     "answer": "I found some relevant peer discussions for you:\n\n- Meal timing and glucose: People discussed dinner timing and glucose readings after meals (Diabetes)\n- Breakfast swaps: A user compared oats, eggs, and walks after breakfast (Diabetes)\n- Protein snacks: People shared snack routines to reduce post-meal spikes (Diabetes)",
     "contexts": [

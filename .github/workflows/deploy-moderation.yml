@@ -8,6 +8,7 @@ on:
     paths:
       - 'moderation/**'
       - 'shared/**'
+      - 'scripts/configure_dev_azure_observability.sh'
   workflow_dispatch:
 
 env:
@@ -15,6 +16,8 @@ env:
   CONTAINER_APP: ${{ github.ref_name == 'main' && 'peerliv-moderation-prod' || 'peerliv-moderation' }}
   RESOURCE_GROUP: ${{ github.ref_name == 'main' && 'hc-prod-rg' || 'hc-dev-rg' }}
   DEPLOY_ENVIRONMENT: ${{ github.ref_name == 'main' && 'prod' || 'dev' }}
+  MODERATION_MODEL_DEPLOYMENT: gpt-5-mini
+  MODERATION_API_VERSION: 2024-10-21
 
 jobs:
   build-and-deploy:
@@ -65,7 +68,26 @@ jobs:
           az containerapp update \
             --name ${{ env.CONTAINER_APP }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
-            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-moderation:${{ github.sha }}
+            --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-moderation:${{ github.sha }} \
+            --set-env-vars \
+              "AZURE_OPENAI_DEPLOYMENT=${{ env.MODERATION_MODEL_DEPLOYMENT }}" \
+              "AZURE_OPENAI_GPT5_MINI_DEPLOYMENT=${{ env.MODERATION_MODEL_DEPLOYMENT }}" \
+              "AZURE_OPENAI_API_VERSION=${{ env.MODERATION_API_VERSION }}"
+
+      - name: Configure dev Azure observability
+        if: github.ref_name == 'dev'
+        run: bash scripts/configure_dev_azure_observability.sh "${{ env.CONTAINER_APP }}" peerliv-moderation
+
+      - name: Configure dev external ingress
+        if: github.ref_name == 'dev'
+        run: |
+          az containerapp ingress enable \
+            --name "${{ env.CONTAINER_APP }}" \
+            --resource-group "${{ env.RESOURCE_GROUP }}" \
+            --type external \
+            --target-port 8001 \
+            --transport auto \
+            --allow-insecure false
 
       - name: Verify deployment
         run: |

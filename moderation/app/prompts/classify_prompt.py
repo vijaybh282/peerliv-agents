@@ -28,6 +28,8 @@ Return only JSON with this exact shape:
   "is_spam": 0.0,
   "is_promotional": 0.0,
   "is_harassment": 0.0,
+  "is_sexual": 0.0,
+  "is_violence": 0.0,
   "is_medical_advice": 0.0,
   "is_community_content": 0.0
 }

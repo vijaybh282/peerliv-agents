@@ -6,6 +6,7 @@ on:
     paths:
       - 'mcp-server/**'    # only trigger on mcp-server changes
       - 'shared/**'        # shared changes affect both agents
+      - 'scripts/configure_dev_azure_observability.sh'
   workflow_dispatch:
 
 env:
@@ -63,6 +64,10 @@ jobs:
             --name ${{ env.CONTAINER_APP }} \
             --resource-group ${{ env.RESOURCE_GROUP }} \
             --image ${{ env.ACR_NAME }}.azurecr.io/peerliv-mcp-server:${{ github.sha }}
+
+      - name: Configure dev Azure observability
+        if: github.ref_name == 'dev'
+        run: bash scripts/configure_dev_azure_observability.sh "${{ env.CONTAINER_APP }}" peerliv-mcp-server
 
       - name: Verify deployment
         run: |

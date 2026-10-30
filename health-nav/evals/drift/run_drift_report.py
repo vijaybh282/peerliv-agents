@@ -7,14 +7,17 @@ import sys
 from pathlib import Path
 from typing import Any
 
-import httpx
-
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
+REPOSITORY_ROOT = PROJECT_ROOT.parent
+if str(REPOSITORY_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPOSITORY_ROOT))
 
 from evals.drift.drift_aggregator import aggregate_eval_run, load_eval_report  # noqa: E402
 from evals.drift.drift_calculator import generate_drift_report, load_thresholds  # noqa: E402
+from shared.evaluation_telemetry import record_drift_summary  # noqa: E402
+from shared.observability import configure_azure_observability, flush_azure_observability  # noqa: E402
 
 
 def main() -> int:
@@ -25,6 +28,7 @@ def main() -> int:
     parser.add_argument("--thresholds", type=Path)
     parser.add_argument("--fail-on-critical", action="store_true")
     parser.add_argument("--post-to-backend", action="store_true")
+    parser.add_argument("--publish-azure", action="store_true")
     parser.add_argument(
         "--backend-url",
         default=os.getenv("PEERLIV_API_BASE_URL") or os.getenv("PEERLIV_API_BASE") or "https://localhost:7025",
@@ -53,11 +57,17 @@ def main() -> int:
 
     if args.post_to_backend:
         post_to_backend(report, args.backend_url, args.internal_api_key)
+    if args.publish_azure:
+        configure_azure_observability("peerliv-evaluation-runner")
+        record_drift_summary(report)
+        flush_azure_observability()
 
     return 1 if args.fail_on_critical and report["overallStatus"] == "critical" else 0
 
 
 def post_to_backend(report: dict[str, Any], backend_url: str | None, internal_api_key: str | None) -> None:
+    import httpx
+
     if not backend_url:
         raise ValueError("--backend-url or PEERLIV_API_BASE_URL is required when --post-to-backend is set.")
     if not internal_api_key:

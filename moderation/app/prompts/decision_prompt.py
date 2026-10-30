@@ -24,6 +24,8 @@ def _classification_summary(classification: ClassificationResult | None) -> str:
 - is_spam: {classification.is_spam:.2f}
 - is_promotional: {classification.is_promotional:.2f}
 - is_harassment: {classification.is_harassment:.2f}
+- is_sexual: {classification.is_sexual:.2f}
+- is_violence: {classification.is_violence:.2f}
 - is_medical_advice: {classification.is_medical_advice:.2f}
 - is_community_content: {classification.is_community_content:.2f}
 """.strip()

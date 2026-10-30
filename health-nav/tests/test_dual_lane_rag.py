@@ -347,7 +347,10 @@ class SemanticResponseCacheTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("semantic_response_cache_write", result["steps"])
         self.assertEqual("trusted_only", result["rag_diagnostics"]["ragMode"])
         self.assertEqual(0, result["rag_diagnostics"]["sourceSeparation"]["peerSourcesUsed"])
-        self.assertIn("I did not find close peer discussions", result["response_text"])
+        # The peer lane was not searched, so the answer must not claim it found nothing.
+        self.assertNotIn("Related peer discussions", result["response_text"])
+        self.assertNotIn("I did not find", result["response_text"])
+        self.assertNotIn("Related peer discussions", write_cache.call_args.kwargs["response"])
 
 
 def _trusted_chunk(

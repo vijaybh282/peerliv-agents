@@ -10,7 +10,7 @@ from .drift_models import EvalRunMetrics, MetricValue, utc_now_iso
 
 
 DEFAULT_THRESHOLDS_PATH = Path(__file__).resolve().parent / "drift_thresholds.json"
-STATUS_ORDER = {"unknown": 0, "ok": 1, "warning": 2, "critical": 3}
+STATUS_ORDER = {"ok": 0, "unknown": 1, "warning": 2, "critical": 3}
 
 
 def load_thresholds(path: Path = DEFAULT_THRESHOLDS_PATH) -> dict[str, dict[str, Any]]:

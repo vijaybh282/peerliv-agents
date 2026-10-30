@@ -14,6 +14,10 @@ class AgentState(BaseModel):
     response_text: str = ""
     agent_name: str = ""
     effective_message: Optional[str] = None
+    # Set when the member wrote in another script and the workflow runs on an English translation:
+    # the text they actually sent, so safety checks can read it too.
+    original_message: Optional[str] = None
+    source_script: Optional[str] = None
     effective_community_id: Optional[str] = None
     follow_up: bool = False
     follow_up_action: Optional[str] = None

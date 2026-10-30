@@ -29,8 +29,9 @@ docker-compose up --build
 
 ## AI cost rollups
 
-The Admin AI Cost Monitor reads daily rollups from the PeerLiv API table `agent_cost_daily`.
-Populate it by running the LangSmith rollup job from this repo.
+The legacy admin cost page has been retired. Daily rollups can still be stored in
+the PeerLiv API table `agent_cost_daily` while cost reporting moves to Azure Cost
+Management and Azure Monitor.
 
 Required environment variables:
 
@@ -76,4 +77,5 @@ rows:
 python scripts/run_langsmith_cost_rollup.py --from 2026-06-01 --to 2026-06-15 --replace
 ```
 
-After running, open Admin -> AI Cost Monitor and click Refresh.
+The rollup remains available for historical exports and backend reconciliation;
+it is no longer exposed in the PeerLiv admin navigation.

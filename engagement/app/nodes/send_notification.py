@@ -9,7 +9,7 @@ async def send_notifications(state: EngagementState) -> dict:
         return {"notifications_sent": []}
 
     results: list[NotificationResult] = []
-    async with httpx.AsyncClient(timeout=10.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=10.0, verify=settings.internal_api_verify_ssl) as client:
         for notification in state.notifications_sent:
             if notification.error:
                 results.append(notification)

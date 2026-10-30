@@ -10,7 +10,7 @@ from app.services.langsmith_tracing import (
 from app.services.llm import get_llm
 from app.services.token_usage import llm_call_context
 from app.config import settings
-from shared.cost.model_routing import route_for
+from app.services.model_route import health_nav_route
 
 logger = logging.getLogger(__name__)
 
@@ -82,8 +82,7 @@ async def revise_previous_response(
     started_at = time.perf_counter()
     try:
         purpose = "summarization" if mode == "simplify" else "revision"
-        route = route_for(
-            "health-nav",
+        route = health_nav_route(
             "generate_dual_section",
             fallback_model=settings.azure_openai_deployment or "gpt-4o",
         )

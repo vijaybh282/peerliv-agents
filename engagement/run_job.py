@@ -25,7 +25,7 @@ def _counts(result: dict[str, Any]) -> dict[str, int]:
 
 
 async def _acquire_run(trigger_source: str) -> dict[str, Any]:
-    async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=15.0, verify=settings.internal_api_verify_ssl) as client:
         response = await client.post(
             f"{settings.peerliv_api_base}/api/internal/engagement/acquire-run",
             json={"triggerSource": trigger_source},
@@ -49,7 +49,7 @@ async def _complete_run(
     if counts:
         payload.update(counts)
 
-    async with httpx.AsyncClient(timeout=15.0, verify=False) as client:
+    async with httpx.AsyncClient(timeout=15.0, verify=settings.internal_api_verify_ssl) as client:
         response = await client.post(
             f"{settings.peerliv_api_base}/api/internal/engagement/complete-run",
             json=payload,

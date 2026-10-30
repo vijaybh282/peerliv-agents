@@ -1,2 +1,7 @@
 # 4.0.6 has a broken `deepeval test` CLI import; keep CI on the nearest working 4.x release.
 deepeval==4.0.5
+
+# Native Microsoft Foundry dataset evaluations. Keep this pinned because the
+# evaluator result schema is consumed by the Phase 4 adapter.
+azure-ai-evaluation==1.18.3
+azure-identity>=1.17.0

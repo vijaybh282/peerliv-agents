@@ -4,7 +4,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from evals.drift.drift_aggregator import aggregate_eval_run
-from evals.drift.drift_calculator import generate_drift_report
+from evals.drift.drift_calculator import generate_drift_report, worst_status
 from evals.drift import run_drift_report
 
 
@@ -97,6 +97,14 @@ class DriftMonitoringTests(unittest.TestCase):
         self.assertAlmostEqual(0.3, run.metrics["cost_per_request"].value)
         self.assertEqual(40, run.metrics["tokens_per_request"].value)
         self.assertEqual(290, run.metrics["p95_latency_ms"].value)
+
+    def test_category_status_does_not_hide_unknown_metrics_behind_ok(self) -> None:
+        # A category with mostly-missing comparison data (unknown) and one
+        # coincidentally-ok metric must not be rolled up as "ok" overall.
+        self.assertEqual("unknown", worst_status(["ok", "unknown"]))
+        self.assertEqual("warning", worst_status(["ok", "unknown", "warning"]))
+        self.assertEqual("critical", worst_status(["ok", "unknown", "critical"]))
+        self.assertEqual("ok", worst_status(["ok", "ok"]))
 
     def test_drift_post_uses_workflow_backend_env_names(self) -> None:
         with TemporaryDirectory() as temp_dir:

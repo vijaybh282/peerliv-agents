@@ -20,6 +20,9 @@ class SearchConversationContext(BaseModel):
     community_name: Optional[str] = Field(default=None, alias="communityName")
     result_count: int = Field(default=0, alias="resultCount")
     results: list[SearchResultContext] = Field(default_factory=list)
+    # Every post already shown for this search across "show more" turns. `results` keeps only the
+    # latest few for summaries, so this is what stops an older post coming back.
+    shown_post_ids: list[str] = Field(default_factory=list, alias="shownPostIds")
 
 
 class RewriteConversationContext(BaseModel):
