@@ -14,6 +14,7 @@ if str(ROOT) not in sys.path:
 from app.prototypes.semantic_posts.internal_api import fetch_indexable_posts
 from app.prototypes.semantic_posts.rebuild import abandon_rebuild, finish_rebuild, new_versioned_name
 from app.prototypes.semantic_posts.service import index_posts
+from app.prototypes.semantic_posts.target import confirmed, format_target
 from app.config import settings
 
 
@@ -39,6 +40,11 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Do not ask for confirmation before writing (for unattended runs). The target is still printed.",
+    )
     return parser.parse_args()
 
 
@@ -60,6 +66,18 @@ async def main() -> None:
         print("--recreate rebuilds the whole index, so it cannot be combined with --limit or --community-id.", file=sys.stderr)
         raise SystemExit(2)
     target = new_versioned_name(base) if full_rebuild else base
+
+    # Show what this run reads from and writes to before anything happens. A setting that was not exported
+    # falls back to the local .env, so a run meant for production can otherwise quietly use dev values.
+    print(format_target(), file=sys.stderr)
+    if full_rebuild:
+        print(f"  {'will build'.ljust(41)}  {target}, then point '{base}' at it", file=sys.stderr)
+    if not args.dry_run and not confirmed(assume_yes=args.yes, interactive=sys.stdin.isatty()):
+        print(
+            "Nothing was written. Check the target above; run again and type 'yes' to continue, or pass --yes.",
+            file=sys.stderr,
+        )
+        raise SystemExit(2)
 
     trace_id = f"qdrant-index-{uuid.uuid4().hex[:8]}"
     total_indexed = 0
