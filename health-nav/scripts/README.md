@@ -41,6 +41,22 @@ Useful options:
 - `--community-id diabetes` indexes only one community/category.
 - `--recreate` rebuilds the whole index safely: it indexes every post into a new collection named `<QDRANT_POSTS_COLLECTION>_v<timestamp>` and only then points the `<QDRANT_POSTS_COLLECTION>` alias at it, so search keeps working throughout and a failed run changes nothing. The previous version is kept as a rollback and older ones are deleted. The first run after upgrading replaces the old plain collection with the alias, which takes a moment. It cannot be combined with `--limit` or `--community-id`.
 - `--api-base <url>` overrides `PEERLIV_API_BASE` for this run.
+- `--yes` skips the confirmation question (see below).
+
+**It prints its target and asks before it writes.** Every run first prints which environment it is pointed at: `APP_ENV`, the host it reads posts from (`PEERLIV_API_BASE`), the Qdrant host and collection name it writes to, and the embedding deployment, model and dimensions. Only host names and names are shown, never a key or token. A run that writes (anything except `--dry-run`) then waits for you to type `yes`; with no terminal to ask, or without `--yes`, it writes nothing and exits. This exists because a setting you did not export falls back to the local `.env` (which normally holds dev values), so a run meant for production could otherwise read dev posts or write to the dev cluster. **Always do a `--dry-run` first and read the target block.**
+
+The collection name is a setting (`QDRANT_POSTS_COLLECTION`), not code. The embedding deployment, model and dimensions must be the same ones the running service uses for search queries, or search will not find what was indexed.
+
+### Building the production index
+
+Production reads its posts through the production API, so a run from your own machine needs these set in the terminal first (type them yourself; never paste them anywhere else): `PEERLIV_API_BASE` and `PEERLIV_INTERNAL_API_TOKEN` (production), `QDRANT_URL` and `QDRANT_API_KEY` (the production cluster), `QDRANT_POSTS_COLLECTION` (for example `peerliv-prod`), and the `AZURE_OPENAI_*` embedding settings the production service uses. Then:
+
+```powershell
+.\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --dry-run          # read the target block; check the post count
+.\.venv\Scripts\python.exe scripts\index_qdrant_posts.py --recreate        # type yes when the target is right
+```
+
+If a collection with the name `QDRANT_POSTS_COLLECTION` already exists on the cluster (for example one created by hand in the Qdrant console), the first `--recreate` deletes it and puts the alias in its place; the data lives in `<name>_v<timestamp>`. Do not keep anything else in a collection with that name.
 
 ## `backfill_qdrant_posts.py`
 
