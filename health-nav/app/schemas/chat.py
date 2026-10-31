@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import AliasChoices, BaseModel, Field, ConfigDict
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 
 class SearchResultContext(BaseModel):
@@ -23,6 +23,11 @@ class SearchConversationContext(BaseModel):
     # Every post already shown for this search across "show more" turns. `results` keeps only the
     # latest few for summaries, so this is what stops an older post coming back.
     shown_post_ids: list[str] = Field(default_factory=list, alias="shownPostIds")
+
+    @field_validator("shown_post_ids", mode="before")
+    @classmethod
+    def normalize_legacy_null_shown_post_ids(cls, value):
+        return [] if value is None else value
 
 
 class RewriteConversationContext(BaseModel):

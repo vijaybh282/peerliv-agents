@@ -66,7 +66,8 @@ class IndexScriptTests(unittest.TestCase):
             side_effect=lambda posts, **kw: {"indexed": len(posts), "skipped": 0}
         )
         with (
-            patch.object(sys, "argv", ["index_qdrant_posts.py", *argv]),
+            # These runs stand for a deliberate one, so they pass --yes: without it the script writes nothing.
+            patch.object(sys, "argv", ["index_qdrant_posts.py", "--yes", *argv]),
             patch.object(index_qdrant_posts, "fetch_indexable_posts", fetch),
             patch.object(index_qdrant_posts, "index_posts", index),
             patch.object(index_qdrant_posts, "finish_rebuild", return_value={"previous": None, "pruned": [], "replacedPlainCollection": False}) as finish,

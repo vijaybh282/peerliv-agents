@@ -851,7 +851,7 @@ def _safety_route_diagnostics(safety_metadata: dict[str, Any]) -> dict[str, Any]
             "finalCount": 0,
         },
         "peerRetrieval": {
-            "collection": "peerliv_peer_posts",
+            "collection": settings.qdrant_posts_collection,
             "embeddingMs": 0,
             "qdrantMs": 0,
             "candidateCount": 0,
@@ -907,7 +907,7 @@ def _dual_rag_diagnostics(
             "fallbackReason": trusted_response.diagnostics.fallback_reason,
         },
         "peerRetrieval": {
-            "collection": "peerliv_peer_posts",
+            "collection": settings.qdrant_posts_collection,
             "embeddingMs": peer_metadata.get("embeddingMs", 0),
             "qdrantMs": peer_metadata.get("qdrantSearchMs", 0),
             "candidateCount": peer_metadata.get("qdrantLimit", 0),
@@ -972,7 +972,7 @@ def _cached_trusted_rag_diagnostics(cache: dict[str, Any]) -> dict[str, Any]:
             "staleOrExpiredCount": 0,
         },
         "peerRetrieval": {
-            "collection": "peerliv_peer_posts",
+            "collection": settings.qdrant_posts_collection,
             "embeddingMs": 0,
             "qdrantMs": 0,
             "candidateCount": 0,
