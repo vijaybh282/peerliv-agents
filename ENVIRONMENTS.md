@@ -62,7 +62,8 @@ A change creates a new revision (about a minute) and nothing is reloaded in a ru
 | `POST_SYNC_ENABLED`, `LIVE_JUDGE_ENABLED` (health-nav) | `true`, set by the dev deploy | not set (off) | Opt in on prod deliberately. |
 | `APP_ENV` | `dev` | `prod` | Service auth fails closed outside dev/local/test. |
 | `QDRANT_URL`, `QDRANT_API_KEY` | dev cluster | prod cluster (`4b3964bc-…`, Mumbai) | Separate clusters. |
-| `QDRANT_POSTS_COLLECTION` | `peerliv_peer_posts` | `peerliv_posts_semantic_prod` | Production's name for the posts index. health-nav and engagement must agree on it. |
+| `QDRANT_POSTS_COLLECTION` | `peerliv_peer_posts` | `peerliv_posts_prod` | Production's name for the posts index used by health-nav. |
+| `QDRANT_MEMBER_PROFILES_COLLECTION` | `peerliv_member_profiles_dev` | `peerliv_member_profiles_prod` | Engagement member-interest vectors. Profiles are refreshed after member post activity. |
 | `PEERLIV_API_BASE` | dev API | prod API | Each environment talks to its own API. |
 
 Prod values worth knowing (non-secret): Azure OpenAI chat deployment `peerliv-chat`, embedding deployment
@@ -75,9 +76,8 @@ These are not necessarily mistakes, but each should be a decision rather than an
 
 - **moderation:** prod has `PEERLIV_INTERNAL_API_TOKEN` and `MCP_*`; dev has neither, so dev moderation cannot make the
   same calls prod can.
-- **engagement:** prod sets `AZURE_SEARCH_*` (Azure AI Search indexes `peerliv-members-prod` and `peerliv-posts-prod`)
-  and expects Qdrant collections for posts and member profiles (`peerliv_member_profiles_prod`); dev has none of
-  `AZURE_SEARCH_*`. Dev therefore does not exercise prod's retrieval configuration.
+- **engagement:** unanswered posts come from the SQL-backed internal API through MCP. Candidate member profiles are
+  ranked in the environment's `QDRANT_MEMBER_PROFILES_COLLECTION`; Azure AI Search is not part of this path.
 - **health-nav:** `INCREMENTAL_POST_INDEXER_ENABLED=false` still exists on prod; the setting was replaced by
   `POST_SYNC_ENABLED` and is ignored.
 - **dev stores `MCP_SERVICE_TOKEN` (health-nav) as plain text.** It should be a secret.
