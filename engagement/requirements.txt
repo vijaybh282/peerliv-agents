@@ -9,7 +9,7 @@ langchain
 langgraph
 langchain-openai
 langsmith
-azure-search-documents>=11.4.0
 azure-identity>=1.15.0
+qdrant-client>=1.9.0
 openai>=1.30.0
 gunicorn
