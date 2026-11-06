@@ -14,6 +14,11 @@ health-nav:
     provider: azure_openai
     model: gpt-4o-mini
     deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
+  qualifier_check:
+    tier: cheap
+    provider: azure_openai
+    model: gpt-4o-mini
+    deploymentEnv: AZURE_OPENAI_MINI_DEPLOYMENT
   dual_retrieve:
     tier: embedding
     provider: azure_openai
