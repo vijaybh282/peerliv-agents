@@ -14,6 +14,7 @@ from app.services.mode_followups import (
     suggest_tags_follow_up,
     summarize_search_follow_up,
 )
+from app.services.qualifier import covers_qualifier, unmet_message
 from app.services.response_revision import revise_previous_response
 from app.services.rewrite import format_rewrite_response, rewrite_post_for_peerliv
 from app.prototypes.trusted_knowledge.semantic_cache import (
@@ -280,6 +281,8 @@ async def handle_intent(state: AgentState) -> dict:
             "deterministicFormatting": True,
         }
 
+        qualifier_update: dict[str, Any] = {}
+        qualifier_tools: list[str] = []
         if search_tool_detail.get("status") == "safety_route":
             # Retrieval was skipped for safety. Say so instead of "no matching posts".
             response = _format_safety_route_response(state.safety_metadata)
@@ -308,6 +311,18 @@ async def handle_intent(state: AgentState) -> dict:
             elif state.follow_up_action == "search_related":
                 prefix = "I searched for related peer discussions"
 
+            qualifier = _added_detail(state)
+            if qualifier:
+                # A follow-up like "what about for kids?" is searched as "acne ... children". If no post
+                # found is about the added detail, say so rather than present the rest as an answer.
+                covered = await covers_qualifier(qualifier, search_debug["results"])
+                search_debug["qualifier"] = qualifier
+                search_debug["qualifierCovered"] = covered
+                qualifier_update = {"condense": {**state.condense, "qualifierCovered": covered}}
+                qualifier_tools = ["azure_openai:qualifier_check"]
+                if covered is False:
+                    prefix = unmet_message(qualifier)
+
             response = f"{prefix}:\n\n{results_text}"
 
         _log_handler_completed(state, intent, "SearchHandler", started_at)
@@ -332,12 +347,13 @@ async def handle_intent(state: AgentState) -> dict:
                 if state.use_case == "experience_search"
                 else "handle_search_posts"
             ],
-            "tool_usage": state.tool_usage + ["mcp:search_community_posts"],
+            "tool_usage": state.tool_usage + ["mcp:search_community_posts"] + qualifier_tools,
             "step_timings": step_timings,
             "tool_timings": tool_timings,
             "tool_timing_details": state.tool_timing_details + [search_tool_detail],
             "search_debug": search_debug,
             "search_context_refreshed": True,
+            **qualifier_update,
         }
 
     if intent == "health_education":
@@ -1050,6 +1066,14 @@ def _first_post_template_response() -> str:
         "- Keep names, phone numbers, exact locations, and appointment details out of the post.\n"
         "- Ask for peer experiences rather than diagnosis or treatment instructions."
     )
+
+
+def _added_detail(state: AgentState) -> str | None:
+    """The detail a rewritten follow-up added, when the check is on and there is one to look for."""
+    if not settings.qualifier_check_enabled or not state.condensed_message or state.follow_up_action:
+        return None
+    qualifier = state.condense.get("qualifier")
+    return qualifier if isinstance(qualifier, str) and qualifier.strip() else None
 
 
 def _has_search_results(results: Any) -> bool:

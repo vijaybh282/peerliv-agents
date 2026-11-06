@@ -13,7 +13,7 @@ az containerapp update -n peerliv-health-nav -g hc-dev-rg --set-env-vars RAG_PEE
 ```
 
 Use `peerliv-health-nav-prod` and `hc-prod-rg` for production. The dev deploy workflow sets
-`POST_SYNC_ENABLED=true`, `LIVE_JUDGE_ENABLED=true` and `CONDENSE_QUESTION_ENABLED=true` on every dev deploy; no other switch is touched by a deploy, so a change
+`POST_SYNC_ENABLED=true`, `LIVE_JUDGE_ENABLED=true`, `CONDENSE_QUESTION_ENABLED=true` and `QUALIFIER_CHECK_ENABLED=true` on every dev deploy; no other switch is touched by a deploy, so a change
 you make stays until you change it back.
 
 ## Confirming it took effect
@@ -46,6 +46,7 @@ it differs from the default. Every trace also records the values under
 | `LIVE_SAMPLING_ENABLED` | on | Marking a share of real answers for human review (a field on the trace). | No answers are marked for review. Answers and traces are otherwise unchanged. |
 | `LIVE_JUDGE_ENABLED` | off (dev: on) | A model reading each sampled answer and scoring it (one extra model call per sampled answer, after the member has the answer). | Sampled answers are marked but not scored; reviewers read them unfiltered by score. |
 | `CONDENSE_QUESTION_ENABLED` | off (dev: on) | A model rewriting a vague follow-up ("what about for kids?") into a standalone question using the last few exchanges (one small model call, only for follow-ups no rule already handles). | A vague follow-up is searched and classified as written, with only the last-turn memory and the follow-up rules to help. |
+| `QUALIFIER_CHECK_ENABLED` | off (dev: on) | After a follow-up that added a detail ("what about for kids?"), a model checking whether any post found is actually about that detail (one small model call, only for rewritten follow-up searches that found posts). | The posts found are shown with the normal introduction even when none is about the added detail. |
 | `TRACE_VERSION_LOOKUP_ENABLED` | on | Background lookups that record index and knowledge-base versions in traces. | Traces show those two versions as unknown. |
 
 ## Not switchable, on purpose

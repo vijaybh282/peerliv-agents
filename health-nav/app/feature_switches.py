@@ -111,6 +111,11 @@ SWITCHES: tuple[Switch, ...] = (
         "A vague follow-up is searched and classified as written, with only the last-turn memory and the follow-up rules to help.",
     ),
     Switch(
+        "QUALIFIER_CHECK_ENABLED", "qualifier_check_enabled", False,
+        "After a follow-up that added a detail (\"what about for kids?\"), a model checking whether any post found is actually about that detail (one small model call, only for rewritten follow-up searches that found posts).",
+        "The posts found are shown with the normal introduction even when none is about the added detail.",
+    ),
+    Switch(
         "TRACE_VERSION_LOOKUP_ENABLED", "trace_version_lookup_enabled", True,
         "The background lookups that record the index and knowledge-base version in traces.",
         "Traces show those two versions as unknown.",

@@ -49,6 +49,11 @@ class Settings:
     condense_question_enabled: bool = os.getenv("CONDENSE_QUESTION_ENABLED", "false").lower() == "true"
     condense_max_history_turns: int = int(os.getenv("CONDENSE_MAX_HISTORY_TURNS", "4"))
     condense_timeout_seconds: float = float(os.getenv("CONDENSE_TIMEOUT_SECONDS", "6"))
+    # After a follow-up that added a detail ("what about for kids?"), ask one small model call whether
+    # any post found is actually about that detail, and say so when none is instead of presenting the
+    # general results as an answer (app/services/qualifier.py). Off by default: one extra call.
+    qualifier_check_enabled: bool = os.getenv("QUALIFIER_CHECK_ENABLED", "false").lower() == "true"
+    qualifier_check_timeout_seconds: float = float(os.getenv("QUALIFIER_CHECK_TIMEOUT_SECONDS", "5"))
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")
