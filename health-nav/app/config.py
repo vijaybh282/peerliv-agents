@@ -42,6 +42,13 @@ class Settings:
     # Empty means the normal chat deployment. A different (stronger) model than the one that wrote
     # the answers is the better judge; set it here without touching the chat model.
     live_judge_deployment: str = _env("LIVE_JUDGE_DEPLOYMENT", "")
+    # Turn a vague follow-up ("what about for kids?") into a standalone question using the last few
+    # exchanges the API sends, before intent rules and search run (app/services/condense.py). Off by
+    # default: it adds one small model call to follow-ups that no rule already handles. Skipped for
+    # messages that make sense alone, for rule-handled follow-ups, and for any safety route.
+    condense_question_enabled: bool = os.getenv("CONDENSE_QUESTION_ENABLED", "false").lower() == "true"
+    condense_max_history_turns: int = int(os.getenv("CONDENSE_MAX_HISTORY_TURNS", "4"))
+    condense_timeout_seconds: float = float(os.getenv("CONDENSE_TIMEOUT_SECONDS", "6"))
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")

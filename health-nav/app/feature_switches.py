@@ -106,6 +106,11 @@ SWITCHES: tuple[Switch, ...] = (
         "Sampled answers are marked but not scored; reviewers read them unfiltered by score.",
     ),
     Switch(
+        "CONDENSE_QUESTION_ENABLED", "condense_question_enabled", False,
+        "A model rewriting a vague follow-up (\"what about for kids?\") into a standalone question using the last few exchanges (one small model call, only for follow-ups no rule already handles).",
+        "A vague follow-up is searched and classified as written, with only the last-turn memory and the follow-up rules to help.",
+    ),
+    Switch(
         "TRACE_VERSION_LOOKUP_ENABLED", "trace_version_lookup_enabled", True,
         "The background lookups that record the index and knowledge-base version in traces.",
         "Traces show those two versions as unknown.",

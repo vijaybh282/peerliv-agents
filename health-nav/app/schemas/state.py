@@ -43,6 +43,11 @@ class AgentState(BaseModel):
     memory_source: Optional[str] = None
     previous_intent: Optional[str] = None
     previous_trace_id: Optional[str] = None
+    # The standalone version of a vague follow-up, when the condense step rewrote it. Intent rules,
+    # search and the handlers use it in place of the message as written.
+    condensed_message: Optional[str] = None
+    # What the condense step did, for the trace: applied, why it was skipped, how long it took.
+    condense: dict[str, Any] = Field(default_factory=dict)
     follow_up_resolved_from_memory: bool = False
     search_context_refreshed: bool = False
     context_carried_forward: bool = False
