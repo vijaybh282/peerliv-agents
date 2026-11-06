@@ -33,8 +33,8 @@ def history_of(case: dict) -> list[HistoryTurn]:
     return [HistoryTurn(userMessage=turn["user"], assistantResponse=turn.get("assistant")) for turn in case["history"]]
 
 
-def judge(case: dict, rewritten: str) -> list[str]:
-    """What is wrong with ``rewritten`` for this case; empty when it passes."""
+def judge(case: dict, rewritten: str, added: str | None = None) -> list[str]:
+    """What is wrong with ``rewritten`` (and the detail it reports as added) for this case; empty when it passes."""
     text = rewritten.lower()
     problems = [
         f"missing one of {group}"
@@ -42,6 +42,13 @@ def judge(case: dict, rewritten: str) -> list[str]:
         if not any(term in text for term in group)
     ]
     problems += [f"contains {term!r}" for term in case.get("mustNotContain", []) if term in text]
+
+    detail = (added or "").lower()
+    problems += [
+        f"added detail {added!r} is not one of {group}"
+        for group in case.get("expectAdded", [])
+        if not any(term in detail for term in group)
+    ]
     return problems
 
 
@@ -56,8 +63,14 @@ async def run_case(case: dict) -> tuple[bool, str, str]:
         return False, case["message"], f"gate skipped as {skipped!r}, expected a rewrite"
 
     result = await condense_message(case["message"], history)
+    if case.get("expect") == "unchanged":
+        # A new question must be left exactly as written, not reworded.
+        if result.reason == "unchanged":
+            return True, case["message"], "left unchanged"
+        return False, result.text or case["message"], f"should stay unchanged, got {result.reason!r}"
+
     rewritten = result.text or case["message"]
-    problems = judge(case, rewritten)
+    problems = judge(case, rewritten, result.qualifier)
     return not problems, rewritten, "; ".join(problems) or result.reason
 
 
