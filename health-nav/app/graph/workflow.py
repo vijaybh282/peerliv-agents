@@ -5,6 +5,7 @@ from app.schemas.chat import ChatRequest
 from app.schemas.state import AgentState
 from app.nodes.safety import safety_check
 from app.nodes.classify import classify_intent
+from app.nodes.condense import condense_question
 from app.nodes.handlers import handle_intent
 from app.nodes.output_safety import output_safety_check
 from app.services.query_language import prepare_message
@@ -27,7 +28,7 @@ configure_langsmith_environment()
 def route_after_safety(state: AgentState) -> str:
     if state.blocked:
         return "end"
-    return "classify"
+    return "condense"
 
 
 def route_after_classify(state: AgentState) -> str:
@@ -38,6 +39,7 @@ def build_graph():
     graph = StateGraph(AgentState)
 
     graph.add_node("safety_check", safety_check)
+    graph.add_node("condense_question", condense_question)
     graph.add_node("classify_intent", classify_intent)
     graph.add_node("handle_intent", handle_intent)
     graph.add_node("output_safety_check", output_safety_check)
@@ -48,10 +50,12 @@ def build_graph():
         "safety_check",
         route_after_safety,
         {
-            "classify": "classify_intent",
+            "condense": "condense_question",
             "end": END,
         },
     )
+
+    graph.add_edge("condense_question", "classify_intent")
 
     graph.add_conditional_edges(
         "classify_intent",

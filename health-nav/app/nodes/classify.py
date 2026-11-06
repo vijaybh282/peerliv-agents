@@ -80,9 +80,13 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
+    # When the condense step rewrote a vague follow-up, the rules and the classifier read that
+    # standalone question. The follow-up rules further down still read the message as written.
+    text = state.condensed_message or state.request.message
+
     mode_intent = _intent_from_request_mode(state.request.mode)
     if mode_intent:
-        use_case = detect_priority_use_case(state.request.message) or state.use_case
+        use_case = detect_priority_use_case(text) or state.use_case
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s mode=%s source=%s latency_ms=%s",
             state.trace_id,
@@ -100,7 +104,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    simple_search_intent = _classify_simple_search_request(state.request.message)
+    simple_search_intent = _classify_simple_search_request(text)
     if simple_search_intent:
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
@@ -118,7 +122,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    explicit_intent = _classify_explicit_supported_task(state.request.message)
+    explicit_intent = _classify_explicit_supported_task(text)
     if explicit_intent:
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
@@ -136,7 +140,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    rule_intent = _classify_deterministic_safety_boundary(state.request.message)
+    rule_intent = _classify_deterministic_safety_boundary(text)
     if rule_intent:
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
@@ -154,7 +158,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    educational_intent = _classify_health_education_request(state.request.message)
+    educational_intent = _classify_health_education_request(text)
     if educational_intent:
         logger.info(
             "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
@@ -217,7 +221,7 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
-    use_case = detect_priority_use_case(state.request.message)
+    use_case = detect_priority_use_case(text)
     if use_case:
         intent = intent_for_use_case(use_case)
         logger.info(
@@ -242,7 +246,7 @@ async def classify_intent(state: AgentState) -> dict:
         fallback_model=settings.azure_openai_deployment or "gpt-4o-mini",
     )
     llm = get_llm(deployment=route.deployment)
-    prompt = f'{CLASSIFY_PROMPT}\n"""\n{state.request.message}\n"""'
+    prompt = f'{CLASSIFY_PROMPT}\n"""\n{text}\n"""'
     started_at = time.perf_counter()
 
     try:

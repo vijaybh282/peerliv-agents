@@ -77,6 +77,16 @@ class ConversationTurnContext(BaseModel):
     )
 
 
+class HistoryTurn(BaseModel):
+    """One earlier exchange in this conversation, read from the API's transcript store."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    user_message: Optional[str] = Field(default=None, alias="userMessage")
+    assistant_response: Optional[str] = Field(default=None, alias="assistantResponse")
+    intent: Optional[str] = None
+
+
 class ChatRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
@@ -92,3 +102,12 @@ class ChatRequest(BaseModel):
         default=None,
         alias="recentContext",
     )
+    # The last few exchanges, oldest first, loaded by the API from its transcript store. Used only
+    # to turn a vague follow-up into a standalone question (see app/services/condense.py). Absent
+    # or empty when the conversation is new or the API has the feature off.
+    history: list[HistoryTurn] = Field(default_factory=list)
+
+    @field_validator("history", mode="before")
+    @classmethod
+    def normalize_null_history(cls, value):
+        return [] if value is None else value

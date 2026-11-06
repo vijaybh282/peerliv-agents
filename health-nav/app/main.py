@@ -159,6 +159,8 @@ def _memory_metadata(result) -> dict:
 
 def _trace_metadata(result) -> dict:
     metadata = {"versions": build_versions(result), **_memory_metadata(result)}
+    if result.condense:
+        metadata["condense"] = result.condense
     if result.search_debug:
         metadata["searchDebug"] = result.search_debug
     if result.rag_diagnostics:
