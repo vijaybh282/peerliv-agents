@@ -229,6 +229,71 @@ class CondenseNodeTests(unittest.TestCase):
         self.assertIn("condense_safety_escalated", update["steps"])
 
 
+SEARCHED = [HistoryTurn(userMessage="find posts about acne", assistantResponse="Here are posts.", intent="search_posts")]
+
+
+class ContinuedIntentTests(unittest.TestCase):
+    def _condense(self, state: AgentState) -> dict:
+        fake = MagicMock(ainvoke=AsyncMock(return_value=SimpleNamespace(content=_reply("acne treatments for children"))))
+        with patch.object(settings, "condense_question_enabled", True), patch("app.services.llm.get_llm", return_value=fake):
+            return asyncio.run(condense_question(state))
+
+    def test_a_continuing_follow_up_after_a_search_keeps_the_search_intent(self) -> None:
+        update = self._condense(_state("what about for kids?", history=SEARCHED))
+
+        self.assertEqual("search_posts", update["condense"]["continuesIntent"])
+        self.assertEqual("acne treatments for children", update["condense"]["standalone"])
+
+    def test_a_follow_up_after_a_community_question_keeps_that_intent(self) -> None:
+        history = [HistoryTurn(userMessage="which community fits thyroid?", intent="find_community")]
+
+        update = self._condense(_state("and for anxiety?", history=history))
+
+        self.assertEqual("find_community", update["condense"]["continuesIntent"])
+
+    def test_the_last_turn_of_the_conversation_decides(self) -> None:
+        history = [*SEARCHED, HistoryTurn(userMessage="what is hba1c", intent="health_education")]
+
+        update = self._condense(_state("what about for kids?", history=history))
+
+        self.assertNotIn("continuesIntent", update["condense"])
+
+    def test_the_remembered_intent_is_used_when_history_turns_carry_none(self) -> None:
+        state = _state("what about for kids?", history=ACNE, previous_intent="search_posts")
+
+        self.assertEqual("search_posts", self._condense(state)["condense"]["continuesIntent"])
+
+    def test_a_message_that_does_not_open_by_continuing_is_left_to_the_classifier(self) -> None:
+        update = self._condense(_state("did it help with their weight?", history=SEARCHED))
+
+        self.assertTrue(update["condense"]["applied"])
+        self.assertNotIn("continuesIntent", update["condense"])
+
+    def test_the_classifier_keeps_the_intent_and_marks_the_step(self) -> None:
+        state = _state(
+            "what about for kids?",
+            condensed_message="acne treatments for children",
+            condense={"applied": True, "continuesIntent": "search_posts"},
+        )
+
+        update = asyncio.run(classify_intent(state))
+
+        self.assertEqual("search_posts", update["intent"])
+        self.assertIn("classify_intent_continues_previous", update["steps"])
+
+    def test_the_safety_boundary_still_beats_a_continued_intent(self) -> None:
+        state = _state(
+            "and how much of it?",
+            condensed_message="how much metformin should I take, please give the dosage",
+            condense={"applied": True, "continuesIntent": "search_posts"},
+        )
+
+        update = asyncio.run(classify_intent(state))
+
+        self.assertEqual("unknown", update["intent"])
+        self.assertIn("classify_intent_rule_safety_boundary", update["steps"])
+
+
 class ClassifyUsesTheRewriteTests(unittest.TestCase):
     def test_the_rules_read_the_standalone_question(self) -> None:
         state = _state("what about for kids?", condensed_message="find posts about acne in children")

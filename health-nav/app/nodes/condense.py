@@ -4,7 +4,7 @@ import time
 from app.config import settings
 from app.nodes.classify import _intent_from_request_mode
 from app.schemas.state import AgentState
-from app.services.condense import CondenseResult, condense_message
+from app.services.condense import CONTINUABLE_INTENTS, CondenseResult, condense_message, is_continuation
 from app.services.followups import resolve_follow_up
 from app.services.red_flags import find_red_flag, is_crisis
 
@@ -50,7 +50,21 @@ async def condense_question(state: AgentState) -> dict:
         }
     )
     update.update(_safety_of(result.text, state))
+
+    # "What about for kids?" after a post search is another post search, not a new kind of question.
+    # Without this the classifier reads the rewritten question on its own and can call it educational.
+    continued = _continued_intent(state)
+    if continued:
+        update["condense"] = {**update["condense"], "continuesIntent": continued}
     return update
+
+
+def _continued_intent(state: AgentState) -> str | None:
+    if not is_continuation(state.request.message):
+        return None
+    previous = next((turn.intent for turn in reversed(state.request.history) if turn.intent), None)
+    previous = previous or state.previous_intent
+    return previous if previous in CONTINUABLE_INTENTS else None
 
 
 async def _condense(state: AgentState) -> CondenseResult:
