@@ -158,6 +158,27 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
+    # A rewritten follow-up that continues the previous search or community question keeps that
+    # intent. Safety and explicit-task rules above still win; this only stops the educational rule
+    # or the model from re-reading the rewritten question as a new kind of request.
+    continued_intent = state.condense.get("continuesIntent") if state.condensed_message else None
+    if continued_intent:
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            continued_intent,
+            "continues_previous_intent",
+            0,
+        )
+        return {
+            "intent": continued_intent,
+            "use_case": detect_priority_use_case(text) or state.use_case,
+            "steps": state.steps + ["classify_intent_continues_previous"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
     educational_intent = _classify_health_education_request(text)
     if educational_intent:
         logger.info(

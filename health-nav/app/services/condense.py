@@ -77,7 +77,22 @@ class CondenseResult:
         return self.text is not None
 
     def to_dict(self) -> dict[str, Any]:
-        return {"applied": self.applied, "reason": self.reason, "latencyMs": self.latency_ms, **self.extra}
+        data: dict[str, Any] = {"applied": self.applied, "reason": self.reason, "latencyMs": self.latency_ms}
+        if self.text:
+            # The member's own words, like the trace's user message: it makes a surprising answer
+            # explainable from the trace alone.
+            data["standalone"] = self.text
+        return {**data, **self.extra}
+
+
+# Intents where a follow-up that changes the subject ("what about for kids?") is still the same
+# task: another post search, another community question.
+CONTINUABLE_INTENTS = frozenset({"search_posts", "find_community"})
+
+
+def is_continuation(message: str | None) -> bool:
+    """Whether the message opens by continuing the last one ("what about...", "and for...")."""
+    return bool(_CONTINUATION_RE.match(message or ""))
 
 
 def skip_reason(message: str | None, history: list[HistoryTurn]) -> str | None:
