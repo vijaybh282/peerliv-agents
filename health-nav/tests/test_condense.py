@@ -82,6 +82,28 @@ class CondenseMessageTests(unittest.TestCase):
 
         self.assertEqual((None, "unchanged"), (result.text, result.reason))
 
+    def test_a_reworded_new_question_is_left_as_written(self) -> None:
+        for reworded in (
+            "Can you help me find posts about migraines?",
+            "Please find the posts about migraines",
+            "find posts about migraines.",
+        ):
+            with self.subTest(reworded=reworded):
+                result = _run("find posts about migraines", reply=_reply(reworded))
+
+                self.assertEqual((None, "unchanged"), (result.text, result.reason))
+
+    def test_a_rewrite_that_fills_in_something_from_the_history_is_applied(self) -> None:
+        for message, standalone in (
+            ("what about for kids?", "acne treatments for children"),
+            ("is it the same for men?", "is acne with PCOS the same for men"),
+            ("and for anxiety?", "which community fits anxiety"),
+        ):
+            with self.subTest(message=message):
+                result = _run(message, reply=_reply(standalone))
+
+                self.assertEqual((standalone, "applied"), (result.text, result.reason))
+
     def test_a_rewrite_identical_to_the_message_is_not_applied(self) -> None:
         result = _run("what about kids", reply=_reply("What about kids?"))
 

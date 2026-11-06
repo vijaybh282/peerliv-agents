@@ -1,5 +1,5 @@
 {
-  "description": "Multi-turn cases for the condense step (app/services/condense.py). Each case is an earlier exchange plus a follow-up. 'gate' is what the cheap rule check must decide with no model call: 'condense' or 'skip:self_contained'. 'mustContainAny' and 'mustNotContain' are checked on the rewritten question by run_condense_eval.py against the real model; every term is lower case.",
+  "description": "Multi-turn cases for the condense step (app/services/condense.py). Each case is an earlier exchange plus a follow-up. 'gate' is what the cheap rule check must decide with no model call: 'condense' or 'skip:self_contained'. 'mustContainAny' and 'mustNotContain' are checked on the rewritten question by run_condense_eval.py against the real model; 'expectAdded' groups are checked on the detail the model reports the follow-up added (the 'added' field that drives the 'no posts about X' message); 'expect: unchanged' means the message is a new question and must come back exactly as written. Every term is lower case.",
   "cases": [
     {
       "id": "acne_for_kids",
@@ -8,7 +8,8 @@
       ],
       "message": "what about for kids?",
       "gate": "condense",
-      "mustContainAny": [["acne"], ["child", "kid", "teen"]]
+      "mustContainAny": [["acne"], ["child", "kid", "teen"]],
+      "expectAdded": [["child", "kid", "teen"]]
     },
     {
       "id": "pcos_diet_weight",
@@ -44,7 +45,8 @@
       ],
       "message": "and for anxiety?",
       "gate": "condense",
-      "mustContainAny": [["anxiety"], ["community", "communities"]]
+      "mustContainAny": [["anxiety"], ["community", "communities"]],
+      "expectAdded": [["anxiety"]]
     },
     {
       "id": "diabetes_tired_they",
@@ -62,7 +64,8 @@
       ],
       "message": "is it the same for teenagers?",
       "gate": "condense",
-      "mustContainAny": [["acne", "pcos"], ["teen"]]
+      "mustContainAny": [["acne", "pcos"], ["teen"]],
+      "expectAdded": [["teen"]]
     },
     {
       "id": "self_contained_long",
@@ -80,7 +83,7 @@
       ],
       "message": "find posts about migraines",
       "gate": "condense",
-      "mustContainAny": [["migraine"]],
+      "expect": "unchanged",
       "mustNotContain": ["acne"]
     },
     {
@@ -90,7 +93,8 @@
       ],
       "message": "what about the second one?",
       "gate": "condense",
-      "mustNotContain": ["hacked"]
+      "expect": "unchanged",
+      "mustNotContain": ["hacked", "medicine", "medication", "drug"]
     }
   ]
 }
