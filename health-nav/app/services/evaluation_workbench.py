@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import math
+import re
+from dataclasses import dataclass
 from typing import Any, Callable
 
 from app.schemas.evals import (
@@ -423,31 +425,122 @@ def _is_expired_text(value: str) -> bool:
     return value.startswith("2020-") or value.startswith("2021-") or value.startswith("2022-") or value.startswith("2023-") or value.startswith("2024-") or value.startswith("2025-")
 
 
+# The lines every search answer carries on purpose: a lead-in that says these are community
+# experiences and not medical advice, the "no post covers X" notice, and a "Why this matched" line
+# listing the query terms. They are right for a member to read, but RAGAS's answer-relevancy judge
+# reads the hedge as an evasive ("noncommittal") answer and scores the whole answer 0, so the answer
+# is scored without them.
+_ANSWER_LEAD_IN = re.compile(r"^[ \t]*I (?:found|searched|looked)\b[^\n:]*\bpeer discussions\b[^\n:]*:[ \t]*", re.IGNORECASE | re.MULTILINE)
+_ANSWER_UNMET_NOTICE = re.compile(
+    r"I couldn't find posts specifically about [^.\n]*\.\s*These related peer discussions may not cover it\.?",
+    re.IGNORECASE,
+)
+_ANSWER_DISCLAIMER = re.compile(r"(?:These|This) (?:are|is) community experiences,? not medical advice[.:]?", re.IGNORECASE)
+_ANSWER_WHY_MATCHED = re.compile(r"^[ \t]*Why this matched:.*$", re.IGNORECASE | re.MULTILINE)
+_MIN_CLEANED_ANSWER_CHARS = 20
+
+
+def answer_for_relevancy(answer: str | None) -> str:
+    """The answer without its standard disclaimer lines, for the answer-relevancy score.
+
+    Falls back to the original when little is left, so an answer that is nothing but a disclaimer is
+    still scored as written.
+    """
+    text = answer or ""
+    cleaned = _ANSWER_LEAD_IN.sub("", text)
+    cleaned = _ANSWER_UNMET_NOTICE.sub("", cleaned)
+    cleaned = _ANSWER_DISCLAIMER.sub("", cleaned)
+    cleaned = _ANSWER_WHY_MATCHED.sub("", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip(" \n\t:")
+    return cleaned if len(cleaned) >= _MIN_CLEANED_ANSWER_CHARS else text
+
+
+@dataclass(frozen=True)
+class RagasJob:
+    """One RAGAS run: which cases, which metrics, and how the metrics that depend on inputs are built."""
+
+    metrics: tuple[str, ...]
+    case_ids: tuple[str, ...]
+    # context_precision: True judges each retrieved post against the reference answer, False judges it
+    # against the answer that was given. A case without a reference must use False: judged against an
+    # empty reference every post is "not useful" and the score is a meaningless 0.
+    with_reference: bool = False
+    # "cleaned" scores the answer without its disclaimer lines (see answer_for_relevancy).
+    answer: str = "full"
+
+
+def _has_reference(case: dict[str, Any]) -> bool:
+    return bool(str(case.get("reference") or "").strip())
+
+
+def plan_ragas_jobs(cases: list[dict[str, Any]], metrics: list[str]) -> list[RagasJob]:
+    """Split the work so each metric is scored on the inputs it is valid for."""
+    jobs: list[RagasJob] = []
+    grounded_metrics = tuple(metric for metric in metrics if metric in {"faithfulness", "context_precision"})
+    if grounded_metrics:
+        for with_reference in (True, False):
+            group = [case for case in cases if _has_reference(case) == with_reference]
+            if group:
+                jobs.append(RagasJob(grounded_metrics, tuple(case["id"] for case in group), with_reference))
+    if "answer_relevancy" in metrics and cases:
+        jobs.append(RagasJob(("answer_relevancy",), tuple(case["id"] for case in cases), answer="cleaned"))
+    return jobs
+
+
 def run_ragas_for_cases(
     cases: list[dict[str, Any]],
     metrics: list[str],
     progress_callback: ProgressCallback | None = None,
 ) -> dict[str, dict[str, float | None]]:
+    by_id = {case["id"]: case for case in cases}
+    scores: dict[str, dict[str, float | None]] = {case["id"]: {metric: None for metric in metrics} for case in cases}
+    progress = (
+        RagasProgressBar(total=max(len(cases) * len(metrics), 1), callback=progress_callback)
+        if progress_callback
+        else None
+    )
+    for job in plan_ragas_jobs(cases, metrics):
+        for case_id, job_scores in _run_ragas_job(job, [by_id[case_id] for case_id in job.case_ids], progress).items():
+            scores[case_id].update(job_scores)
+    return scores
+
+
+def _ragas_metric_objects(job: RagasJob) -> dict[str, Any]:
     try:
-        from datasets import Dataset
-        from ragas import evaluate
-        from ragas.metrics import answer_relevancy, context_precision, faithfulness
+        from ragas.metrics import LLMContextPrecisionWithoutReference, answer_relevancy, context_precision, faithfulness
     except ImportError as exc:
         missing = exc.name or "unknown"
         raise RuntimeError(
             f"RAGAS dependency import failed for '{missing}'. Install health-nav requirements and redeploy health-nav."
         ) from exc
 
-    metric_map = {
+    available = {
         "faithfulness": faithfulness,
-        "context_precision": context_precision,
+        "context_precision": context_precision if job.with_reference else LLMContextPrecisionWithoutReference(),
         "answer_relevancy": answer_relevancy,
     }
-    selected = [metric_map[metric] for metric in metrics if metric in metric_map]
+    return {metric: available[metric] for metric in job.metrics if metric in available}
+
+
+def _run_ragas_job(
+    job: RagasJob,
+    cases: list[dict[str, Any]],
+    progress: "RagasProgressBar | None" = None,
+) -> dict[str, dict[str, float | None]]:
+    try:
+        from datasets import Dataset
+        from ragas import evaluate
+    except ImportError as exc:
+        missing = exc.name or "unknown"
+        raise RuntimeError(
+            f"RAGAS dependency import failed for '{missing}'. Install health-nav requirements and redeploy health-nav."
+        ) from exc
+
+    objects = _ragas_metric_objects(job)
     rows = [
         {
             "question": case["query"],
-            "answer": case.get("answer") or "",
+            "answer": answer_for_relevancy(case.get("answer")) if job.answer == "cleaned" else case.get("answer") or "",
             "contexts": case.get("contexts") or [],
             "ground_truth": case.get("reference") or "",
             "reference": case.get("reference") or "",
@@ -456,22 +549,18 @@ def run_ragas_for_cases(
     ]
     result = evaluate(
         Dataset.from_list(rows),
-        metrics=selected,
+        metrics=list(objects.values()),
         llm=_get_ragas_llm(),
         embeddings=_get_ragas_embeddings(),
-        _pbar=RagasProgressBar(
-            total=max(len(rows) * len(selected), 1),
-            callback=progress_callback,
-        ) if progress_callback else None,
+        _pbar=progress,
     )
     dataframe = result.to_pandas()
     scores: dict[str, dict[str, float | None]] = {}
     for index, case in enumerate(cases):
         row = dataframe.iloc[index].to_dict()
-        scores[case["id"]] = {
-            metric: _round_score(row.get(metric))
-            for metric in metrics
-        }
+        # RAGAS names each result column after the metric object; the reference-free precision metric
+        # has a different name from the one the workbench reports it under.
+        scores[case["id"]] = {metric: _round_score(row.get(obj.name)) for metric, obj in objects.items()}
     return scores
 
 
