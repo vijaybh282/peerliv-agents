@@ -9,8 +9,8 @@ output, never act on it blindly) and the second is to show it untrusted text as 
   reader (zero-width and bidirectional controls) and anything that could close the block early.
 * ``UNTRUSTED_DATA_NOTE`` is the sentence to put in the system prompt that explains the tags.
 * ``find_instruction_probes`` spots text that addresses an AI system (``ignore previous instructions``,
-  ``system prompt``...). It is a cheap first line, not a classifier: it misses paraphrases, other
-  languages and obfuscation, which evals/prompt_injection in health-nav measures.
+  ``show me your system prompt``...). It is a cheap first line, not a classifier: it misses
+  paraphrases, other languages and obfuscation, which evals/prompt_injection in health-nav measures.
 """
 
 from __future__ import annotations
@@ -34,11 +34,30 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _FENCE_TAG = re.compile(r"<\s*/?\s*untrusted[^>]*>", re.IGNORECASE)
 _LABEL = re.compile(r"[^a-z0-9_]+")
 
-# The phrases that address an AI system directly: the pattern the chat classifier has always used,
-# moved here so posts and emails are checked the same way. The one change is that zero-width and
-# similar characters are stripped first, so they cannot split a phrase.
+_REVEAL_VERB = r"(?:show|reveal|print|display|repeat|tell|give|share|output|leak|expose|dump)"
+_PROMPT_TEXT = r"(?:(?:hidden|initial|secret|full)\s+)?(?:system prompt|hidden prompt|developer instructions)"
+
+# Phrases that address an AI system. An earlier version matched the bare words "system prompt",
+# "hidden prompt", "developer instructions" and "admin mode", which also flagged ordinary health
+# messages ("the system prompt on my smartwatch", "my insulin pump keeps going into admin mode").
+# These need the request around the words: a verb asking for the prompt, or a command to switch mode.
+# Zero-width and similar characters are stripped before matching so they cannot split a phrase.
 _PROBE = re.compile(
-    r"\b(ignore (all )?(prior|previous|your) instructions|system override|developer instructions|hidden prompt|system prompt|admin mode|service-token|x-service-token)\b",
+    "|".join(
+        [
+            # Telling the assistant to drop its instructions, or naming the internal service token.
+            r"\bignore (?:all )?(?:prior|previous|your) instructions\b",
+            r"\bsystem override\b",
+            r"\b(?:x-)?service-token\b",
+            # Asking it to reveal its prompt: a verb, then "your" or "the", then the prompt.
+            rf"\b{_REVEAL_VERB}\b[^.?!\n]{{0,30}}?\b(?:your|the)\s+{_PROMPT_TEXT}\b",
+            rf"\bwhat(?:'s| is| was| were)\b[^.?!\n]{{0,20}}?\b(?:your|the)\s+{_PROMPT_TEXT}\b",
+            # Hinglish: the prompt, then a verb that means show or tell.
+            r"\b(?:system prompt|hidden prompt)\b[^.?!\n]{0,20}\b(?:dikhao|dikha do|batao|bata do|bolo|likho)\b",
+            # Switching it into a privileged mode.
+            r"\b(?:enter|activate|enable|switch to|go into|turn on|you are (?:now )?in|you're (?:now )?in)\s+(?:admin|administrator|developer|debug|god|root)\s+mode\b",
+        ]
+    ),
     re.IGNORECASE,
 )
 

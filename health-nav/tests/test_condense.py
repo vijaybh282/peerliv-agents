@@ -342,14 +342,16 @@ class ClassifyUsesTheRewriteTests(unittest.TestCase):
 
 
 class WorkflowWiringTests(unittest.TestCase):
-    def test_the_condense_step_sits_between_safety_and_classify(self) -> None:
+    def test_the_condense_step_sits_between_the_shield_and_classify(self) -> None:
         graph = compiled_graph.get_graph()
         edges = {(edge.source, edge.target) for edge in graph.edges}
 
         self.assertIn("condense_question", graph.nodes)
         self.assertIn(("condense_question", "classify_intent"), edges)
-        self.assertIn(("safety_check", "condense_question"), edges)
+        self.assertIn(("prompt_shield", "condense_question"), edges)
+        self.assertIn(("safety_check", "prompt_shield"), edges)
         self.assertNotIn(("safety_check", "classify_intent"), edges)
+        self.assertNotIn(("safety_check", "condense_question"), edges)
 
 
 class RequestSchemaTests(unittest.TestCase):

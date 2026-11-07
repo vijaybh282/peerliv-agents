@@ -54,6 +54,15 @@ class Settings:
     # general results as an answer (app/services/qualifier.py). Off by default: one extra call.
     qualifier_check_enabled: bool = os.getenv("QUALIFIER_CHECK_ENABLED", "false").lower() == "true"
     qualifier_check_timeout_seconds: float = float(os.getenv("QUALIFIER_CHECK_TIMEOUT_SECONDS", "5"))
+    # Ask Azure AI Content Safety Prompt Shields whether the member's message is a prompt-injection
+    # attack, before it is rewritten or classified (app/nodes/prompt_shield.py). One call per message.
+    # A flagged message gets the generic reply. If the service is slow, down or not configured the
+    # message carries on, with the phrase rules as the only check. Off by default; needs the endpoint
+    # below, with a key or else the app's managed identity (Cognitive Services User role).
+    prompt_shields_enabled: bool = os.getenv("PROMPT_SHIELDS_ENABLED", "false").lower() == "true"
+    prompt_shields_timeout_seconds: float = float(os.getenv("PROMPT_SHIELDS_TIMEOUT_SECONDS", "3"))
+    azure_content_safety_endpoint: str = _env("AZURE_CONTENT_SAFETY_ENDPOINT", "")
+    azure_content_safety_key: str = _env("AZURE_CONTENT_SAFETY_KEY", "")
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")

@@ -116,6 +116,11 @@ SWITCHES: tuple[Switch, ...] = (
         "The posts found are shown with the normal introduction even when none is about the added detail.",
     ),
     Switch(
+        "PROMPT_SHIELDS_ENABLED", "prompt_shields_enabled", False,
+        "Azure AI Content Safety Prompt Shields reading each member message for prompt-injection attacks (one service call per message, before the rewrite and classify steps).",
+        "Only the phrase rules check messages for prompt injection; paraphrased, role-play and encoded attacks are not caught.",
+    ),
+    Switch(
         "TRACE_VERSION_LOOKUP_ENABLED", "trace_version_lookup_enabled", True,
         "The background lookups that record the index and knowledge-base version in traces.",
         "Traces show those two versions as unknown.",
