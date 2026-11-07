@@ -1,12 +1,19 @@
 import json
+import logging
 import re
 
 from app.config import settings
 from app.prompts.notification_prompt import NOTIFICATION_SYSTEM_PROMPT
 from app.schemas.state import EngagementState, NotificationResult
+from app.services.copy_guard import unsafe_reason
 from app.services.llm import get_llm
 from shared.mcp_client import call_mcp_tool
 from shared.cost.model_routing import route_for
+from shared.prompt_safety import fence, sanitize_untrusted
+
+logger = logging.getLogger(__name__)
+
+FALLBACK_SUBJECT = "Someone in your community needs support"
 
 
 def _strip_leading_greeting(body: str) -> str:
@@ -25,6 +32,59 @@ async def _fetch_recent_titles(user_id: int) -> list[str]:
     return [post["title"] for post in posts]
 
 
+def build_prompt(post, candidate, recent_titles: list[str]) -> str:
+    """The user prompt. Everything a member wrote is fenced as data, never mixed in with the task."""
+    return f"""Unanswered post:
+Community: {post.community_name}
+Title:
+{fence("post_title", post.title, 300)}
+Content:
+{fence("post_content", post.body[:400], 400)}
+Posted by: @{sanitize_untrusted(post.author_handle, 60)}
+Hours without reply: {post.hours_old:.0f}
+
+Recipient:
+Handle: @{sanitize_untrusted(candidate.handle, 60)}
+Their recent posts:
+{fence("recipient_recent_posts", ", ".join(recent_titles) if recent_titles else "no recent posts", 600)}
+
+Write a personalised email notification.
+Return JSON only: {{"subject": "...", "body": "..."}}"""
+
+
+def _fallback(post, candidate, error: str) -> NotificationResult:
+    return NotificationResult(
+        post_id=post.post_id,
+        user_id=candidate.user_id,
+        handle=candidate.handle,
+        subject=FALLBACK_SUBJECT,
+        body=f"A post in the {post.community_name} community has been waiting for a reply.",
+        error=error,
+    )
+
+
+def _result_from_reply(post, candidate, content: str) -> NotificationResult:
+    """The notification from the model's reply, or the fixed template if the copy cannot be sent."""
+    data = json.loads(content.strip())
+    subject = str(data["subject"]).strip()[:500]
+    body = _strip_leading_greeting(str(data["body"]))[:2000].strip()
+
+    reason = unsafe_reason(subject, body)
+    if reason:
+        logger.warning(
+            "Notification copy rejected post_id=%s user_id=%s reason=%s", post.post_id, candidate.user_id, reason
+        )
+        return _fallback(post, candidate, f"unsafe_copy:{reason}")
+
+    return NotificationResult(
+        post_id=post.post_id,
+        user_id=candidate.user_id,
+        handle=candidate.handle,
+        subject=subject,
+        body=body,
+    )
+
+
 async def generate_notifications(state: EngagementState) -> dict:
     if not state.current_post or not state.filtered_candidates:
         return {"notifications_sent": state.notifications_sent}
@@ -41,48 +101,16 @@ async def generate_notifications(state: EngagementState) -> dict:
     for candidate in state.filtered_candidates:
         recent_titles = await _fetch_recent_titles(candidate.user_id)
 
-        prompt = f"""Unanswered post:
-Community: {post.community_name}
-Title: {post.title}
-Content: {post.body[:400]}
-Posted by: @{post.author_handle}
-Hours without reply: {post.hours_old:.0f}
-
-Recipient:
-Handle: @{candidate.handle}
-Their recent posts: {', '.join(recent_titles) if recent_titles else 'no recent posts'}
-
-Write a personalised email notification.
-Return JSON only: {{"subject": "...", "body": "..."}}"""
-
         response = await llm.ainvoke(
             [
                 {"role": "system", "content": NOTIFICATION_SYSTEM_PROMPT},
-                {"role": "user", "content": prompt},
+                {"role": "user", "content": build_prompt(post, candidate, recent_titles)},
             ]
         )
 
         try:
-            data = json.loads(response.content.strip())
-            results.append(
-                NotificationResult(
-                    post_id=post.post_id,
-                    user_id=candidate.user_id,
-                    handle=candidate.handle,
-                    subject=str(data["subject"])[:500],
-                    body=_strip_leading_greeting(str(data["body"]))[:2000],
-                )
-            )
+            results.append(_result_from_reply(post, candidate, response.content))
         except Exception as exc:
-            results.append(
-                NotificationResult(
-                    post_id=post.post_id,
-                    user_id=candidate.user_id,
-                    handle=candidate.handle,
-                    subject="Someone in your community needs support",
-                    body=f"A post in the {post.community_name} community has been waiting for a reply.",
-                    error=str(exc),
-                )
-            )
+            results.append(_fallback(post, candidate, str(exc)))
 
     return {"notifications_sent": results}

@@ -1,5 +1,6 @@
 from app.schemas.state import ModerationState
 from app.policies import build_category_policy_prompt
+from shared.prompt_safety import UNTRUSTED_DATA_NOTE, fence
 
 
 def build_classification_system_prompt() -> str:
@@ -33,7 +34,7 @@ Return only JSON with this exact shape:
   "is_medical_advice": 0.0,
   "is_community_content": 0.0
 }
-""".strip()
+""".strip() + "\n\n" + UNTRUSTED_DATA_NOTE
 
 
 def build_classification_user_prompt(state: ModerationState) -> str:
@@ -46,8 +47,8 @@ Category-specific policy:
 {build_category_policy_prompt(state.community_name)}
 
 Title:
-{title or "(none)"}
+{fence("post_title", title, 300)}
 
 Body:
-{state.body}
+{fence("post_body", state.body)}
 """.strip()

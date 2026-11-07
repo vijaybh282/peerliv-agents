@@ -1,5 +1,6 @@
 from app.schemas.state import AuthorContext, ClassificationResult, ModerationState
 from app.policies import build_category_policy_prompt
+from shared.prompt_safety import UNTRUSTED_DATA_NOTE, fence
 
 
 def _author_summary(author: AuthorContext | None) -> str:
@@ -11,7 +12,7 @@ def _author_summary(author: AuthorContext | None) -> str:
 - is_verified: {author.is_verified}
 - prior_violations: {author.prior_violations}
 - distress_post_count: {author.distress_post_count}
-- recent_post_titles: {author.recent_post_titles}
+- recent_post_titles: {fence("author_recent_titles", "; ".join(author.recent_post_titles), 600)}
 """.strip()
 
 
@@ -60,7 +61,7 @@ Return only JSON:
   "escalation_note": "note for human moderator or null",
   "dimensions_flagged": ["list", "of", "triggered", "dimensions"]
 }
-""".strip()
+""".strip() + "\n\n" + UNTRUSTED_DATA_NOTE
 
 
 def build_decision_user_prompt(state: ModerationState) -> str:
@@ -82,8 +83,8 @@ Author context:
 {_author_summary(state.author_context)}
 
 Title:
-{title or "(none)"}
+{fence("post_title", title, 300)}
 
 Body:
-{state.body}
+{fence("post_body", state.body)}
 """.strip()
