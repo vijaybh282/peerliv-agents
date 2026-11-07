@@ -217,6 +217,18 @@ class CondenseNodeTests(unittest.TestCase):
         self.assertEqual("safety_route", update["condense"]["reason"])
         ainvoke.assert_not_called()
 
+    def test_a_message_flagged_as_an_attack_is_not_handed_to_the_model(self) -> None:
+        update, ainvoke = self._node(_state(injection={"checked": True, "attack": True}))
+
+        self.assertEqual("injection_flagged", update["condense"]["reason"])
+        self.assertNotIn("condensed_message", update)
+        ainvoke.assert_not_called()
+
+    def test_a_message_the_check_cleared_is_rewritten_as_usual(self) -> None:
+        update, _ = self._node(_state(injection={"checked": True, "attack": False}))
+
+        self.assertTrue(update["condense"]["applied"])
+
     def test_an_explicit_mode_keeps_its_intent(self) -> None:
         update, ainvoke = self._node(_state(request={"mode": "search"}))
 

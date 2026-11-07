@@ -71,6 +71,10 @@ async def _condense(state: AgentState) -> CondenseResult:
     # Never spend a call, or reshape the message, on a safety route.
     if state.crisis or state.safety_metadata.get("redFlagCategory"):
         return CondenseResult(reason="safety_route")
+    # A message Prompt Shields flagged as an attack gets the generic reply, so it is not worth a model
+    # call, and the attack text should not be handed to another model.
+    if state.injection.get("attack"):
+        return CondenseResult(reason="injection_flagged")
     # An explicit mode already decides the intent.
     if _intent_from_request_mode(state.request.mode):
         return CondenseResult(reason="mode_set")
