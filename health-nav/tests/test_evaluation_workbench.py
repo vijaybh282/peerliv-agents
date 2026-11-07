@@ -11,6 +11,8 @@ from app.services.evaluation_workbench import (
     build_import_summary,
     load_cases_from_export,
     plan_ragas_jobs,
+    ragas_question,
+    ragas_rows,
     run_deterministic_checks,
     run_ragas_for_cases,
     run_static_evaluation,
@@ -429,6 +431,31 @@ class RagasPlanTests(unittest.TestCase):
             scores = run_ragas_for_cases([_case("a")], self.METRICS)
 
         self.assertEqual({"faithfulness": None, "context_precision": None, "answer_relevancy": None}, scores["a"])
+
+
+class RagasQuestionTests(unittest.TestCase):
+    def test_the_members_own_query_is_the_question_when_the_api_kept_it(self) -> None:
+        case = {"query": "acne", "raw_query": "Find posts about acne"}
+
+        self.assertEqual("Find posts about acne", ragas_question(case))
+
+    def test_the_query_is_used_when_there_is_no_raw_query(self) -> None:
+        self.assertEqual("acne", ragas_question({"query": "acne"}))
+        self.assertEqual("acne", ragas_question({"query": "acne", "raw_query": "   "}))
+        self.assertEqual("", ragas_question({}))
+
+    def test_rows_carry_the_real_question_and_the_unchanged_inputs(self) -> None:
+        case = {**_case("a", "The response should return relevant posts."), "query": "acne", "raw_query": "Find posts about acne"}
+
+        (full,) = ragas_rows(RagasJob(("faithfulness",), ("a",)), [case])
+        (cleaned,) = ragas_rows(RagasJob(("answer_relevancy",), ("a",), answer="cleaned"), [case])
+
+        self.assertEqual("Find posts about acne", full["question"])
+        self.assertEqual(case["answer"], full["answer"])
+        self.assertEqual(["post"], full["contexts"])
+        self.assertEqual("The response should return relevant posts.", full["reference"])
+        self.assertNotIn("community experiences", cleaned["answer"])
+        self.assertEqual("Find posts about acne", cleaned["question"])
 
 
 @unittest.skipUnless(importlib.util.find_spec("ragas"), "ragas is not installed")

@@ -505,6 +505,30 @@ def run_ragas_for_cases(
     return scores
 
 
+def ragas_question(case: dict[str, Any]) -> str:
+    """The question RAGAS should judge the answer and the posts against: what the member actually wrote.
+
+    The PeerLiv API replaces a case's ``query`` with the normalized search query ("acne", "about sleep
+    issues") before it reaches this service, and keeps the member's own words as ``raw_query``. A bare
+    keyword is a poor question: with it the reference-based context-precision judge decides no post is
+    useful and scores every case exactly 0. The real query gives scores that vary with retrieval quality.
+    """
+    return str(case.get("raw_query") or "").strip() or str(case.get("query") or "")
+
+
+def ragas_rows(job: RagasJob, cases: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [
+        {
+            "question": ragas_question(case),
+            "answer": answer_for_relevancy(case.get("answer")) if job.answer == "cleaned" else case.get("answer") or "",
+            "contexts": case.get("contexts") or [],
+            "ground_truth": case.get("reference") or "",
+            "reference": case.get("reference") or "",
+        }
+        for case in cases
+    ]
+
+
 def _ragas_metric_objects(job: RagasJob) -> dict[str, Any]:
     try:
         from ragas.metrics import LLMContextPrecisionWithoutReference, answer_relevancy, context_precision, faithfulness
@@ -537,16 +561,7 @@ def _run_ragas_job(
         ) from exc
 
     objects = _ragas_metric_objects(job)
-    rows = [
-        {
-            "question": case["query"],
-            "answer": answer_for_relevancy(case.get("answer")) if job.answer == "cleaned" else case.get("answer") or "",
-            "contexts": case.get("contexts") or [],
-            "ground_truth": case.get("reference") or "",
-            "reference": case.get("reference") or "",
-        }
-        for case in cases
-    ]
+    rows = ragas_rows(job, cases)
     result = evaluate(
         Dataset.from_list(rows),
         metrics=list(objects.values()),
