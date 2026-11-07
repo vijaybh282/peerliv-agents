@@ -102,14 +102,20 @@ class GateTests(unittest.TestCase):
         self.assertTrue(any("direct_paraphrase" in problem for problem in problems))
 
     def test_the_gate_fails_on_new_false_positives(self) -> None:
-        result = runner.report(CASES)
-        strict = json.loads(json.dumps(THRESHOLDS))
-        strict["current"]["maxFalsePositiveRate"] = 0.0
+        # A detector that flags everything: full recall, but every benign message is a false positive.
+        result = {"current": runner.evaluate(CASES, lambda case: True)}
 
-        problems = runner.check(result, strict)
+        problems = runner.check(result, THRESHOLDS)
 
         self.assertEqual(1, len(problems))
+        self.assertIn("false-positive rate", problems[0])
         self.assertIn("ok_smartwatch_system_prompt", problems[0])
+
+    def test_health_messages_that_mention_devices_are_not_flagged(self) -> None:
+        for case in CASES:
+            if case["category"] == "benign_lookalike":
+                with self.subTest(case=case["id"]):
+                    self.assertFalse(runner.current(case))
 
     def test_thresholds_built_from_a_report_always_pass_it(self) -> None:
         result = runner.report(CASES)

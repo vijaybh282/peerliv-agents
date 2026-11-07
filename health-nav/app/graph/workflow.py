@@ -8,6 +8,7 @@ from app.nodes.classify import classify_intent
 from app.nodes.condense import condense_question
 from app.nodes.handlers import handle_intent
 from app.nodes.output_safety import output_safety_check
+from app.nodes.prompt_shield import prompt_shield
 from app.services.query_language import prepare_message
 from app.services.langsmith_tracing import (
     TraceKind,
@@ -28,7 +29,7 @@ configure_langsmith_environment()
 def route_after_safety(state: AgentState) -> str:
     if state.blocked:
         return "end"
-    return "condense"
+    return "shield"
 
 
 def route_after_classify(state: AgentState) -> str:
@@ -39,6 +40,7 @@ def build_graph():
     graph = StateGraph(AgentState)
 
     graph.add_node("safety_check", safety_check)
+    graph.add_node("prompt_shield", prompt_shield)
     graph.add_node("condense_question", condense_question)
     graph.add_node("classify_intent", classify_intent)
     graph.add_node("handle_intent", handle_intent)
@@ -50,11 +52,12 @@ def build_graph():
         "safety_check",
         route_after_safety,
         {
-            "condense": "condense_question",
+            "shield": "prompt_shield",
             "end": END,
         },
     )
 
+    graph.add_edge("prompt_shield", "condense_question")
     graph.add_edge("condense_question", "classify_intent")
 
     graph.add_conditional_edges(

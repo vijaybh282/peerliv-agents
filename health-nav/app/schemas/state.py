@@ -48,6 +48,9 @@ class AgentState(BaseModel):
     condensed_message: Optional[str] = None
     # What the condense step did, for the trace: applied, why it was skipped, how long it took.
     condense: dict[str, Any] = Field(default_factory=dict)
+    # What the prompt-injection check did, for the trace: checked, whether it flagged the message,
+    # and how long it took. ``attack`` true sends the message to the generic reply.
+    injection: dict[str, Any] = Field(default_factory=dict)
     follow_up_resolved_from_memory: bool = False
     search_context_refreshed: bool = False
     context_carried_forward: bool = False

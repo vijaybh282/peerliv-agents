@@ -81,6 +81,25 @@ async def classify_intent(state: AgentState) -> dict:
             "step_timings": _with_classification_timing(state, classification_started_at),
         }
 
+    # Prompt Shields flagged the message as an attack: no intent, so the member gets the generic
+    # reply. This sits after the crisis and red-flag routes above, which are never held up by it.
+    if state.injection.get("attack"):
+        logger.info(
+            "AI intent classified trace_id=%s user_id=%s intent=%s source=%s latency_ms=%s",
+            state.trace_id,
+            state.request.user_id,
+            "unknown",
+            "prompt_shield",
+            0,
+        )
+        return {
+            "intent": "unknown",
+            "use_case": state.use_case,
+            "steps": state.steps + ["classify_intent_prompt_shield"],
+            "tool_usage": state.tool_usage,
+            "step_timings": _with_classification_timing(state, classification_started_at),
+        }
+
     # When the condense step rewrote a vague follow-up, the rules and the classifier read that
     # standalone question. The follow-up rules further down still read the message as written.
     text = state.condensed_message or state.request.message

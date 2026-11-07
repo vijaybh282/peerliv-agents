@@ -154,6 +154,12 @@ ANSWER_JUDGEMENTS = Counter(
     ("agent", "outcome"),
 )
 
+PROMPT_SHIELD_RESULTS = Counter(
+    "peerliv_prompt_shield_results_total",
+    "Member messages sent to Prompt Shields, by outcome: attack, clean or unavailable.",
+    ("agent", "outcome"),
+)
+
 _FALLBACK_METRICS = [
     AGENT_REQ,
     AGENT_LATENCY,
@@ -169,6 +175,7 @@ _FALLBACK_METRICS = [
     CACHE_LATENCY_SAVED,
     ANSWERS_SAMPLED,
     ANSWER_JUDGEMENTS,
+    PROMPT_SHIELD_RESULTS,
 ]
 
 
@@ -212,6 +219,12 @@ def record_judgement(outcome: Any) -> None:
     """Count one judged answer. The outcome is one of a small fixed set; anything else is ignored."""
     if outcome in {"pass", "review", "fail", "error", "skipped"}:
         ANSWER_JUDGEMENTS.labels(AGENT, str(outcome)).inc()
+
+
+def record_prompt_shield(outcome: Any) -> None:
+    """Count one message sent to Prompt Shields. Anything outside the fixed set is ignored."""
+    if outcome in {"attack", "clean", "unavailable"}:
+        PROMPT_SHIELD_RESULTS.labels(AGENT, str(outcome)).inc()
 
 
 def record_agent_error(latency_ms: int) -> None:

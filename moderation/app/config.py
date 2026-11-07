@@ -28,6 +28,11 @@ class Settings:
     # ── Azure Content Safety ──────────────────────────────────────────────────
     azure_content_safety_endpoint: str = os.getenv("AZURE_CONTENT_SAFETY_ENDPOINT", "")
     azure_content_safety_key:      str = os.getenv("AZURE_CONTENT_SAFETY_KEY", "")
+    # Prompt Shields (same resource as above) reads each post for prompt-injection attacks before it can
+    # be approved. A flagged post goes to a person. If the service cannot answer, a post that would have
+    # been approved goes to a person too (approving is the risky direction). Off by default.
+    prompt_shields_enabled:         bool  = os.getenv("PROMPT_SHIELDS_ENABLED", "false").lower() == "true"
+    prompt_shields_timeout_seconds: float = float(os.getenv("PROMPT_SHIELDS_TIMEOUT_SECONDS", "5"))
 
     # ── LangSmith ─────────────────────────────────────────────────────────────
     langsmith_tracing:  str = os.getenv("LANGSMITH_TRACING", "true")

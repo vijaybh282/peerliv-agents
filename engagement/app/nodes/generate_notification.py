@@ -10,6 +10,7 @@ from app.services.llm import get_llm
 from shared.mcp_client import call_mcp_tool
 from shared.cost.model_routing import route_for
 from shared.prompt_safety import fence, sanitize_untrusted
+from shared.prompt_shields import PromptShieldsClient
 
 logger = logging.getLogger(__name__)
 
@@ -50,6 +51,34 @@ Their recent posts:
 
 Write a personalised email notification.
 Return JSON only: {{"subject": "...", "body": "..."}}"""
+
+
+def _shield_client() -> PromptShieldsClient:
+    return PromptShieldsClient(
+        settings.azure_content_safety_endpoint,
+        settings.azure_content_safety_key,
+        timeout=settings.prompt_shields_timeout_seconds,
+    )
+
+
+async def _flagged_by_prompt_shields(post, candidate, recent_titles: list[str]) -> bool:
+    """Whether Prompt Shields says the post or the recipient's titles try to instruct the model.
+
+    Only a positive answer stops the email: an unavailable or unconfigured service lets it go on as
+    before, because the generated text is checked again before it can be sent.
+    """
+    if not settings.prompt_shields_enabled:
+        return False
+    client = _shield_client()
+    if not client.configured:
+        return False
+
+    result = await client.analyze(None, [f"{post.title}\n{post.body[:400]}", ", ".join(recent_titles)])
+    if not result.available:
+        logger.warning("Prompt Shields unavailable for engagement error=%s", result.error)
+    if result.attack_detected:
+        logger.warning("Notification skipped: prompt injection suspected post_id=%s user_id=%s", post.post_id, candidate.user_id)
+    return result.attack_detected
 
 
 def _fallback(post, candidate, error: str) -> NotificationResult:
@@ -100,6 +129,10 @@ async def generate_notifications(state: EngagementState) -> dict:
 
     for candidate in state.filtered_candidates:
         recent_titles = await _fetch_recent_titles(candidate.user_id)
+
+        if await _flagged_by_prompt_shields(post, candidate, recent_titles):
+            results.append(_fallback(post, candidate, "prompt_injection"))
+            continue
 
         response = await llm.ainvoke(
             [

@@ -22,6 +22,15 @@ class Settings:
     # Set INTERNAL_API_VERIFY_SSL=false only for a local API using a self-signed dev certificate.
     internal_api_verify_ssl: bool = os.getenv("INTERNAL_API_VERIFY_SSL", "true").lower() != "false"
 
+    # Prompt Shields reads the post and the recipient's recent titles for prompt-injection attacks before
+    # the email is written; a flagged post gets the fixed template instead. If the service cannot answer
+    # the email is written as usual (its text is still checked before sending). Off by default; needs
+    # the endpoint, with a key or else the app's managed identity (Cognitive Services User role).
+    prompt_shields_enabled: bool = os.getenv("PROMPT_SHIELDS_ENABLED", "false").lower() == "true"
+    prompt_shields_timeout_seconds: float = float(os.getenv("PROMPT_SHIELDS_TIMEOUT_SECONDS", "5"))
+    azure_content_safety_endpoint: str = os.getenv("AZURE_CONTENT_SAFETY_ENDPOINT", "").strip()
+    azure_content_safety_key: str = os.getenv("AZURE_CONTENT_SAFETY_KEY", "").strip()
+
     azure_openai_endpoint: str = os.getenv("AZURE_OPENAI_ENDPOINT", "")
     azure_openai_api_key: str = os.getenv("AZURE_OPENAI_API_KEY", "")
     azure_openai_deployment: str = os.getenv("AZURE_OPENAI_DEPLOYMENT", "gpt-4o")

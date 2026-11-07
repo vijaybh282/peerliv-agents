@@ -102,6 +102,8 @@ def _build_trace_metadata(result: AgentState | None, judgement: dict[str, Any] |
     if judgement:
         # Third, and small, for the same reason.
         metadata["judge"] = judgement
+    if result.injection:
+        metadata["injection"] = result.injection
     if result.condense:
         metadata["condense"] = result.condense
     if result.step_timings:

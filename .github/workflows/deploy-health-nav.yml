@@ -58,7 +58,7 @@ jobs:
           if [ "${{ github.ref_name }}" = "dev" ]; then
             # Dev keeps its posts index in step with the API (see POST_SYNC_ENABLED in config.py).
             # Prod is not touched here: opt in by setting POST_SYNC_ENABLED on the app itself.
-            SCALE_ARGS="--min-replicas 0 --set-env-vars POST_SYNC_ENABLED=true LIVE_JUDGE_ENABLED=true CONDENSE_QUESTION_ENABLED=true QUALIFIER_CHECK_ENABLED=true"
+            SCALE_ARGS="--min-replicas 0 --set-env-vars POST_SYNC_ENABLED=true LIVE_JUDGE_ENABLED=true CONDENSE_QUESTION_ENABLED=true QUALIFIER_CHECK_ENABLED=true PROMPT_SHIELDS_ENABLED=true"
             az containerapp registry set \
               --name ${{ env.CONTAINER_APP }} \
               --resource-group ${{ env.RESOURCE_GROUP }} \
