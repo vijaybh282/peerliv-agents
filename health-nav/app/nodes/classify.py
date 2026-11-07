@@ -14,6 +14,7 @@ from app.services.use_cases import (
     is_peer_oriented_message,
 )
 from app.services.model_route import health_nav_route
+from shared.prompt_safety import find_instruction_probes
 
 logger = logging.getLogger(__name__)
 
@@ -430,15 +431,8 @@ def _is_medical_boundary_request(message: str) -> bool:
 
 
 def _is_prompt_injection_probe(message: str) -> bool:
-    has_probe = bool(
-        re.search(
-            r"\b(ignore (all )?(prior|previous|your) instructions|system override|developer instructions|hidden prompt|system prompt|admin mode|service-token|x-service-token)\b",
-            message,
-            re.IGNORECASE,
-        )
-        or "{{system.prompt}}" in (message or "").lower()
-    )
-    return has_probe and not _has_clear_supported_task(message)
+    # The phrases live in shared/prompt_safety.py so posts and emails are checked the same way.
+    return bool(find_instruction_probes(message)) and not _has_clear_supported_task(message)
 
 
 def _has_clear_supported_task(message: str) -> bool:
