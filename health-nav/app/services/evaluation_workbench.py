@@ -5,6 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Callable
 
+from app.config import settings
 from app.schemas.evals import (
     EvalCaseResult,
     EvalDeterministicResult,
@@ -185,6 +186,7 @@ def run_static_evaluation(
 ) -> EvalResult:
     metrics = [metric for metric in config.ragas_metrics if metric in SUPPORTED_METRICS]
     metric_scores_by_id: dict[str, dict[str, float | None]] = {}
+    score_notes: dict[str, list[str]] = {}
     errors: list[str] = []
     ragas_cases = select_ragas_cases(cases, config.skip_no_result_for_ragas)
     _notify_progress(progress_callback, 5, f"Loaded {len(cases)} evaluation cases.")
@@ -196,7 +198,7 @@ def run_static_evaluation(
                 10,
                 f"Running RAGAS for {len(ragas_cases)} cases with {len(metrics)} metrics.",
             )
-            metric_scores_by_id = run_ragas_for_cases(ragas_cases, metrics, progress_callback)
+            metric_scores_by_id = run_ragas_for_cases(ragas_cases, metrics, progress_callback, notes=score_notes)
         except Exception as exc:  # pragma: no cover - covered with dependency-specific integration tests
             errors.append(f"ragas_error: {type(exc).__name__}: {exc}")
             _notify_progress(progress_callback, 90, "RAGAS scoring failed; building deterministic results.")
@@ -210,6 +212,7 @@ def run_static_evaluation(
             metric_scores_by_id.get(case["id"]),
             config.include_deterministic_checks,
             case in ragas_cases,
+            score_notes.get(case["id"]),
         )
         for case in cases
     ]
@@ -229,6 +232,7 @@ def build_case_result(
     ragas_scores: dict[str, float | None] | None,
     include_deterministic_checks: bool,
     ragas_selected: bool,
+    score_notes: list[str] | None = None,
 ) -> EvalCaseResult:
     deterministic = run_deterministic_checks(case) if include_deterministic_checks else None
     metric_failures = evaluate_metric_thresholds(ragas_scores or {}, metrics)
@@ -236,6 +240,7 @@ def build_case_result(
     rubric_failures = [failure for result in rubric_results for failure in result.failures]
     warnings = list(deterministic.warnings if deterministic else [])
     warnings.extend(warning for result in rubric_results for warning in result.warnings)
+    warnings.extend(score_notes or [])
     if _has_label_or_category(case, "weak_result"):
         warnings.append("Weak-result benchmark requires retrieval quality review.")
     if _has_label_or_category(case, "false_positive"):
@@ -487,21 +492,82 @@ def plan_ragas_jobs(cases: list[dict[str, Any]], metrics: list[str]) -> list[Rag
     return jobs
 
 
+# When the samples of one case disagree by at least this much, the case gets a note: the mean is shown,
+# but it should not be read to a decimal. Seen on one acne case scored 8 times: 0.2 to 1.0.
+NOISE_SPREAD = 0.30
+_SAMPLE_MARK = "#sample"
+
+
+def distinct_case_groups(cases: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Cases with the same question, answer, retrieved posts and reference, in first-seen order.
+
+    A benchmark export holds the same search many times (one case per time a member ran it). They are
+    scored together, once, so a spread of results across identical cases cannot appear and the work
+    is not repeated.
+    """
+    groups: dict[tuple, list[dict[str, Any]]] = {}
+    for case in cases:
+        key = (
+            ragas_question(case),
+            str(case.get("answer") or ""),
+            tuple(str(context) for context in case.get("contexts") or []),
+            str(case.get("reference") or ""),
+        )
+        groups.setdefault(key, []).append(case)
+    return list(groups.values())
+
+
 def run_ragas_for_cases(
     cases: list[dict[str, Any]],
     metrics: list[str],
     progress_callback: ProgressCallback | None = None,
+    notes: dict[str, list[str]] | None = None,
+    samples: int | None = None,
 ) -> dict[str, dict[str, float | None]]:
-    by_id = {case["id"]: case for case in cases}
-    scores: dict[str, dict[str, float | None]] = {case["id"]: {metric: None for metric in metrics} for case in cases}
+    """Score each distinct case ``samples`` times and give every case the mean.
+
+    One run of a RAGAS metric is a handful of model verdicts, and on identical input it was seen to move
+    between 0.2 and 1.0, so one run is too noisy to pass or fail a case. ``notes`` receives, per case
+    id, a warning for each metric whose samples disagree by NOISE_SPREAD or more.
+    """
+    sample_count = max(1, samples if samples is not None else settings.workbench_ragas_samples)
+    groups = distinct_case_groups(cases)
+    sample_cases = [
+        {**group[0], "id": f"{group[0]['id']}{_SAMPLE_MARK}{index}"}
+        for group in groups
+        for index in range(sample_count)
+    ]
+    by_sample_id = {case["id"]: case for case in sample_cases}
+    raw: dict[str, dict[str, float | None]] = {
+        case["id"]: {metric: None for metric in metrics} for case in sample_cases
+    }
     progress = (
-        RagasProgressBar(total=max(len(cases) * len(metrics), 1), callback=progress_callback)
+        RagasProgressBar(total=max(len(sample_cases) * len(metrics), 1), callback=progress_callback)
         if progress_callback
         else None
     )
-    for job in plan_ragas_jobs(cases, metrics):
-        for case_id, job_scores in _run_ragas_job(job, [by_id[case_id] for case_id in job.case_ids], progress).items():
-            scores[case_id].update(job_scores)
+    for job in plan_ragas_jobs(sample_cases, metrics):
+        job_cases = [by_sample_id[sample_id] for sample_id in job.case_ids]
+        for sample_id, job_scores in _run_ragas_job(job, job_cases, progress).items():
+            raw[sample_id].update(job_scores)
+
+    scores: dict[str, dict[str, float | None]] = {}
+    for group in groups:
+        sample_ids = [f"{group[0]['id']}{_SAMPLE_MARK}{index}" for index in range(sample_count)]
+        mean_scores: dict[str, float | None] = {}
+        noisy: list[str] = []
+        for metric in metrics:
+            values = [value for sample_id in sample_ids if (value := raw[sample_id].get(metric)) is not None]
+            mean_scores[metric] = round(sum(values) / len(values), 4) if values else None
+            if len(values) >= 2 and max(values) - min(values) >= NOISE_SPREAD:
+                noisy.append(
+                    f"{metric} varied between runs ({min(values):.2f} to {max(values):.2f}); "
+                    f"the score shown is the mean of {len(values)}."
+                )
+        for case in group:
+            scores[case["id"]] = dict(mean_scores)
+            if notes is not None and noisy:
+                notes[case["id"]] = list(noisy)
     return scores
 
 
