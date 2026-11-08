@@ -2,6 +2,7 @@ import importlib.util
 import unittest
 from unittest.mock import patch
 
+from app.config import settings
 from app.schemas.evals import EvalRunStaticRequest
 from app.services.evaluation_workbench import (
     RagasJob,
@@ -370,6 +371,12 @@ def _case(case_id: str, reference: str | None = None) -> dict:
 class RagasPlanTests(unittest.TestCase):
     METRICS = ["faithfulness", "context_precision", "answer_relevancy"]
 
+    def setUp(self) -> None:
+        # These tests are about the RAGAS path, so they ask for RAGAS's context_precision explicitly.
+        patcher = patch.object(settings, "workbench_precision_judge", "ragas")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_a_case_without_a_reference_never_uses_the_reference_based_precision(self) -> None:
         jobs = plan_ragas_jobs([_case("a")], self.METRICS)
 
@@ -484,6 +491,11 @@ class DistinctCaseTests(unittest.TestCase):
 class SampledScoringTests(unittest.TestCase):
     METRICS = ["faithfulness", "context_precision", "answer_relevancy"]
 
+    def setUp(self) -> None:
+        patcher = patch.object(settings, "workbench_precision_judge", "ragas")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def _run(self, cases, table, *, samples=3, notes=None, seen=None):
         with patch("app.services.evaluation_workbench._run_ragas_job", side_effect=_scripted_job(table, seen)):
             return run_ragas_for_cases(cases, self.METRICS, notes=notes, samples=samples)
@@ -565,12 +577,123 @@ class SampledScoringTests(unittest.TestCase):
         table = {"a1": self._flat([0.9, 0.9], [0.7, 0.7], [0.5, 0.5])}
         seen: list = []
 
-        with patch("app.services.evaluation_workbench.settings") as settings:
-            settings.workbench_ragas_samples = 2
+        with patch.object(settings, "workbench_ragas_samples", 2):
             with patch("app.services.evaluation_workbench._run_ragas_job", side_effect=_scripted_job(table, seen)):
                 run_ragas_for_cases([_search_case("a1")], self.METRICS)
 
         self.assertEqual({"a1#sample0", "a1#sample1"}, {sample_id for _, ids in seen for sample_id in ids})
+
+
+class TopicalPrecisionInTheWorkbenchTests(unittest.TestCase):
+    """context_precision is the topical judge's share of on-topic posts, not a RAGAS score."""
+
+    METRICS = ["faithfulness", "context_precision", "answer_relevancy"]
+    JUDGE = "app.services.evaluation_workbench.judge_posts"
+
+    def _run(self, cases, verdicts_for, *, metrics=None, notes=None, ragas_table=None):
+        """Run with the judge scripted by ``verdicts_for(query, posts)`` and RAGAS scripted by ``ragas_table``."""
+        judged: list = []
+        ragas_seen: list = []
+
+        async def fake_judge(query, posts, **_):
+            judged.append((query, list(posts)))
+            return verdicts_for(query, posts)
+
+        table = ragas_table or {}
+
+        def fake_job(job, job_cases, progress=None):
+            ragas_seen.append(job)
+            out = {}
+            for case in job_cases:
+                base = case["id"].rpartition("#sample")[0]
+                out[case["id"]] = {metric: table.get(base, {}).get(metric, 0.8) for metric in job.metrics}
+            return out
+
+        with patch(self.JUDGE, side_effect=fake_judge), patch(
+            "app.services.evaluation_workbench._run_ragas_job", side_effect=fake_job
+        ):
+            scores = run_ragas_for_cases(cases, metrics or self.METRICS, notes=notes, samples=3)
+        return scores, judged, ragas_seen
+
+    def test_ragas_never_sees_context_precision_by_default(self) -> None:
+        _, _, ragas_seen = self._run([_search_case("a")], lambda q, p: [True, True])
+
+        self.assertTrue(ragas_seen)
+        self.assertTrue(all("context_precision" not in job.metrics for job in ragas_seen))
+
+    def test_the_score_is_the_share_of_on_topic_posts(self) -> None:
+        scores, _, _ = self._run([_search_case("a")], lambda q, p: [True, False])
+
+        self.assertEqual(0.5, scores["a"]["context_precision"])
+        self.assertEqual(0.8, scores["a"]["faithfulness"])
+        self.assertEqual(["faithfulness", "context_precision", "answer_relevancy"], list(scores["a"]))
+
+    def test_the_judge_gets_the_members_real_question_and_the_posts(self) -> None:
+        case = {**_search_case("a"), "query": "acne", "raw_query": "Find posts about acne"}
+
+        _, judged, _ = self._run([case], lambda q, p: [True, True])
+
+        self.assertEqual([("Find posts about acne", ["post one", "post two"])], judged)
+
+    def test_identical_cases_are_judged_once_and_not_sampled(self) -> None:
+        cases = [_search_case("a1"), _search_case("a2"), _search_case("b", "find posts about sleep")]
+
+        scores, judged, _ = self._run(cases, lambda q, p: [True, False])
+
+        self.assertEqual(2, len(judged))
+        self.assertEqual(scores["a1"], scores["a2"])
+
+    def test_a_low_score_names_the_off_topic_posts(self) -> None:
+        case = _search_case(
+            "a", "find posts about sleep issues",
+            contexts=("Sleep tips: I use a routine", "Thyroid fatigue: so tired", "Diabetes burnout: done", "Meds: side effects"),
+        )
+
+        self._run([case], lambda q, p: [True, False, False, False], notes=(notes := {}))
+
+        (note,) = notes["a"]
+        self.assertIn("3 of 4", note)
+        self.assertIn("Thyroid fatigue", note)
+        self.assertIn("Diabetes burnout", note)
+        self.assertIn("Meds", note)
+        self.assertNotIn("Sleep tips", note)
+
+    def test_more_than_three_off_topic_posts_are_summarised(self) -> None:
+        case = _search_case("a", contexts=tuple(f"Off {n}: x" for n in range(5)))
+
+        self._run([case], lambda q, p: [False] * 5, notes=(notes := {}))
+
+        self.assertIn("and 2 more", notes["a"][0])
+
+    def test_a_good_score_adds_no_note(self) -> None:
+        self._run([_search_case("a")], lambda q, p: [True, True], notes=(notes := {}))
+
+        self.assertEqual({}, notes)
+
+    def test_posts_without_a_verdict_leave_the_metric_unscored_not_zero(self) -> None:
+        scores, _, _ = self._run([_search_case("a")], lambda q, p: [None, None], notes=(notes := {}))
+
+        self.assertIsNone(scores["a"]["context_precision"])
+        self.assertEqual({}, notes)
+
+    def test_asking_only_for_precision_runs_no_ragas_job(self) -> None:
+        scores, judged, ragas_seen = self._run([_search_case("a")], lambda q, p: [True, True], metrics=["context_precision"])
+
+        self.assertEqual({"a": {"context_precision": 1.0}}, scores)
+        self.assertEqual([], ragas_seen)
+        self.assertEqual(1, len(judged))
+
+    def test_not_asking_for_precision_never_calls_the_judge(self) -> None:
+        _, judged, _ = self._run([_search_case("a")], lambda q, p: [True], metrics=["faithfulness"])
+
+        self.assertEqual([], judged)
+
+    def test_the_ragas_setting_restores_the_old_scoring(self) -> None:
+        with patch.object(settings, "workbench_precision_judge", "ragas"):
+            _, judged, ragas_seen = self._run([_search_case("a")], lambda q, p: [True, True])
+
+        self.assertEqual([], judged)
+        self.assertTrue(any("context_precision" in job.metrics for job in ragas_seen))
 
 
 class SampleNotesReachTheResultTests(unittest.TestCase):
