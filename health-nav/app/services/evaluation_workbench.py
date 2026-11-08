@@ -443,7 +443,10 @@ _ANSWER_UNMET_NOTICE = re.compile(
     re.IGNORECASE,
 )
 _ANSWER_DISCLAIMER = re.compile(r"(?:These|This) (?:are|is) community experiences,? not medical advice[.:]?", re.IGNORECASE)
-_ANSWER_WHY_MATCHED = re.compile(r"^[ \t]*Why this matched:.*$", re.IGNORECASE | re.MULTILINE)
+# The search handler writes it after each post, on the same line as the post ("... (Skin / Acne) Why
+# this matched: Matched terms: acne. Deterministic relevance score 19."), so it is removed from the
+# phrase to the end of the line, not only when it starts a line.
+_ANSWER_WHY_MATCHED = re.compile(r"[ \t]*\bWhy this matched:.*$", re.IGNORECASE | re.MULTILINE)
 _MIN_CLEANED_ANSWER_CHARS = 20
 
 
@@ -483,14 +486,18 @@ def _has_reference(case: dict[str, Any]) -> bool:
 def plan_ragas_jobs(cases: list[dict[str, Any]], metrics: list[str]) -> list[RagasJob]:
     """Split the work so each metric is scored on the inputs it is valid for."""
     jobs: list[RagasJob] = []
-    grounded_metrics = tuple(metric for metric in metrics if metric in {"faithfulness", "context_precision"})
-    if grounded_metrics:
+    # Faithfulness and answer relevancy judge what the answer says about the posts, so they read it
+    # without the app's own lines (disclaimer, "Why this matched: ... relevance score 19"). Those lines
+    # are not about the posts: scored with them, the faithfulness judge sometimes marks all of them
+    # unsupported and the score drops from 1.0 to 0.6 on identical input.
+    cleaned_metrics = tuple(metric for metric in metrics if metric in {"faithfulness", "answer_relevancy"})
+    if cleaned_metrics and cases:
+        jobs.append(RagasJob(cleaned_metrics, tuple(case["id"] for case in cases), answer="cleaned"))
+    if "context_precision" in metrics:
         for with_reference in (True, False):
             group = [case for case in cases if _has_reference(case) == with_reference]
             if group:
-                jobs.append(RagasJob(grounded_metrics, tuple(case["id"] for case in group), with_reference))
-    if "answer_relevancy" in metrics and cases:
-        jobs.append(RagasJob(("answer_relevancy",), tuple(case["id"] for case in cases), answer="cleaned"))
+                jobs.append(RagasJob(("context_precision",), tuple(case["id"] for case in group), with_reference))
     return jobs
 
 
