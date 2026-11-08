@@ -63,6 +63,11 @@ class Settings:
     prompt_shields_timeout_seconds: float = float(os.getenv("PROMPT_SHIELDS_TIMEOUT_SECONDS", "3"))
     azure_content_safety_endpoint: str = _env("AZURE_CONTENT_SAFETY_ENDPOINT", "")
     azure_content_safety_key: str = _env("AZURE_CONTENT_SAFETY_KEY", "")
+    # The AI Evaluation Workbench scores each distinct case this many times and shows the mean. One run
+    # of a RAGAS metric is one model verdict per post, and on identical input it was seen to move
+    # between 0.2 and 1.0, so a single run is too noisy to pass or fail a case on. Cost is this many
+    # RAGAS runs per distinct case (identical cases are scored once). 1 turns averaging off.
+    workbench_ragas_samples: int = max(1, int(os.getenv("WORKBENCH_RAGAS_SAMPLES", "3")))
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")

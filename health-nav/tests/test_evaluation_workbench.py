@@ -8,7 +8,9 @@ from app.services.evaluation_workbench import (
     RagasProgressBar,
     _ragas_metric_objects,
     answer_for_relevancy,
+    build_case_result,
     build_import_summary,
+    distinct_case_groups,
     load_cases_from_export,
     plan_ragas_jobs,
     ragas_question,
@@ -195,7 +197,7 @@ class EvaluationWorkbenchTests(unittest.TestCase):
         )
         progress: list[tuple[int, str]] = []
 
-        def fake_ragas(_cases, _metrics, progress_callback=None):
+        def fake_ragas(_cases, _metrics, progress_callback=None, notes=None):
             if progress_callback:
                 progress_callback(50, "RAGAS scoring 1/2 metric jobs complete.")
             return {"case-1": {"faithfulness": 0.9, "context_precision": 0.8}}
@@ -431,6 +433,174 @@ class RagasPlanTests(unittest.TestCase):
             scores = run_ragas_for_cases([_case("a")], self.METRICS)
 
         self.assertEqual({"faithfulness": None, "context_precision": None, "answer_relevancy": None}, scores["a"])
+
+
+def _scripted_job(table: dict[str, dict[str, list[float | None]]], seen: list | None = None):
+    """A stand-in for _run_ragas_job that returns scripted per-sample scores for each (case, metric)."""
+
+    def fake(job, job_cases, progress=None):
+        if seen is not None:
+            seen.append((job, [case["id"] for case in job_cases]))
+        out = {}
+        for case in job_cases:
+            base, _, index = case["id"].rpartition("#sample")
+            out[case["id"]] = {metric: table[base][metric][int(index)] for metric in job.metrics}
+        return out
+
+    return fake
+
+
+def _search_case(case_id: str, query: str = "find posts about acne", contexts=("post one", "post two")) -> dict:
+    return {"id": case_id, "query": query, "answer": SEARCH_ANSWER, "contexts": list(contexts), "reference": ""}
+
+
+class DistinctCaseTests(unittest.TestCase):
+    def test_identical_cases_are_grouped_in_first_seen_order(self) -> None:
+        cases = [_search_case("a1"), _search_case("b", "find posts about sleep"), _search_case("a2"), _search_case("a3")]
+
+        groups = distinct_case_groups(cases)
+
+        self.assertEqual([["a1", "a2", "a3"], ["b"]], [[case["id"] for case in group] for group in groups])
+
+    def test_a_different_input_is_a_different_case(self) -> None:
+        base = _search_case("x")
+        variants = [
+            {**base, "id": "q", "query": "find posts about sleep"},
+            {**base, "id": "answer", "answer": "A different answer."},
+            {**base, "id": "contexts", "contexts": ["post one"]},
+            {**base, "id": "reference", "reference": "The response should list posts."},
+            {**base, "id": "raw", "raw_query": "Search posts about acne."},
+        ]
+
+        self.assertEqual(len(variants) + 1, len(distinct_case_groups([base, *variants])))
+
+    def test_the_members_real_query_decides_sameness_not_the_normalized_keyword(self) -> None:
+        one = {**_search_case("a"), "query": "acne", "raw_query": "Find posts about acne"}
+        two = {**_search_case("b"), "query": "acne", "raw_query": "Search posts about acne."}
+
+        self.assertEqual(2, len(distinct_case_groups([one, two])))
+
+
+class SampledScoringTests(unittest.TestCase):
+    METRICS = ["faithfulness", "context_precision", "answer_relevancy"]
+
+    def _run(self, cases, table, *, samples=3, notes=None, seen=None):
+        with patch("app.services.evaluation_workbench._run_ragas_job", side_effect=_scripted_job(table, seen)):
+            return run_ragas_for_cases(cases, self.METRICS, notes=notes, samples=samples)
+
+    @staticmethod
+    def _flat(a, p, r):
+        return {"faithfulness": a, "context_precision": p, "answer_relevancy": r}
+
+    def test_identical_cases_are_scored_once_and_share_the_result(self) -> None:
+        cases = [_search_case("a1"), _search_case("a2"), _search_case("a3"), _search_case("b", "find posts about sleep")]
+        table = {
+            "a1": self._flat([0.9] * 3, [0.6, 0.7, 0.8], [0.5] * 3),
+            "b": self._flat([0.8] * 3, [0.2] * 3, [0.4] * 3),
+        }
+        seen: list = []
+
+        scores = self._run(cases, table, seen=seen)
+
+        scored_ids = {sample_id for _, ids in seen for sample_id in ids}
+        self.assertEqual(6, len(scored_ids), "two distinct cases, three samples each")
+        self.assertTrue(all(sample_id.startswith(("a1#", "b#")) for sample_id in scored_ids))
+        self.assertEqual(scores["a1"], scores["a2"])
+        self.assertEqual(scores["a1"], scores["a3"])
+        self.assertEqual({"faithfulness": 0.9, "context_precision": 0.7, "answer_relevancy": 0.5}, scores["a1"])
+        self.assertEqual({"faithfulness": 0.8, "context_precision": 0.2, "answer_relevancy": 0.4}, scores["b"])
+
+    def test_only_the_original_case_ids_come_back(self) -> None:
+        cases = [_search_case("a1"), _search_case("a2")]
+        table = {"a1": self._flat([0.9] * 3, [0.7] * 3, [0.5] * 3)}
+
+        scores = self._run(cases, table, notes=(notes := {}))
+
+        self.assertEqual({"a1", "a2"}, set(scores))
+        self.assertTrue(all("#sample" not in case_id for case_id in [*scores, *notes]))
+
+    def test_samples_that_disagree_widely_add_a_note_to_every_case_in_the_group(self) -> None:
+        cases = [_search_case("a1"), _search_case("a2"), _search_case("b", "find posts about sleep")]
+        table = {
+            "a1": self._flat([0.9] * 3, [0.2, 0.9, 0.7], [0.5] * 3),
+            "b": self._flat([0.9] * 3, [0.8, 0.82, 0.78], [0.5] * 3),
+        }
+
+        self._run(cases, table, notes=(notes := {}))
+
+        self.assertEqual({"a1", "a2"}, set(notes))
+        self.assertEqual(1, len(notes["a1"]))
+        self.assertIn("context_precision varied between runs (0.20 to 0.90)", notes["a1"][0])
+        self.assertIn("mean of 3", notes["a1"][0])
+        self.assertEqual(notes["a1"], notes["a2"])
+
+    def test_a_small_spread_is_not_flagged(self) -> None:
+        table = {"a1": self._flat([0.9, 0.95, 0.85], [0.7, 0.9, 0.8], [0.5, 0.6, 0.55])}
+
+        self._run([_search_case("a1")], table, notes=(notes := {}))
+
+        self.assertEqual({}, notes)
+
+    def test_a_missing_sample_is_left_out_of_the_mean(self) -> None:
+        table = {"a1": self._flat([None, 0.5, 0.7], [None, None, None], [0.4, None, None])}
+
+        scores = self._run([_search_case("a1")], table, notes=(notes := {}))
+
+        self.assertEqual(0.6, scores["a1"]["faithfulness"])
+        self.assertIsNone(scores["a1"]["context_precision"], "no sample scored: unscored, not zero")
+        self.assertEqual(0.4, scores["a1"]["answer_relevancy"])
+        self.assertEqual({}, notes, "a single scored sample has no spread to report")
+
+    def test_one_sample_turns_averaging_off(self) -> None:
+        table = {"a1": self._flat([0.9], [0.3], [0.5])}
+        seen: list = []
+
+        scores = self._run([_search_case("a1")], table, samples=1, notes=(notes := {}), seen=seen)
+
+        self.assertEqual({"faithfulness": 0.9, "context_precision": 0.3, "answer_relevancy": 0.5}, scores["a1"])
+        self.assertEqual({}, notes)
+        self.assertEqual({"a1#sample0"}, {sample_id for _, ids in seen for sample_id in ids})
+
+    def test_the_sample_count_comes_from_settings_when_not_given(self) -> None:
+        table = {"a1": self._flat([0.9, 0.9], [0.7, 0.7], [0.5, 0.5])}
+        seen: list = []
+
+        with patch("app.services.evaluation_workbench.settings") as settings:
+            settings.workbench_ragas_samples = 2
+            with patch("app.services.evaluation_workbench._run_ragas_job", side_effect=_scripted_job(table, seen)):
+                run_ragas_for_cases([_search_case("a1")], self.METRICS)
+
+        self.assertEqual({"a1#sample0", "a1#sample1"}, {sample_id for _, ids in seen for sample_id in ids})
+
+
+class SampleNotesReachTheResultTests(unittest.TestCase):
+    NOTE = "context_precision varied between runs (0.20 to 0.90); the score shown is the mean of 3."
+
+    def _case(self) -> dict:
+        return load_cases_from_export([{"id": "case-1", "query": "acne", "answer": SEARCH_ANSWER, "contexts": ["post one"]}])[0]
+
+    def test_a_note_is_shown_as_a_warning_on_the_case(self) -> None:
+        result = build_case_result(self._case(), ["faithfulness"], {"faithfulness": 0.9}, True, True, [self.NOTE])
+
+        self.assertIn(self.NOTE, result.deterministic.warnings)
+
+    def test_no_note_means_no_extra_warning(self) -> None:
+        result = build_case_result(self._case(), ["faithfulness"], {"faithfulness": 0.9}, True, True)
+
+        self.assertNotIn(self.NOTE, result.deterministic.warnings)
+
+    def test_run_static_evaluation_passes_the_notes_to_the_case(self) -> None:
+        cases = [self._case()]
+        request = EvalRunStaticRequest(evaluationId="eval-1", content=[], ragasMetrics=["faithfulness"])
+
+        def fake_ragas(_cases, _metrics, progress_callback=None, notes=None):
+            notes["case-1"] = [self.NOTE]
+            return {"case-1": {"faithfulness": 0.9}}
+
+        with patch("app.services.evaluation_workbench.run_ragas_for_cases", side_effect=fake_ragas):
+            result = run_static_evaluation("eval-1", cases, request)
+
+        self.assertIn(self.NOTE, result.cases[0].deterministic.warnings)
 
 
 class RagasQuestionTests(unittest.TestCase):
