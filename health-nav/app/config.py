@@ -68,6 +68,11 @@ class Settings:
     # between 0.2 and 1.0, so a single run is too noisy to pass or fail a case on. Cost is this many
     # RAGAS runs per distinct case (identical cases are scored once). 1 turns averaging off.
     workbench_ragas_samples: int = max(1, int(os.getenv("WORKBENCH_RAGAS_SAMPLES", "3")))
+    # How the workbench scores context_precision. "topical" (default): a yes/no per retrieved post, "is
+    # this post about what the member searched for?", at temperature 0 (app/services/topical_precision.py).
+    # It gave identical verdicts on 5 repeats. "ragas": RAGAS's reference-based prompt, which gave 0.2
+    # to 1.0 on identical input because its reference is an expectation sentence, not an answer.
+    workbench_precision_judge: str = os.getenv("WORKBENCH_PRECISION_JUDGE", "topical").strip().lower()
     service_token: str = _env("SERVICE_TOKEN", "")
     mcp_server_url: str = _env("MCP_SERVER_URL", "http://localhost:8003/mcp")
     mcp_service_token: str = _env("MCP_SERVICE_TOKEN", "")

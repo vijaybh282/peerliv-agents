@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import math
 import re
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from app.schemas.evals import (
     EvalRunStaticRequest,
     EvalSummary,
 )
+from app.services.topical_precision import judge_posts, post_label, precision as topical_precision
 from evals.rubrics.rubric_evaluator import evaluate_rubric
 from evals.rubrics.rubric_loader import get_rubric
 from evals.rubrics.rubric_models import RubricEvaluationInput, RubricResult
@@ -532,6 +534,10 @@ def run_ragas_for_cases(
     """
     sample_count = max(1, samples if samples is not None else settings.workbench_ragas_samples)
     groups = distinct_case_groups(cases)
+    # context_precision comes from the topical judge unless WORKBENCH_PRECISION_JUDGE says "ragas"; the
+    # remaining metrics are scored by RAGAS, sampled and averaged.
+    topical = "context_precision" in metrics and settings.workbench_precision_judge != "ragas"
+    ragas_metrics = [metric for metric in metrics if not (topical and metric == "context_precision")]
     sample_cases = [
         {**group[0], "id": f"{group[0]['id']}{_SAMPLE_MARK}{index}"}
         for group in groups
@@ -539,24 +545,29 @@ def run_ragas_for_cases(
     ]
     by_sample_id = {case["id"]: case for case in sample_cases}
     raw: dict[str, dict[str, float | None]] = {
-        case["id"]: {metric: None for metric in metrics} for case in sample_cases
+        case["id"]: {metric: None for metric in ragas_metrics} for case in sample_cases
     }
     progress = (
-        RagasProgressBar(total=max(len(sample_cases) * len(metrics), 1), callback=progress_callback)
+        RagasProgressBar(total=max(len(sample_cases) * len(ragas_metrics), 1), callback=progress_callback)
         if progress_callback
         else None
     )
-    for job in plan_ragas_jobs(sample_cases, metrics):
+    for job in plan_ragas_jobs(sample_cases, ragas_metrics):
         job_cases = [by_sample_id[sample_id] for sample_id in job.case_ids]
         for sample_id, job_scores in _run_ragas_job(job, job_cases, progress).items():
             raw[sample_id].update(job_scores)
 
+    topical_by_group = _topical_precision_for(groups) if topical else {}
+
     scores: dict[str, dict[str, float | None]] = {}
-    for group in groups:
-        sample_ids = [f"{group[0]['id']}{_SAMPLE_MARK}{index}" for index in range(sample_count)]
+    for index, group in enumerate(groups):
+        sample_ids = [f"{group[0]['id']}{_SAMPLE_MARK}{sample}" for sample in range(sample_count)]
         mean_scores: dict[str, float | None] = {}
         noisy: list[str] = []
         for metric in metrics:
+            if topical and metric == "context_precision":
+                mean_scores[metric] = topical_by_group[index][0]
+                continue
             values = [value for sample_id in sample_ids if (value := raw[sample_id].get(metric)) is not None]
             mean_scores[metric] = round(sum(values) / len(values), 4) if values else None
             if len(values) >= 2 and max(values) - min(values) >= NOISE_SPREAD:
@@ -564,11 +575,38 @@ def run_ragas_for_cases(
                     f"{metric} varied between runs ({min(values):.2f} to {max(values):.2f}); "
                     f"the score shown is the mean of {len(values)}."
                 )
+        if topical:
+            noisy.extend(topical_by_group[index][1])
         for case in group:
             scores[case["id"]] = dict(mean_scores)
             if notes is not None and noisy:
                 notes[case["id"]] = list(noisy)
     return scores
+
+
+def _topical_precision_for(groups: list[list[dict[str, Any]]]) -> dict[int, tuple[float | None, list[str]]]:
+    """Per distinct case: the share of its posts that are about the search, and a note naming the
+    off-topic posts when that share is below the context-precision threshold.
+
+    Judged once per distinct case, at temperature 0, so the same posts always give the same score.
+    """
+    inputs = [(ragas_question(group[0]), [str(context) for context in group[0].get("contexts") or []]) for group in groups]
+
+    async def judge_all() -> list[list[bool | None]]:
+        return list(await asyncio.gather(*(judge_posts(query, posts) for query, posts in inputs)))
+
+    verdicts_by_group = asyncio.run(judge_all())
+    threshold = DEFAULT_THRESHOLDS["context_precision"]
+    results: dict[int, tuple[float | None, list[str]]] = {}
+    for index, ((_, posts), verdicts) in enumerate(zip(inputs, verdicts_by_group)):
+        score = topical_precision(verdicts)
+        notes: list[str] = []
+        if score is not None and score < threshold:
+            off_topic = [post_label(post) for post, verdict in zip(posts, verdicts) if verdict is False]
+            shown = "; ".join(off_topic[:3]) + (f"; and {len(off_topic) - 3} more" if len(off_topic) > 3 else "")
+            notes.append(f"{len(off_topic)} of {len(posts)} retrieved posts were judged off-topic for the search: {shown}.")
+        results[index] = (score, notes)
+    return results
 
 
 def ragas_question(case: dict[str, Any]) -> str:
