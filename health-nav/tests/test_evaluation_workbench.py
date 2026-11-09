@@ -357,6 +357,25 @@ class AnswerForRelevancyTests(unittest.TestCase):
 
         self.assertEqual(only, answer_for_relevancy(only))
 
+    def test_the_match_explanation_is_removed_when_it_follows_the_post_on_the_same_line(self) -> None:
+        # How the search handler really writes it: after the community, on the post's own line.
+        answer = (
+            "I found relevant peer discussions. These are community experiences, not medical advice:\n\n"
+            "- Back acne help: Benzoyl peroxide body wash. (Skin / Acne) Why this matched: Matched terms: acne, "
+            "dermatologist. Community match is preferred. Deterministic relevance score 16.\n"
+            "- Fungal acne: Tiny uniform bumps. (Skin / Acne) [semantic] Why this matched: Matched terms: acne."
+        )
+
+        cleaned = answer_for_relevancy(answer)
+
+        self.assertEqual(
+            "- Back acne help: Benzoyl peroxide body wash. (Skin / Acne)\n"
+            "- Fungal acne: Tiny uniform bumps. (Skin / Acne) [semantic]",
+            cleaned,
+        )
+        self.assertNotIn("Why this matched", cleaned)
+        self.assertNotIn("relevance score", cleaned)
+
     def test_other_answers_are_left_alone(self) -> None:
         text = "A high HbA1c means your average blood sugar over three months has been higher than the target."
 
@@ -394,18 +413,26 @@ class RagasPlanTests(unittest.TestCase):
         grounded = {job.with_reference: job.case_ids for job in jobs if "context_precision" in job.metrics}
         self.assertEqual({True: ("with",), False: ("without",)}, grounded)
 
-    def test_answer_relevancy_is_its_own_job_on_the_cleaned_answer_for_every_case(self) -> None:
+    def test_faithfulness_and_relevancy_are_one_job_on_the_cleaned_answer_for_every_case(self) -> None:
         jobs = plan_ragas_jobs([_case("with", "ref"), _case("without")], self.METRICS)
 
-        (relevancy,) = [job for job in jobs if "answer_relevancy" in job.metrics]
-        self.assertEqual(("answer_relevancy",), relevancy.metrics)
-        self.assertEqual(("with", "without"), relevancy.case_ids)
-        self.assertEqual("cleaned", relevancy.answer)
+        (cleaned,) = [job for job in jobs if "answer_relevancy" in job.metrics]
+        self.assertEqual(("faithfulness", "answer_relevancy"), cleaned.metrics)
+        self.assertEqual(("with", "without"), cleaned.case_ids)
+        self.assertEqual("cleaned", cleaned.answer)
 
-    def test_faithfulness_and_precision_see_the_full_answer(self) -> None:
+    def test_faithfulness_never_sees_the_apps_own_match_lines(self) -> None:
+        jobs = plan_ragas_jobs([_case("a")], ["faithfulness"])
+
+        self.assertEqual([("faithfulness",)], [job.metrics for job in jobs])
+        self.assertEqual("cleaned", jobs[0].answer)
+
+    def test_precision_still_sees_the_full_answer(self) -> None:
         jobs = plan_ragas_jobs([_case("a")], self.METRICS)
 
-        self.assertTrue(all(job.answer == "full" for job in jobs if "answer_relevancy" not in job.metrics))
+        precision_jobs = [job for job in jobs if "context_precision" in job.metrics]
+        self.assertTrue(precision_jobs)
+        self.assertTrue(all(job.answer == "full" and job.metrics == ("context_precision",) for job in precision_jobs))
 
     def test_only_the_requested_metrics_are_planned(self) -> None:
         self.assertEqual([], plan_ragas_jobs([_case("a")], []))
