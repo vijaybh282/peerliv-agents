@@ -1,0 +1,5 @@
+# The langgraph version health-nav resolves to today. The last two are needed only for --model.
+langgraph==1.1.10
+pytest
+langchain-openai
+python-dotenv
