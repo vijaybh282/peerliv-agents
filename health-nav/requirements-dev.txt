@@ -1,5 +1,7 @@
 # 4.0.6 has a broken `deepeval test` CLI import; keep CI on the nearest working 4.x release.
 deepeval==4.0.5
+# Same cap as requirements.txt; the Foundry evals workflow installs only this file.
+sentry-sdk<3
 
 # Native Microsoft Foundry dataset evaluations. Keep this pinned because the
 # evaluator result schema is consumed by the Phase 4 adapter.

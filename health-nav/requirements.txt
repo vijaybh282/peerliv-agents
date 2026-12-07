@@ -18,3 +18,5 @@ qdrant-client
 prometheus-client
 prometheus-fastapi-instrumentator
 deepeval==4.0.5
+# deepeval does not cap this, and 3.x rejects an option it passes at import ("profiles_sample_rate").
+sentry-sdk<3
