@@ -62,9 +62,13 @@ async def call_mcp_tool(
     tool_name: str,
     arguments: dict[str, Any] | None = None,
     timeout: float = 15.0,
-    verify_ssl: bool = False,
+    verify_ssl: bool = True,
 ) -> Any:
-    """Call a PeerLiv MCP tool with the agent's service identity."""
+    """Call a PeerLiv MCP tool with the agent's service identity.
+
+    The service token travels with the request, so the server's certificate is checked unless a
+    caller turns that off (``MCP_VERIFY_SSL=false``, for a local self-signed certificate).
+    """
 
     if not server_url:
         raise RuntimeError("MCP_SERVER_URL is required for MCP tool calls.")
