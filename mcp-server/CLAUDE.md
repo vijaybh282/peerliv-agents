@@ -22,6 +22,14 @@ Copy `.env.example` → `.env` and fill in tokens before running.
 2. **Per-agent auth** — `auth.py` maps service tokens → agent identity strings at startup. Each agent has its own token.
 3. **Tenant-aware validation** — `search_community_posts` rejects unknown `community_id` values before hitting the API. Add new slugs to `_KNOWN_COMMUNITIES` in `tools/community.py`.
 
+## Tool errors
+
+`get_appointment_context` raises errors built by `app/tool_errors.py`: the error text is
+`{"error": {"code", "message", "retryable"}}`. Codes are part of the contract (add, never rename), and
+messages are fixed strings so internal URLs and exception text do not reach callers. Its tests in
+`tests/test_appointment_context_tool.py` also pin the published input schema. The other tools still
+return free-text errors.
+
 ## Adding a new tool
 
 1. Write the async function in the appropriate `tools/*.py` file — call `require_caller()` if the tool is restricted.
