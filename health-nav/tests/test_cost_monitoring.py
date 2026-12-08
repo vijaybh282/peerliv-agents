@@ -808,6 +808,19 @@ class CostMonitoringTests(unittest.TestCase):
         self.assertTrue(result["skipped"])
         self.assertEqual("no_items", result["reason"])
 
+    def test_post_rollup_checks_the_certificate_unless_turned_off(self) -> None:
+        payload = {"day": "2026-06-05", "source": "langsmith", "items": [{"agent": "health-nav"}]}
+        cases = [(None, True), ("true", True), ("", True), ("false", False), (" False ", False)]
+        for configured, expected in cases:
+            env = {} if configured is None else {"PEERLIV_API_VERIFY_SSL": configured}
+            with self.subTest(configured=configured), patch.dict("os.environ", env, clear=True), patch(
+                "shared.cost.rollup.httpx.AsyncClient", side_effect=RuntimeError("stop before sending")
+            ) as client:
+                with self.assertRaisesRegex(RuntimeError, "stop before sending"):
+                    asyncio.run(post_rollup(payload))
+
+                self.assertIs(expected, client.call_args.kwargs["verify"])
+
     def test_cost_per_resolved_handles_zero_count(self) -> None:
         self.assertIsNone(cost_per_resolved(Decimal("1.23"), 0))
 

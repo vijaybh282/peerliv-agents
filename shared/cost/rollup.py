@@ -281,7 +281,9 @@ async def post_rollup(payload: dict[str, Any]) -> dict[str, Any]:
     if token:
         headers["x-service-token"] = token
 
-    verify_ssl = os.getenv("PEERLIV_API_VERIFY_SSL", "false").lower() == "true"
+    # The service token travels with the request, so the certificate is checked unless
+    # PEERLIV_API_VERIFY_SSL=false says the API is local with a self-signed certificate.
+    verify_ssl = os.getenv("PEERLIV_API_VERIFY_SSL", "true").strip().lower() != "false"
     async with httpx.AsyncClient(timeout=20.0, verify=verify_ssl) as client:
         response = await client.post(url, json=payload, headers=headers)
         try:
