@@ -5,6 +5,11 @@ try:
 except ImportError:  # pragma: no cover - depends on installed FastMCP package layout
     from mcp.server.fastmcp import Context, FastMCP
 
+try:
+    from fastmcp.exceptions import ToolError
+except ImportError:  # pragma: no cover - depends on installed FastMCP package layout
+    from mcp.server.fastmcp.exceptions import ToolError
+
 
 def get_http_headers(ctx: Context | None = None, include: set[str] | None = None) -> dict[str, str]:
     try:
