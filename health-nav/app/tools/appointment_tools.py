@@ -22,6 +22,7 @@ async def get_appointment_context(appointment_id: int) -> dict[str, Any]:
             service_token=settings.mcp_service_token,
             tool_name=APPOINTMENT_CONTEXT_TOOL_NAME,
             arguments={"appointment_id": appointment_id},
+            verify_ssl=settings.mcp_verify_ssl,
         )
         return result if isinstance(result, dict) else {}
     except Exception as exc:
